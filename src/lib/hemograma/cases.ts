@@ -1,0 +1,56 @@
+import type { HemoCase } from "./engine";
+
+/** Ordem = src/data/nativeCaseCatalog.ts ("farmacoterapia-hemograma") e getHemogramaChallenges. */
+export const BUILT_IN_CASES: HemoCase[] = [
+  {
+    title: "Caso 1: Carla Souza",
+    difficulty: "Fácil",
+    patient: { name: "Carla Souza", age: 28, weight: 58, sex: "F", specialGroup: [] },
+    scenario: "Mulher de 28 anos, 58 kg, com fadiga progressiva há 3 meses, palidez cutânea e unhas quebradiças. Dieta pobre em carne vermelha e ciclo menstrual abundante. Hemodinamicamente estável, sem dispneia em repouso, sem intolerância digestiva prévia. Hemograma: Hb 8,5 g/dL, VCM 68 fL, HCM 24 pg, RDW 18%, reticulócitos 0,8%, ferritina 5 ng/mL, ferro sérico 25 µg/dL, TIBC 450 µg/dL.",
+    baseLab: { hb: 8.5, ht: 28, vcm: 68, hcm: 24, chcm: 30, rdw: 18, leucocitos: 6500, neutrofilos: 3900, linfocitos: 1950, monocitos: 390, eosinofilos: 195, basofilos: 65, plaquetas: 380, reticulocitos: 0.8, ferritina: 5, ferro: 25, tibc: 450, b12: 450, folato: 12 },
+    expectedDrugs: ["Sulfato Ferroso"],
+    clinicalTip: "Anemia ferropriva: VCM <80, HCM <27, RDW >14%, ferritina <30 ng/mL. Sulfato ferroso (cerca de 120 mg de ferro elementar/dia) é a 1ª linha; doses maiores aumentam o efeito adverso digestivo sem aumentar a absorção. Pico de reticulócitos em 5-10 dias e Hb subindo ~0,8-1 g/dL por semana depois da 1ª semana. A ferritina só sobe depois da Hb: manter por 3-6 meses após normalizar a Hb. Ferro IV: intolerância ao oral, má absorção ou necessidade de reposição rápida (déficit de Ganzoni). Tratar também a causa (menorragia).",
+    references: ["WHO Guideline on use of ferritin concentrations (2020)", "Camaschella C. N Engl J Med 2015;372:1832-43", "Hoffbrand, Cap. 3"],
+  },
+  {
+    title: "Caso 2: Antônio Pereira",
+    difficulty: "Médio",
+    patient: { name: "Antônio Pereira", age: 62, weight: 75, sex: "M", specialGroup: [] },
+    scenario: "Homem de 62 anos, 75 kg, vegetariano estrito há 15 anos, com formigamento em pés e mãos, dificuldade de marcha e glossite. Hemodinamicamente estável. Hemograma: Hb 7,8 g/dL, VCM 115 fL, leucócitos 3.800/mm³, plaquetas 120.000/mm³, reticulócitos 0,5%, neutrófilos hipersegmentados no esfregaço, B12 80 pg/mL, folato 15 ng/mL, ferritina 180 ng/mL.",
+    baseLab: { hb: 7.8, ht: 25, vcm: 115, hcm: 38, chcm: 33, rdw: 16, leucocitos: 3800, neutrofilos: 1900, linfocitos: 1330, monocitos: 342, eosinofilos: 152, basofilos: 76, plaquetas: 120, reticulocitos: 0.5, ferritina: 180, ferro: 90, tibc: 300, b12: 80, folato: 15 },
+    expectedDrugs: ["Vitamina B12 (Cianocobalamina)"],
+    clinicalTip: "Anemia megaloblástica por B12 com comprometimento neurológico: B12 IM (1000 mcg em dias alternados ou diários nas primeiras semanas, depois semanal e mensal; vitalícia se a causa persistir). Pico de reticulócitos em 5-7 dias e normalização das 3 linhagens em semanas. Ácido fólico isolado melhora parte do hemograma, mas não a neuropatia (que pode piorar). Monitorar potássio na fase de resposta rápida. Transfusão só se descompensado (insuficiência cardíaca, angina).",
+    references: ["Stabler SP. N Engl J Med 2013;368:149-60", "Devalia V et al. BSH guideline. Br J Haematol 2014;166:496-513", "Hoffbrand, Cap. 5"],
+  },
+  {
+    title: "Caso 3: Fernanda Lima",
+    difficulty: "Difícil",
+    patient: { name: "Fernanda Lima", age: 45, weight: 68, sex: "F", specialGroup: ["Pós-QT (mama)"] },
+    scenario: "Mulher de 45 anos, 68 kg, 10 dias após o 3º ciclo de quimioterapia (AC-T) para câncer de mama. Chega ao pronto-socorro com febre de 38,8 °C, calafrios e mal-estar. PA 118/74 mmHg, FC 104 bpm, SpO₂ 97%, sem foco infeccioso evidente, sem cateter central. Hemograma: leucócitos 800/mm³, neutrófilos 200/mm³, Hb 9,2 g/dL, plaquetas 65.000/mm³, sem sangramento.",
+    baseLab: { hb: 9.2, ht: 29, vcm: 88, hcm: 29, chcm: 33, rdw: 14, leucocitos: 800, neutrofilos: 200, linfocitos: 400, monocitos: 100, eosinofilos: 60, basofilos: 40, plaquetas: 65, reticulocitos: 0.3, ferritina: 250, ferro: 80, tibc: 280, b12: 400, folato: 10 },
+    expectedDrugs: ["Cefepima"],
+    clinicalTip: "Neutropenia febril (neutrófilos <500/mm³ + febre ≥38,3 °C, ou ≥38 °C por >1 h) é emergência: hemoculturas e antibiótico antipseudomonas (cefepima, piperacilina-tazobactam) em até 1 h, sem esperar resultado. G-CSF não é rotina na neutropenia febril: considerar em alto risco (sepse, pneumonia, ANC <100, neutropenia prolongada esperada). A neutropenia pós-quimioterapia costuma se resolver sozinha em ~1-2 semanas. Transfusão de plaquetas profilática com <10.000; de hemácias com Hb <7.",
+    references: ["Freifeld AG et al. IDSA. Clin Infect Dis 2011;52:e56-93", "Taplitz RA et al. ASCO/IDSA. J Clin Oncol 2018;36:1443-53", "Smith TJ et al. ASCO CSF guideline. J Clin Oncol 2015;33:3199-212"],
+    naturalCourse: { neutrofilos: { target: 1800, days: 14 }, leucocitos: { target: 3600, days: 14 }, plaquetas: { target: 150, days: 21 } },
+  },
+  {
+    title: "Caso 4: Rafael Mendes",
+    difficulty: "Médio",
+    patient: { name: "Rafael Mendes", age: 35, weight: 80, sex: "M", specialGroup: [] },
+    scenario: "Homem de 35 anos, 80 kg, com petéquias difusas, gengivorragia espontânea e epistaxe recorrente há 5 dias, sem sangramento em SNC, trato digestivo ou urinário. Sem uso de fármacos mielotóxicos nem de heparina; HIV e hepatite C negativos; sem esplenomegalia. Hemograma: plaquetas 18.000/mm³ (sem agregados plaquetários nem esquistócitos no esfregaço), Hb 13,5 g/dL, leucócitos 7.200/mm³.",
+    baseLab: { hb: 13.5, ht: 41, vcm: 88, hcm: 30, chcm: 34, rdw: 13, leucocitos: 7200, neutrofilos: 4300, linfocitos: 2160, monocitos: 432, eosinofilos: 216, basofilos: 72, plaquetas: 18, reticulocitos: 1.2, ferritina: 120, ferro: 85, tibc: 310, b12: 500, folato: 14 },
+    expectedDrugs: ["Prednisona", "Ácido Tranexâmico"],
+    clinicalTip: "Plaquetopenia isolada (<30.000) com sangramento mucoso e exclusão de causas secundárias: tratar como PTI. 1ª linha: corticoide (prednisona 1 mg/kg/dia por 2-4 semanas com desmame, ou dexametasona 40 mg/dia por 4 dias); resposta em 1-2 semanas, mas só ~20-30% mantêm a contagem depois de suspender. IgIV (1 g/kg) para sangramento importante ou preparo de procedimento (efeito em 1-3 dias, dura semanas). Transfusão de plaquetas só em sangramento grave (as plaquetas transfundidas são destruídas em horas). Ácido tranexâmico é adjuvante no sangramento mucoso e não muda a contagem.",
+    references: ["Provan D et al. Blood Adv 2019;3:3780-3817 (consenso internacional PTI)", "Neunert C et al. ASH. Blood Adv 2019;3:3829-66", "Hoffbrand, Cap. 26"],
+  },
+  {
+    title: "Caso 5: Marcos Oliveira",
+    difficulty: "Difícil",
+    patient: { name: "Marcos Oliveira", age: 55, weight: 85, sex: "M", specialGroup: [] },
+    scenario: "Homem de 55 anos, 85 kg, com fadiga, sudorese noturna, perda de peso (8 kg em 2 meses) e esplenomegalia ao exame físico. Sem febre, sem foco infeccioso, PCR 4 mg/L (normal <5). Hemograma: leucócitos 85.000/mm³ com granulócitos em todos os estágios de maturação (mielócitos, metamielócitos, bastonetes), basófilos 10% e eosinófilos 10%, Hb 10,5 g/dL, plaquetas 95.000/mm³, FAL leucocitária baixa. PCR quantitativo e FISH para BCR-ABL colhidos hoje, resultado em 48 h.",
+    baseLab: { hb: 10.5, ht: 33, vcm: 90, hcm: 30, chcm: 33, rdw: 15, leucocitos: 85000, neutrofilos: 55000, linfocitos: 8500, monocitos: 5100, eosinofilos: 8500, basofilos: 8500, plaquetas: 95, reticulocitos: 1.8, ferritina: 350, ferro: 110, tibc: 250, b12: 1200, folato: 18 },
+    expectedDrugs: ["Imatinibe"],
+    clinicalTip: "Leucocitose >50.000 com desvio escalonado, basofilia, eosinofilia, FAL baixa, B12 elevada e esplenomegalia sugere LMC; leucocitose reacional costuma ficar abaixo de 50.000 com neutrófilos maduros, granulação tóxica e FAL alta. Confirmar com BCR-ABL (PCR/FISH) antes do inibidor de tirosina-quinase. Imatinibe 400 mg/dia na fase crônica: resposta hematológica completa em semanas; marcos moleculares (ELN 2020): BCR-ABL ≤10% em 3 meses, ≤1% em 6 meses. G-CSF e antibiótico não têm papel (sem neutropenia nem infecção).",
+    references: ["Hochhaus A et al. ELN. Leukemia 2020;34:966-84", "O'Brien SG et al. N Engl J Med 2003;348:994-1004 (IRIS)", "Hoffbrand, Cap. 13"],
+  },
+];

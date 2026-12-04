@@ -1762,6 +1762,24 @@ export function getTratamentoAsmaChallenges(caseIndex?: number): ChallengeSet {
 // FARMACOTERAPIA LABORATORIAL — HEMOGRAMA
 // ═══════════════════════════════════════════════════════════════════════════════
 
+// Motor: src/lib/hemograma/engine.ts (números fixados em engine.test.ts). Casos: src/lib/hemograma/cases.ts.
+// Estado que a página envia: { drugs, drugClasses, doses, labGauges, leucDifferential, sideEffectData, labTrend[dia 0,1,2,3,5,7,10,14,21,28,42,56], lastLab (dia 56), baseLab, weight, sex }.
+// Dia 0 = 1 h depois da conduta; a prescrição é mantida por 56 dias (transfusões e IgIV: dose única). Números verificados:
+//  Caso 1 (Carla, 58 kg, Hb 8,5): ferro oral 40/120/200 mg → Hb dia 56 = 10,0/13,0/13,0 (dia 28 = 9,3/10,8/10,8), GI 15/27/39%; reticulócitos (120 mg)
+//    3,7% dia 7 e 5,8% dia 10; ferritina 8 (dia 10), 35 (dia 42), 41 (dia 56). CH 2 U → Hb 10,9 (dia 0 e 56), retic 0,4%. Ganzoni = 58×4,5×2,4+500 = 1.126 mg;
+//    ferro IV 1.100 mg → Hb 12,9 (dia 28), alergia 8%; 600 mg → 10,9. Ferro+folato e ferro+EPO → Hb 13,0 / VCM 84,5 (sem mudança); EPO: hipertensão 18%, trombose 11%.
+//  Caso 2 (Antônio, 75 kg, Hb 7,8, B12 80): B12 1.000 = 5.000 mcg → Hb 14,0, leuc 6.230, plaq 237 mil (dia 56), retic 8,5% (dia 5); folato 5 mg → Hb 11,5, neuro 70;
+//    B12 → neuro 30 (índice basal 40); CH 2 U → Hb 9,7, retic 0,3%, neuro 50; IR basal 0,5×(25/45)/2 = 0,14; IR dia 5 = 8,5×(24,6/45)/2 = 2,3.
+//  Caso 3 (Fernanda, 68 kg, ANC 200): índice infecção Cefepima 25 (dias 0-2), G-CSF 100/100/35, ambos 25/25/9; ANC sem G-CSF 429 (d2) 543 (d3), com G-CSF 1.262/2.210;
+//    dor óssea 5/10/20 mcg/kg = 15/23/39%; plaquetas 6 U → 95/92/85/85 (dias 0/1/3/5) contra 65/69/77/85; EPO → Hb 9,2 (d14), 10,0 (d28), 11,7 (d56); CH 1 U → Hb 10,2.
+//  Caso 4 (Rafael, 80 kg, plaq 18 mil): prednisona 80 mg → 26/60/118 mil (dias 3/7/14), 118 (d28), 48 (d42); 20 mg → 43 (d14); IgIV 1 g/kg → 58 (d2) 98 (d3) 75 (d14) 35 (d21) 18 (d28);
+//    transfusão 10 U → 31 (d0), 18 (d1); TXA → plaquetas 18, índice sangramento 70 → 49; prednisona+TXA → 49 (d0), 7 (d7).
+//  Caso 5 (Marcos, 85 kg, leuc 85.000): imatinibe 100/400/800 mg → leuc dia 42 = 66.088/9.350/9.350 (dia 28 = 71.491/30.964/30.964), mielossupressão 15/25/39%;
+//    plaquetas 119/150/173 mil (d14/28/42), Hb 11,1/11,8/12,3; G-CSF → leuc 98.750; cefepima → 85.000; CH 2 U → Hb 12,1.
+const HM_CTX = "Onde fica cada coisa: em “Prescrição” (coluna de controles) ficam o seletor de fármaco, o controle de dose e o botão “+ Adicionar fármaco” (até 4 itens); “Exames iniciais do caso” (coluna do paciente) traz o hemograma de partida; os cartões de “Painel laboratorial no dia 56” mostram o exame final e se atualizam ao mexer na prescrição (o botão “Simular 56 dias” só anima os gráficos). Em “Tendência laboratorial em 56 dias” há um gráfico por exame (Hb, VCM, reticulócitos, ferritina, leucócitos, neutrófilos absolutos, plaquetas e os índices de risco que o caso pede) com o DIA no eixo horizontal: passe o mouse sobre o ponto do dia pedido para ler o valor (dia 0 = 1 h depois da conduta). “Risco de efeitos adversos (%)” fica logo abaixo.";
+const hmDay = (s: any, d: number, k: string): number => (s.labTrend ?? []).find((p: any) => p.day === d)?.[k] ?? 0;
+const hmRisk = (s: any, n: string): number => (s.sideEffectData ?? []).find((e: any) => e.name === n)?.risco ?? 0;
+
 export function getHemogramaChallenges(caseIndex?: number): ChallengeSet {
   const findDose = (s: Record<string, any>, name: string): number | undefined => {
     const idx = (s.drugs || []).indexOf(name);
@@ -1772,50 +1790,636 @@ export function getHemogramaChallenges(caseIndex?: number): ChallengeSet {
     return drugs.length === names.length && names.every(n => drugs.includes(n));
   };
   const caseSets: Challenge[][] = [
-    // Caso 1: Anemia Microcítica Ferropriva
+    // Caso 1: Anemia ferropriva (Carla Souza, 58 kg, F, Hb 8,5, VCM 68, ferritina 5, reticulócitos 0,8%)
     [
-      { type: "adjust", question: "Selecione Sulfato Ferroso e ajuste a dose para pelo menos 120 mg Fe elementar/dia (Hb basal 8.5, VCM 68, ferritina 5).\n\nO painel deve mostrar a Hb subindo. Qual marcador confirma a resposta medular ANTES da normalização completa da Hb?", context: "Painel inicial: Hb 8.5 g/dL, VCM 68 fL, ferritina 5 ng/mL, RDW 18%.", targetParams: {}, validator: (s) => { const dose = findDose(s, "Sulfato Ferroso"); if (dose === undefined) return { correct: false, feedback: "Selecione Sulfato Ferroso na prescrição." }; if (dose < 120) return { correct: false, feedback: `Dose atual: ${dose} mg Fe elem/dia. Suba para ≥120 mg/dia.` }; const hb = s.lastLab?.hb ?? 0; const baseHb = s.baseLab?.hb ?? 0; if (hb <= baseHb) return { correct: false, feedback: "A Hb ainda não subiu no painel — confira se o fármaco e a dose foram aplicados." }; return { correct: true, feedback: "Dose adequada — Hb em ascensão." }; }, options: ["Normalização do RDW dentro de 48 horas, antes de qualquer alteração no VCM", "Pico de reticulócitos entre o 5º e 10º dia de tratamento (crise reticulocitária)", "Aumento do VCM para a faixa normal já na 1ª semana, precedendo a subida da Hb", "Elevação da ferritina sérica acima de 200 ng/mL já nos primeiros 3 dias de tratamento"], correctIndex: 1, explanation: "A crise reticulocitária (pico de reticulócitos em 5-10 dias) é o primeiro sinal de resposta medular ao ferro. A Hb sobe ~1 g/dL/semana após. O RDW pode inicialmente AUMENTAR (anisocitose mista) antes de normalizar.", reference: "Hoffbrand, Cap. 3" },
-      { type: "mcq", question: "Painel atual: VCM 68 fL (baixo), HCM 24 pg (baixo), RDW 18% (alto), ferritina 5 ng/mL (baixa).\n\nQual o diagnóstico diferencial principal da anemia microcítica que NÃO apresentaria ferritina baixa?", options: ["Anemia por deficiência de folato, frequentemente associada a alcoolismo, gestação ou má absorção intestinal", "Talassemia minor (traço talassêmico), geralmente assintomática e identificada em exame de rotina ou triagem familiar", "Anemia megaloblástica por deficiência de B12, associada a distúrbios de absorção como a anemia perniciosa", "Anemia aplástica, decorrente de falência medular por toxicidade medicamentosa, viral ou idiopática"], correctIndex: 1, explanation: "Na talassemia minor: VCM muito baixo (desproporcionalmente ao grau de anemia), RDW NORMAL ou pouco aumentado, ferritina NORMAL ou alta. Na ferropriva: RDW alto + ferritina baixa. Índice de Mentzer (VCM/eritrócitos): <13 sugere talassemia, >13 sugere ferropriva.", reference: "Hoffbrand, Cap. 7" },
-      { type: "adjust", question: "Troque o Sulfato Ferroso por Ferro IV (Sacarato) como único fármaco e observe a barra de efeitos adversos.\n\nQual a principal vantagem clínica do ferro parenteral sobre o oral neste caso, e qual risco aumenta significativamente?", targetParams: {}, validator: (s) => only(s, "Ferro IV (Sacarato)") ? { correct: true, feedback: "Ferro IV selecionado como único fármaco." } : { correct: false, feedback: "Deixe apenas Ferro IV (Sacarato) na prescrição." }, options: ["O ferro IV tem absorção mais previsível e rápida do que o oral, mas aumenta o risco de reação alérgica/anafilactoide e de sobrecarga de ferro", "O ferro IV praticamente não causa efeitos adversos, ao contrário do oral, que costuma causar reações anafilactoides graves", "O ferro IV é mais barato e de acesso mais fácil que o oral, devendo substituí-lo como 1ª linha em todos os casos", "O ferro IV distribui-se exclusivamente para a medula óssea, sem passar pela circulação sistêmica nem risco de sobrecarga"], correctIndex: 0, explanation: "Ferro IV: indicado em intolerância GI ao oral, DRC em diálise, anemia grave sintomática, ou necessidade de reposição rápida. Risco: reação anafilactoide (monitorar 30 min), sobrecarga. O oral causa mais EA gastrointestinais (náusea, constipação, fezes escuras).", reference: "Hoffbrand, Cap. 3" },
-      { type: "mcq", question: "A paciente Carla tem menorragia e dieta pobre em ferro. Apenas tratar com ferro resolve?\n\nPor quanto tempo deve ser mantido o sulfato ferroso APÓS a normalização da hemoglobina?", options: ["Suspender imediatamente ao atingir Hb 12 g/dL, já que os estoques de ferro se normalizam junto com a hemoglobina", "Manter por mais 3-6 meses após a normalização da Hb, para repor os estoques de ferro (ferritina alvo >50 ng/mL)", "Manter indefinidamente pelo resto da vida, mesmo após a ferritina se normalizar, para prevenir recidivas", "Reduzir a dose pela metade assim que a Hb atingir 12 g/dL e suspender completamente em 2 semanas"], correctIndex: 1, explanation: "A normalização da Hb NÃO significa reposição dos estoques. Manter ferro por 3-6 meses após Hb normal, monitorando ferritina (alvo >50). Simultaneamente, investigar e tratar a causa da perda (menorragia → ginecologista, sangramento GI → endoscopia).", reference: "WHO Iron Supplementation Guidelines 2020" },
-      { type: "adjust", question: "Adicione Ácido Fólico à prescrição, mantendo o Sulfato Ferroso, e compare o VCM final com o caso anterior (só ferro).\n\nEm uma anemia microcítica ferropriva pura, qual o efeito esperado do ácido fólico?", targetParams: {}, validator: (s) => { const drugs: string[] = s.drugs || []; return (drugs.includes("Sulfato Ferroso") && drugs.includes("Ácido Fólico")) ? { correct: true, feedback: "Sulfato Ferroso + Ácido Fólico combinados — compare o VCM." } : { correct: false, feedback: "Mantenha Sulfato Ferroso e adicione Ácido Fólico (botão + Adicionar fármaco)." }; }, options: ["Piora significativa da anemia, pois o ácido fólico compete com o ferro pelos mesmos sítios de absorção intestinal", "Efeito neutro sobre esse quadro — sem deficiência de folato documentada, o ácido fólico não altera significativamente a resposta hematológica", "Normalização imediata do VCM para valores macrocíticos já na primeira semana de associação", "Cura completa da anemia em poucos dias, dispensando a manutenção do sulfato ferroso"], correctIndex: 1, explanation: "Na deficiência ISOLADA de ferro, o ácido fólico não é necessário (folato está normal). Pode mascarar uma deficiência concomitante de B12. Só suplementar folato se deficiência documentada (folato <3 ng/mL) ou gestação.", reference: "Hoffbrand, Cap. 5" },
-      { type: "adjust", question: "Deixe apenas Transfusão de Concentrado de Hemácias na prescrição e observe a curva de reticulócitos.\n\nPor que os reticulócitos DIMINUEM após transfusão, ao contrário do que ocorre com o ferro oral?", targetParams: {}, validator: (s) => { if (!only(s, "Transfusão CH")) return { correct: false, feedback: "Deixe apenas Transfusão CH na prescrição." }; const retic = s.lastLab?.reticulocitos ?? 0; const baseRetic = s.baseLab?.reticulocitos ?? 0; return retic < baseRetic ? { correct: true, feedback: "Reticulócitos caindo, como esperado após transfusão." } : { correct: false, feedback: "Os reticulócitos ainda não caíram — confira a prescrição." }; }, options: ["Porque as hemácias transfundidas, por serem armazenadas, liberam substâncias que suprimem diretamente a maturação dos reticulócitos na medula", "Porque a transfusão eleva rapidamente a Hb, suprimindo a eritropoetina renal e, consequentemente, a produção medular de reticulócitos (feedback negativo)", "Porque os reticulócitos circulantes são reconhecidos e destruídos pelo sistema imune do receptor logo após a transfusão", "Porque a transfusão de hemácias reduz a absorção intestinal de ferro, limitando a disponibilidade de substrato para a eritropoiese"], correctIndex: 1, explanation: "Feedback fisiológico: Hb↑ → pO2 renal↑ → EPO↓ → reticulócitos↓. A transfusão resolve a anemia agudamente, mas NÃO repõe estoques de ferro. Indicação: Hb <7 (ou <8-9 se cardiopata/sintomática grave).", reference: "Hoffbrand, Cap. 3" },
+      {
+        type: "adjust",
+        context: HM_CTX,
+        question: "Carla (58 kg, Hb 8,5 g/dL, ferritina 5 ng/mL, estável e sem intolerância digestiva) vai iniciar ferro oral. Em “Prescrição”, deixe só o Sulfato Ferroso e teste 40, 120 e 200 mg Fe elem/dia, uma dose de cada vez. Para cada uma, anote a Hb do cartão (dia 56), a Hb do dia 28 no gráfico “Hemoglobina” e o risco de efeito GI no gráfico “Risco de efeitos adversos (%)”.\n\nUm colega propõe 200 mg “para normalizar mais rápido”. Discutam em grupo e deixem o Sulfato Ferroso na dose que vocês prescreveriam. Qual leitura dos números sustenta a escolha?",
+        targetParams: {},
+        validator: (s) => {
+          if (!only(s, "Sulfato Ferroso")) return { correct: false, feedback: "Deixe só o Sulfato Ferroso na prescrição." };
+          const dose = findDose(s, "Sulfato Ferroso") ?? 0;
+          if (dose < 120) return { correct: false, feedback: `Com ${dose} mg a Hb do dia 56 é ${hmDay(s, 56, "hb")} g/dL, ainda abaixo de 12. Suba a dose até a curva parar de melhorar.` };
+          if (dose > 140) return { correct: false, feedback: `Com ${dose} mg a Hb do dia 56 é igual à de 120 mg e o risco GI sobe para ${hmRisk(s, "GI (náusea/constipação)")}%. Compare as duas e volte para a menor dose que já satura.` };
+          return { correct: true, feedback: `Dose de ${dose} mg: Hb do dia 56 = ${hmDay(s, 56, "hb")} g/dL com risco GI de ${hmRisk(s, "GI (náusea/constipação)")}%.` };
+        },
+        options: [
+          "Subir para 200 mg: a Hb chega a 13,0 g/dL no dia 56 e já está em 10,8 no dia 28, mais cedo do que com 120 mg, ao custo de 39% de risco GI",
+          "Reduzir para 40 mg: a Hb chega a 10,0 g/dL no dia 56, o que já corrige a anemia, e o risco GI cai para 15%, o que favorece a adesão da paciente",
+          "Manter 120 mg: a Hb chega a 13,0 g/dL no dia 56 e a 10,8 no dia 28, iguais às de 200 mg, com risco GI de 27% contra 39% da dose maior",
+          "Escolher pela tolerância: com qualquer dose entre 40 e 200 mg a Hb chega a 13,0 g/dL no dia 56, então vale a de menor risco GI, de 15%, a 40 mg",
+        ],
+        correctIndex: 2,
+        explanation: "Sulfato ferroso 40/120/200 mg: Hb do dia 56 = 10,0 / 13,0 / 13,0 g/dL; Hb do dia 28 = 9,3 / 10,8 / 10,8; risco GI = 15% / 27% / 39%. O efeito satura em ~120 mg de ferro elementar: dobrar a dose não acelera nem aumenta a resposta (a absorção cai quando o ferro é dado em excesso, por causa da hepcidina), e só soma efeito gastrintestinal; 40 mg é pouco e a Hb fica em 10,0. A dose de 120 mg é a menor que normaliza.",
+        reference: "Camaschella C. Iron-deficiency anemia. N Engl J Med 2015;372:1832-43; Stoffel NU et al. Lancet Haematol 2017;4:e524-33",
+      },
+      {
+        type: "adjust",
+        context: HM_CTX,
+        question: "Carla começa Sulfato Ferroso 120 mg/dia. Em “Prescrição”, deixe só esse fármaco e leia, no gráfico “Reticulócitos (%)”, os valores dos dias 7 e 10; no gráfico “Hemoglobina”, os mesmos dias; e a ferritina do dia 10.\n\nNo retorno do dia 10 a Hb mal mudou em relação à basal. O residente conclui “não respondeu, vamos trocar para ferro IV”. Discutam em grupo e deixem o Sulfato Ferroso a 120 mg selecionado. O que os valores mostram sobre a resposta?",
+        targetParams: {},
+        validator: (s) => {
+          if (!only(s, "Sulfato Ferroso")) return { correct: false, feedback: "Deixe só o Sulfato Ferroso na prescrição." };
+          const dose = findDose(s, "Sulfato Ferroso") ?? 0;
+          if (dose < 120) return { correct: false, feedback: `Com ${dose} mg a resposta reticulocitária fica menor (${hmDay(s, 10, "reticulocitos")}% no dia 10). Ajuste para 120 mg, a dose do desafio.` };
+          return { correct: true, feedback: `Reticulócitos ${hmDay(s, 7, "reticulocitos")}% no dia 7 e ${hmDay(s, 10, "reticulocitos")}% no dia 10, com Hb ${hmDay(s, 10, "hb")}.` };
+        },
+        options: [
+          "Os reticulócitos passam de 0,8% para 5,8% no dia 10, com a Hb ainda em 8,8: a medula já respondeu e a Hb vem depois; se o pico não aparecer, investigue adesão e perda",
+          "A Hb de 8,8 g/dL no dia 10, apenas 0,3 acima da basal, mostra resposta fraca, e a ferritina de 5 para 8 ng/mL confirma: vale trocar para ferro IV já nesse retorno",
+          "O VCM de 69,2 fL no dia 10, 1,2 acima do basal, é o marcador precoce de resposta, e os reticulócitos de 5,8% só indicam sobrecarga de ferro, que pede reduzir a dose",
+          "Os reticulócitos de 5,8% no dia 10 indicam resposta, mas só valem se a Hb já tiver subido 1 g/dL; como subiu 0,3 g/dL, a resposta é falha e a troca é correta",
+        ],
+        correctIndex: 0,
+        explanation: "Ferro oral 120 mg: reticulócitos 0,8% → 3,7% (dia 7) → 5,8% (dia 10) → 2,9% (dia 14); Hb 8,5 → 8,5 (dia 7) → 8,8 (dia 10) → 9,3 (dia 14) → 10,8 (dia 28); ferritina 5 → 8 (dia 10). A resposta medular aparece primeiro como pico de reticulócitos (5–10 dias); a Hb sobe depois, ~0,8–1 g/dL por semana, e a ferritina e o VCM são os últimos. Pico ausente na 2ª semana: checar adesão, absorção (jejum, inibidor de bomba, café/chá) e perda de sangue, em vez de trocar de via no dia 10.",
+        reference: "Camaschella C. N Engl J Med 2015;372:1832-43; Hoffbrand AV, Moss PAH. Essential Haematology, cap. 3",
+      },
+      {
+        type: "adjust",
+        context: HM_CTX,
+        question: "A Hb de Carla é 8,5 g/dL; ela está estável, sem dispneia em repouso. Uma colega sugere “transfundir 2 unidades para resolver hoje”. Em “Prescrição”, teste Transfusão CH com 2 unidades como único item e leia a Hb do dia 0, a Hb do dia 56 e os reticulócitos do dia 10. Depois troque para Sulfato Ferroso 120 mg e leia a Hb dos dias 14 e 56.\n\nDiscutam em grupo e deixem selecionada a conduta que vocês manteriam. O que os números sustentam?",
+        targetParams: {},
+        validator: (s) => {
+          if (!only(s, "Sulfato Ferroso")) return { correct: false, feedback: "Para a Carla estável, deixe só o Sulfato Ferroso. Transfusão não está indicada com Hb 8,5 sem instabilidade." };
+          const dose = findDose(s, "Sulfato Ferroso") ?? 0;
+          if (dose < 120) return { correct: false, feedback: `Com ${dose} mg a Hb do dia 56 fica em ${hmDay(s, 56, "hb")}. Use 120 mg.` };
+          return { correct: true, feedback: `Ferro: Hb ${hmDay(s, 14, "hb")} no dia 14 e ${hmDay(s, 56, "hb")} no dia 56.` };
+        },
+        options: [
+          "Transfundir 2 unidades: a Hb vai a 10,9 g/dL no dia 0 e fica nesse valor, mas a transfusão repõe também o ferro e corrige a anemia ferropriva, dispensando o sulfato",
+          "Transfundir 2 unidades e depois dar ferro: a Hb vai a 10,9 g/dL no dia 0, e os reticulócitos ficam em 5,8% no dia 10, como no tratamento só com ferro oral",
+          "Transfundir 1 unidade e iniciar ferro: a Hb vai a 9,7 g/dL no dia 0 e a 13,0 no dia 56, e o ganho do dia 0 compensa o risco de reação de 4% e de sobrecarga de ferro",
+          "Só o sulfato ferroso: a transfusão deixa a Hb em 10,9 g/dL e os reticulócitos em 0,4% no dia 10, e o ferro leva a Hb a 13,0 no dia 56; sem instabilidade, não há indicação",
+        ],
+        correctIndex: 3,
+        explanation: "Transfusão de 2 unidades: Hb 10,9 já no dia 0 e 10,9 no dia 56 (não sobe mais), reticulócitos 0,8% → 0,4% (o aumento da Hb suprime a eritropoetina), ferritina inalterada em 5. Ferro oral 120 mg: Hb 9,3 no dia 14 e 13,0 no dia 56. A transfusão trata o número, não a causa: a Hb de 8,5 em paciente estável e jovem não atinge o limiar de transfusão (<7, ou <8 com sintomas ou cardiopatia), e o ferro precisa ser dado de qualquer jeito. Com 1 unidade: Hb 9,7 no dia 0, risco de reação alérgica 4%, febre 4%, sobrecarga 4%.",
+        reference: "Carson JL et al. AABB. JAMA 2016;316:2025-35; Camaschella C. N Engl J Med 2015;372:1832-43",
+      },
+      {
+        type: "adjust",
+        context: HM_CTX,
+        question: "O ginecologista pergunta se vale trocar para ferro IV. Calculem o déficit de ferro de Carla pela fórmula de Ganzoni: déficit (mg) = peso (kg) × (Hb alvo − Hb atual, em g/dL) × 2,4 + 500 (reserva), com Hb alvo de 13 g/dL, usando o peso e a Hb do cartão da paciente e dos “Exames iniciais do caso”.\n\nEm “Prescrição”, deixe só Ferro IV (Sacarato) e ajuste a dose total ao déficit calculado, arredondado à centena mais próxima. Leia a Hb do dia 28 e o risco de reação alérgica; depois compare com o Sulfato Ferroso 120 mg (Hb do dia 28 e risco alérgico). Discutam em grupo e deixem o Ferro IV na dose calculada. Qual o déficit e o que o grupo decide?",
+        targetParams: {},
+        validator: (s) => {
+          if (!only(s, "Ferro IV (Sacarato)")) return { correct: false, feedback: "Deixe só o Ferro IV (Sacarato) na prescrição." };
+          const dose = findDose(s, "Ferro IV (Sacarato)") ?? 0;
+          if (dose !== 1100) return { correct: false, feedback: `Déficit = 58 × (13 − 8,5) × 2,4 + 500 = 1.126 mg, ou 1.100 mg arredondado. A dose atual é ${dose} mg.` };
+          return { correct: true, feedback: `Dose de 1.100 mg: Hb do dia 28 = ${hmDay(s, 28, "hb")} g/dL e risco alérgico de ${hmRisk(s, "Reação alérgica")}%.` };
+        },
+        options: [
+          "Déficit de 626 mg, sem somar a reserva de 500 mg: com 600 mg a Hb do dia 28 é 10,9 g/dL, igual à do oral, então o IV não traz vantagem e fica descartado",
+          "Déficit de 1.126 mg: o ferro IV normaliza a Hb no dia 28 (12,9 contra 10,8 g/dL do oral), mas Carla tolera o oral e está estável, então o IV fica reservado",
+          "Déficit de 1.126 mg: o ferro IV normaliza a Hb no dia 28 (12,9 contra 10,8 g/dL do oral) e o risco alérgico de 8% é aceitável, então passa a ser a 1ª linha dela",
+          "Déficit de 1.126 mg: a Hb do dia 28 é de 10,8 g/dL com as duas vias, então o IV não é mais rápido, e o oral só é preferido por custar menos, não por tolerância",
+        ],
+        correctIndex: 1,
+        explanation: "Ganzoni: 58 × (13 − 8,5) × 2,4 + 500 = 1.126 mg (1.100 mg arredondado). Ferro IV 1.100 mg: Hb 12,9 no dia 28 e ferritina 122 ng/mL no dia 56; risco alérgico 8% e hipotensão 8% (oral: 1%). Ferro oral 120 mg: Hb 10,8 no dia 28. Se esquecer a reserva de 500 mg, o déficit cai para 626 mg e a Hb do dia 28 (10,9 com 600 mg) iguala à do oral. O ferro IV repõe mais rápido, mas fica para intolerância ao oral, má absorção, perda contínua maior que a absorção ou necessidade de correção rápida; Carla estável e sem intolerância começa pelo oral.",
+        reference: "Ganzoni AM. Schweiz Med Wochenschr 1970;100:301-3; WHO. Guideline on use of ferritin concentrations (2020)",
+      },
+      {
+        type: "adjust",
+        context: HM_CTX,
+        question: "Carla está em Sulfato Ferroso 120 mg/dia. Deixe só esse fármaco e leia, nos gráficos “Hemoglobina” e “Ferritina”, os valores dos dias 42 e 56. No dia 42 a Hb passou do limite inferior de 12 g/dL e a paciente se sente bem; o residente quer suspender o ferro.\n\nDiscutam em grupo, mantendo o Sulfato Ferroso selecionado. Qual a leitura e a conduta?",
+        targetParams: {},
+        validator: (s) => {
+          if (!only(s, "Sulfato Ferroso")) return { correct: false, feedback: "Deixe só o Sulfato Ferroso na prescrição." };
+          const dose = findDose(s, "Sulfato Ferroso") ?? 0;
+          if (dose < 120) return { correct: false, feedback: `Com ${dose} mg a Hb do dia 42 é ${hmDay(s, 42, "hb")}, ainda abaixo de 12. Use 120 mg.` };
+          return { correct: true, feedback: `Dia 42: Hb ${hmDay(s, 42, "hb")} e ferritina ${hmDay(s, 42, "ferritina")}; dia 56: Hb ${hmDay(s, 56, "hb")} e ferritina ${hmDay(s, 56, "ferritina")}.` };
+        },
+        options: [
+          "Suspender no dia 42: a Hb de 12,3 g/dL já é normal e a ferritina de 35 ng/mL está acima de 30, o limite que define a deficiência de ferro, e continuar só soma efeito GI",
+          "Manter só até o dia 56: a Hb de 13,0 g/dL e a ferritina de 41 ng/mL mostram estoques repostos, e prolongar o uso depois disso só aumenta o risco GI da paciente",
+          "Manter por mais 3 a 6 meses depois da Hb normal: a Hb está em 12,3 no dia 42, mas a ferritina de 35, e a de 41 no dia 56, seguem abaixo da meta de 50 ng/mL",
+          "Manter só se a Hb cair: a ferritina de 35 ng/mL no dia 42 é normal para mulher em idade fértil, e o ferro volta se a Hb ficar abaixo de 12 g/dL no controle",
+        ],
+        correctIndex: 2,
+        explanation: "Ferro oral 120 mg: Hb 12,3 no dia 42 e 13,0 no dia 56; ferritina 35 (dia 42) e 41 ng/mL (dia 56). A Hb normaliza antes da ferritina porque primeiro o ferro vai para a eritropoiese e só depois para os estoques; parar quando a Hb normaliza deixa os estoques vazios e a anemia volta (com menorragia ainda ativa, mais rápido). Mantém-se o ferro por ~3 meses depois da Hb normal, até a ferritina passar de ~50 ng/mL, e se trata a causa (avaliação ginecológica da menorragia e da dieta).",
+        reference: "Camaschella C. N Engl J Med 2015;372:1832-43; Pavord S et al. UK guidelines on the management of iron deficiency in pregnancy. Br J Haematol 2020;188:819-30",
+      },
+      {
+        type: "adjust",
+        context: HM_CTX,
+        question: "Antes de fechar a conduta, o residente propõe: ferro oral 120 mg + ácido fólico 5 mg + EPO 6.000 UI + 2 unidades de CH, “para garantir”. Em “Prescrição”, comece pelo Sulfato Ferroso 120 mg e acrescente um item de cada vez (“+ Adicionar fármaco”, até 4 itens). Para cada item acrescentado, leia a Hb e o VCM do dia 56 nos cartões e os riscos de hipertensão e trombose em “Risco de efeitos adversos (%)”.\n\nDiscutam em grupo e deixem selecionada a prescrição que o grupo manteria. Qual revisão os números sustentam?",
+        targetParams: {},
+        validator: (s) => {
+          if (!only(s, "Sulfato Ferroso")) return { correct: false, feedback: "Para a Carla, a prescrição final tem só o Sulfato Ferroso: o ácido fólico, a EPO e a transfusão não acrescentam nada aos exames do dia 56." };
+          const dose = findDose(s, "Sulfato Ferroso") ?? 0;
+          if (dose < 120) return { correct: false, feedback: `Com ${dose} mg a Hb do dia 56 é ${hmDay(s, 56, "hb")}. Use 120 mg.` };
+          return { correct: true, feedback: `Só ferro: Hb ${hmDay(s, 56, "hb")} e VCM ${hmDay(s, 56, "vcm")} no dia 56.` };
+        },
+        options: [
+          "Ferro oral 120 mg: manter. Ácido fólico: retirar, o folato é 12 ng/mL e o VCM do dia 56 não muda (84,5). EPO: retirar, a Hb não passa de 13,0 e soma 18% de hipertensão. Transfusão: não fazer, a paciente está estável",
+          "Ferro oral 120 mg: manter. Ácido fólico: manter, o VCM do dia 56 cai de 84,5 para 83,0 com ele. EPO: retirar, a Hb não passa de 13,0 e soma 18% de hipertensão. Transfusão: não fazer, a paciente está estável",
+          "Ferro oral 120 mg: manter. Ácido fólico: retirar, o folato é 12 ng/mL e o VCM do dia 56 não muda (84,5). EPO: manter, a Hb do dia 56 sobe de 13,0 para 14,1 com ela. Transfusão: não fazer, a paciente está estável",
+          "Ferro oral 120 mg: manter. Ácido fólico: retirar, o folato é 12 ng/mL e o VCM do dia 56 não muda (84,5). EPO: retirar, a Hb não passa de 13,0 e soma 18% de hipertensão. Transfusão: fazer, para não esperar o ferro agir",
+        ],
+        correctIndex: 0,
+        explanation: "Ferro oral 120 mg: Hb 13,0 e VCM 84,5 no dia 56. + ácido fólico 5 mg: Hb 13,0 e VCM 84,5, sem mudança, porque o folato de Carla é 12 ng/mL (sem deficiência) e o folato só corrige o que falta; na deficiência isolada de ferro ele também não protege de nada. + EPO 6.000 UI: Hb 13,0 igual, com risco de hipertensão de 18% e de trombose de 11%; a EPO pouco rende sem estoque de ferro (sozinha, a Hb do dia 56 é 8,9) e não é indicada na anemia ferropriva. + 2 unidades de CH: Hb de 10,9 no dia 0 mas 13,0 no dia 56 igual, com reticulócitos suprimidos (0,4%) e 7% de reação alérgica; sem instabilidade, não entra.",
+        reference: "Camaschella C. N Engl J Med 2015;372:1832-43; Bohlius J et al. ASCO/ASH ESA guideline. J Clin Oncol 2019;37:1336-51",
+      },
     ],
-    // Caso 2: Anemia Megaloblástica B12
+    // Caso 2: Anemia megaloblástica por B12 (Antônio Pereira, 75 kg, M, Hb 7,8, VCM 115, B12 80, neuropatia)
     [
-      { type: "adjust", question: "Selecione Vitamina B12 (Cianocobalamina) como único fármaco (Hb 7.8, VCM 115, plaquetas 120.000, leucócitos 3.800).\n\nO painel deve mostrar melhora de TODAS as linhagens (Hb, leucócitos, plaquetas), não só a série vermelha. Por que a deficiência de B12 causa pancitopenia?", targetParams: {}, validator: (s) => { if (!only(s, "Vitamina B12 (Cianocobalamina)")) return { correct: false, feedback: "Deixe apenas Vitamina B12 (Cianocobalamina) na prescrição." }; const hb = s.lastLab?.hb ?? 0, baseHb = s.baseLab?.hb ?? 0; const plaq = s.lastLab?.plaquetas ?? 0, basePlaq = s.baseLab?.plaquetas ?? 0; if (hb <= baseHb || plaq <= basePlaq) return { correct: false, feedback: "Hb e plaquetas ainda não subiram no painel — confira a dose e aguarde o cálculo." }; return { correct: true, feedback: "As três linhagens melhoram juntas — típico de deficiência de B12." }; }, options: ["Porque a B12 é necessária para a função direta das plaquetas e leucócitos maduros circulantes, e sua falta compromete a hemostasia e a imunidade", "Porque sem B12 a síntese de DNA fica comprometida em todas as células de alta replicação (eritroblastos, mieloblastos, megacariócitos), causando eritropoiese ineficaz e destruição intramedular", "Porque a B12 atua como fator de coagulação essencial, e sua deficiência compromete diretamente a cascata de coagulação", "Porque a deficiência de B12 causa aplasia medular irreversível, com destruição permanente das células-tronco hematopoiéticas"], correctIndex: 1, explanation: "B12 é cofator da metionina sintase (conversão de homocisteína em metionina) e da metilmalonil-CoA mutase. Sem B12, a síntese de timidilato falha → DNA defeituoso → megaloblastose → eritropoiese ineficaz em TODAS as linhagens.", reference: "Hoffbrand, Cap. 5" },
-      { type: "adjust", question: "Troque a B12 por Ácido Fólico isolado como único fármaco e compare a Hb e o VCM com a tentativa anterior.\n\nPor que tratar com folato isolado na deficiência de B12 é PERIGOSO, mesmo que a Hb melhore parcialmente?", targetParams: {}, validator: (s) => only(s, "Ácido Fólico") ? { correct: true, feedback: "Ácido Fólico isolado selecionado — compare a resposta com a B12." } : { correct: false, feedback: "Deixe apenas Ácido Fólico na prescrição." }, options: ["Porque o folato causa toxicidade hepática grave quando administrado na vigência de deficiência de B12, elevando as transaminases", "Porque o folato pode corrigir parcialmente a anemia, mas não corrige e pode até agravar a neuropatia (degeneração combinada subaguda), mascarando o diagnóstico", "Porque o folato bloqueia competitivamente a absorção intestinal de B12, impedindo a reposição adequada", "Porque o folato em altas doses causa trombocitopenia severa por toxicidade medular direta"], correctIndex: 1, explanation: "O 'folate trap': sem B12, o folato fica 'preso' na forma de metil-THF. Dar folato pode desviar a pouca B12 disponível para a via hematológica, piorando o dano neurológico (desmielinização de cordões posteriores e laterais). SEMPRE dosar B12 antes de tratar com folato!", reference: "Stabler SP. NEJM 2013" },
-      { type: "mcq", question: "Antônio é vegetariano estrito há 15 anos, com B12 = 80 pg/mL.\n\nPor que a via IM é preferida sobre a oral na deficiência grave de B12?", options: ["Porque a B12 oral é completamente destruída pelo ácido gástrico em todos os pacientes, independente da causa da deficiência", "Porque na anemia perniciosa (causa mais comum) há deficiência de fator intrínseco gástrico, tornando a absorção oral praticamente nula — a via IM garante biodisponibilidade completa", "Porque a B12 IM tem significativamente menos efeitos adversos gastrointestinais do que a formulação oral", "Porque a B12 oral, mesmo em doses altas, demora cerca de 12 meses para produzir qualquer efeito hematológico"], correctIndex: 1, explanation: "B12 dietética precisa do fator intrínseco (FI) das células parietais para ser absorvida no íleo terminal. Na anemia perniciosa (anticorpos anti-FI ou anti-células parietais), a absorção oral é <1%. Em veganos com absorção normal, B12 oral em altas doses pode funcionar (1% absorvido por difusão passiva).", reference: "Hoffbrand, Cap. 5" },
-      { type: "mcq", question: "O paciente tem parestesias em mãos e pés, dificuldade de marcha e glossite.\n\nQual manifestação neurológica da deficiência de B12 pode ser IRREVERSÍVEL se o tratamento for tardio?", options: ["Glossite atrófica (língua lisa, vermelha e dolorosa), que pode persistir mesmo após semanas de reposição adequada", "Degeneração combinada subaguda da medula espinal (desmielinização dos cordões posteriores e laterais), causando ataxia sensitiva, parestesias e fraqueza de membros inferiores", "Anemia megaloblástica grave, que pode deixar sequelas hematológicas permanentes mesmo após o tratamento", "Taquicardia compensatória persistente, que pode evoluir para insuficiência cardíaca de alto débito irreversível"], correctIndex: 1, explanation: "A degeneração combinada subaguda afeta cordões posteriores (propriocepção, vibração → ataxia sensitiva, Romberg +) e laterais (trato corticoespinal → fraqueza, hiperreflexia tardia). Se tratada precocemente, reverte parcial ou totalmente. Se tardia (>6 meses), pode ser permanente.", reference: "Hoffbrand, Cap. 5" },
-      { type: "mcq", question: "O leucograma diferencial mostra neutrófilos reduzidos, e o esfregaço mostra hipersegmentação.\n\nQuantos lobos nucleares definem um neutrófilo como hipersegmentado?", options: ["≥3 lobos em qualquer neutrófilo isolado, independente da proporção encontrada no esfregaço", "≥4 lobos em pelo menos 1 neutrófilo observado, mesmo sem repetição em outras células do esfregaço", "≥5 lobos em ≥5% dos neutrófilos OU qualquer neutrófilo com ≥6 lobos", "≥2 lobos associados a núcleo picnótico em ≥10% dos neutrófilos contados"], correctIndex: 2, explanation: "Neutrófilo hipersegmentado: ≥5 lobos em ≥5% dos neutrófilos OU qualquer neutrófilo com ≥6 lobos. É o achado mais PRECOCE e mais ESPECÍFICO da deficiência de B12/folato no esfregaço de sangue periférico, aparecendo antes da macrocitose.", reference: "Hoffbrand, Cap. 5" },
-      { type: "mcq", question: "Ao iniciar B12 IM em uma anemia muito grave, observe a curva de reticulócitos subindo rapidamente.\n\nQual complicação metabólica pode ocorrer durante a reposição rápida de B12 em anemias muito graves?", context: "Este simulador não modela potássio, mas o raciocínio fisiológico se aplica: a crise reticulocitária consome eletrólitos.", options: ["Hipernatremia aguda, por retenção renal de sódio secundária ao aumento da massa eritrocitária circulante", "Hipocalemia aguda — a retomada rápida da eritropoiese consome potássio intracelular, podendo causar arritmias se o K⁺ não for monitorado", "Hiperglicemia significativa, por resistência insulínica induzida pela rápida proliferação medular", "Hipercalcemia aguda, por mobilização de cálcio ósseo durante a expansão acelerada da medula"], correctIndex: 1, explanation: "A 'crise reticulocitária' consome K⁺, folato e ferro para a síntese de novas hemácias. Em anemias muito graves (Hb <5), a reposição rápida pode causar hipocalemia (risco de arritmia) e sobrecarga volêmica (ICC). Monitorar K⁺ diariamente nos primeiros dias.", reference: "Hoffbrand, Cap. 5" },
+      {
+        type: "adjust",
+        context: HM_CTX,
+        question: "Antônio (75 kg, Hb 7,8 g/dL, leucócitos 3.800/mm³, plaquetas 120.000/mm³, reticulócitos 0,5%) tem VCM de 115 fL e B12 de 80 pg/mL. Em “Prescrição”, deixe só Vitamina B12 (Cianocobalamina) e teste 1.000 mcg e 5.000 mcg, uma dose de cada vez. Para cada uma, anote a Hb, os leucócitos e as plaquetas do dia 56 (cartões) e os reticulócitos do dia 5 no gráfico “Reticulócitos (%)”.\n\nDiscutam em grupo e deixem a B12 na dose que vocês prescreveriam. O que a subida das três linhagens e a comparação das duas doses mostram?",
+        targetParams: {},
+        validator: (s) => {
+          if (!only(s, "Vitamina B12 (Cianocobalamina)")) return { correct: false, feedback: "Deixe só a Vitamina B12 (Cianocobalamina) na prescrição." };
+          const dose = findDose(s, "Vitamina B12 (Cianocobalamina)") ?? 0;
+          if (dose > 2000) return { correct: false, feedback: `Com ${dose} mcg as curvas são iguais às de 1.000 mcg; a dose inicial usual é 1.000 mcg. Volte para 1.000–2.000 mcg.` };
+          if (hmDay(s, 56, "hb") < 13.5) return { correct: false, feedback: "A Hb do dia 56 ainda não normalizou; confira o fármaco e a dose." };
+          return { correct: true, feedback: `Hb ${hmDay(s, 56, "hb")}, leucócitos ${hmDay(s, 56, "leucocitos")} e plaquetas ${hmDay(s, 56, "plaquetas")} mil no dia 56; reticulócitos de ${hmDay(s, 5, "reticulocitos")}% no dia 5.` };
+        },
+        options: [
+          "Usar 5.000 mcg: a Hb do dia 56 é de 14,0 g/dL contra 11,1 com 1.000 mcg, porque a dose maior repõe os estoques mais depressa, e a melhora fica restrita à série vermelha",
+          "Usar 1.000 mcg: com 5.000 mcg as curvas são idênticas (Hb 14,0 g/dL, leucócitos 6.230, plaquetas 237.000); as três linhagens sobem juntas porque a falta de B12 prejudica o DNA",
+          "Usar 1.000 mcg: a Hb sobe a 14,0 g/dL no dia 56, mas leucócitos e plaquetas só melhoram com dose acima de 3.000 mcg, porque a pancitopenia exige mais B12 do que a anemia",
+          "Usar 5.000 mcg: a Hb é igual à de 1.000 mcg (14,0 g/dL), mas as plaquetas só normalizam com a dose maior, e as três linhagens sobem por efeito direto da B12 nas células maduras",
+        ],
+        correctIndex: 1,
+        explanation: "Com 1.000 e com 5.000 mcg as curvas são iguais: Hb 14,0 g/dL, leucócitos 6.230/mm³, plaquetas 237.000/mm³ no dia 56, reticulócitos de 0,5% a 8,5% no dia 5 (pico entre os dias 3 e 7). A B12 é cofator da síntese de timidilato/DNA; sem ela todas as linhagens em divisão (eritroblastos, mieloblastos, megacariócitos) ficam megaloblásticas e morrem na medula (eritropoiese ineficaz), o que explica pancitopenia com VCM alto. Repor B12 corrige as três ao mesmo tempo; dose acima do necessário só gasta (a B12 em excesso é excretada na urina).",
+        reference: "Stabler SP. Vitamin B12 deficiency. N Engl J Med 2013;368:149-60; Hoffbrand AV, Moss PAH. Essential Haematology, cap. 5",
+      },
+      {
+        type: "adjust",
+        context: HM_CTX,
+        question: "Um colega sugere “dar só ácido fólico, que é barato e a Hb melhora”. Em “Prescrição”, deixe só Ácido Fólico 5 mg/dia e leia a Hb e o VCM do dia 56 nos cartões, a Hb do dia 28 e o índice do gráfico “Dano neurológico por B12 (índice 0–100)” nos dias 28 e 56. Depois troque para Vitamina B12 1.000 mcg e leia os mesmos valores.\n\nDiscutam em grupo e deixem selecionada a conduta que vocês manteriam. Por que o folato isolado é um erro, mesmo com a Hb subindo?",
+        targetParams: {},
+        validator: (s) => {
+          if (!only(s, "Vitamina B12 (Cianocobalamina)")) return { correct: false, feedback: "Deixe só a Vitamina B12 (Cianocobalamina) na prescrição. O folato isolado não trata a causa." };
+          if (hmDay(s, 56, "neuro") >= 40) return { correct: false, feedback: "O índice neurológico do dia 56 não caiu; confira a dose de B12." };
+          return { correct: true, feedback: `B12: índice neurológico ${hmDay(s, 28, "neuro")} no dia 28 e ${hmDay(s, 56, "neuro")} no dia 56; Hb ${hmDay(s, 56, "hb")}.` };
+        },
+        options: [
+          "O folato corrige só a anemia e a deixa em 11,5 g/dL, enquanto a B12 leva a 14,0; a neuropatia não depende de nenhum dos dois, e o índice neurológico fica em 40 com ambos",
+          "O folato é tóxico para o fígado na deficiência de B12, e o índice neurológico de 70 no dia 56 mede essa lesão hepática, enquanto a B12 evita a toxicidade e leva a Hb a 14,0",
+          "O folato bloqueia a absorção da B12, e por isso a Hb do dia 56 fica em 11,5 g/dL em vez de 14,0, embora o índice neurológico caia de 40 para 30 nos dois esquemas",
+          "O folato melhora parte do hemograma (Hb 11,5 g/dL no dia 56) e mascara o diagnóstico, mas o índice neurológico sobe de 40 para 70, enquanto a B12 o leva a 30 e a Hb a 14,0",
+        ],
+        correctIndex: 3,
+        explanation: "Folato 5 mg isolado: Hb 8,7 (dia 14, da base 7,8) → 9,8 (dia 28) → 11,5 (dia 56), VCM 102,3, e o índice neurológico sobe 47 → 56 → 70. B12 1.000 mcg: Hb 11,1 (dia 28) e 14,0 (dia 56), VCM 93,8, índice neurológico 34 e 30. O folato supre a via do DNA no sangue e esconde a anemia, mas a B12 também é cofator da metilmalonil-CoA mutase e da síntese de mielina: sem ela a lesão dos cordões posteriores e laterais continua e pode ficar irreversível se o tratamento atrasar mais de ~6 meses. Por isso se dosa B12 antes de dar folato.",
+        reference: "Stabler SP. N Engl J Med 2013;368:149-60; Devalia V et al. BSH guidelines. Br J Haematol 2014;166:496-513",
+      },
+      {
+        type: "adjust",
+        context: HM_CTX,
+        question: "A Hb de Antônio é 7,8 g/dL, ele está hemodinamicamente estável, sem dor torácica e sem insuficiência cardíaca. O residente quer transfundir 2 unidades “porque está abaixo de 8”. Em “Prescrição”, teste Transfusão CH com 2 unidades como único item e leia a Hb dos dias 0 e 56, os reticulócitos do dia 5 e o índice neurológico do dia 56. Depois troque para Vitamina B12 1.000 mcg e leia a Hb dos dias 14 e 28 e os reticulócitos do dia 5.\n\nDiscutam em grupo e deixem selecionada a conduta que vocês manteriam. O que os números sustentam?",
+        targetParams: {},
+        validator: (s) => {
+          if (!only(s, "Vitamina B12 (Cianocobalamina)")) return { correct: false, feedback: "Para o Antônio estável, deixe só a Vitamina B12 (Cianocobalamina). A transfusão não trata a causa." };
+          return { correct: true, feedback: `B12: Hb ${hmDay(s, 14, "hb")} no dia 14 e ${hmDay(s, 28, "hb")} no dia 28; reticulócitos ${hmDay(s, 5, "reticulocitos")}% no dia 5.` };
+        },
+        options: [
+          "Não transfundir de rotina: a transfusão deixa a Hb em 9,7 g/dL e os reticulócitos em 0,3% no dia 5, sem tratar a causa, e a B12 leva a Hb a 11,1 no dia 28; reserve para descompensação",
+          "Transfundir 2 unidades e dar B12: a Hb vai a 9,7 g/dL no dia 0 e os reticulócitos chegam a 8,5% no dia 5, como só com B12, então a transfusão acelera sem prejudicar a medula",
+          "Transfundir e adiar a B12 até a Hb passar de 9,7 g/dL: o índice neurológico fica em 40 no dia 56, sem piora, e o risco de reação de 6% compensa o ganho imediato",
+          "Dar só B12, e transfusão só com Hb abaixo de 7 g/dL, mesmo com angina ou insuficiência cardíaca; a B12 leva a Hb a 9,3 no dia 14 e a 11,1 no dia 28, sem outro limiar",
+        ],
+        correctIndex: 0,
+        explanation: "Transfusão de 2 unidades: Hb 9,7 g/dL no dia 0 e no dia 56 (não sobe mais), reticulócitos 0,3% no dia 5 e índice neurológico 50 no dia 56 (a causa segue sem tratamento). B12: Hb 9,3 (dia 14) e 11,1 (dia 28), reticulócitos 8,5% no dia 5, índice neurológico 30 no dia 56. Em anemia crônica compensada, o organismo se adapta e o limiar restritivo vale (Hb <7, ou <8 com cardiopatia ou sintomas de baixa perfusão). Transfusão fica para angina, insuficiência cardíaca, instabilidade hemodinâmica, e deve ser lenta pelo risco de sobrecarga de volume; antes de transfundir, colher amostra para dosar B12 e folato. Com os dois juntos, os reticulócitos do dia 5 caem de 8,5% para 4,3%.",
+        reference: "Carson JL et al. AABB guidelines. JAMA 2016;316:2025-35; Devalia V et al. Br J Haematol 2014;166:496-513",
+      },
+      {
+        type: "adjust",
+        context: HM_CTX,
+        question: "Para saber se a medula de Antônio responde, calculem o índice reticulocitário: IR = reticulócitos (%) × (Ht ÷ 45) ÷ fator de maturação, com fator 2,0 para Ht próximo de 25%. Primeiro, o IR basal com os reticulócitos e o Ht dos “Exames iniciais do caso”. Depois, em “Prescrição”, deixe só Vitamina B12 1.000 mcg, leia os reticulócitos e a Hb do dia 5 e estime o Ht como 3 × Hb; calculem o IR do dia 5 (fator 2,0). IR ≥ 2 indica resposta medular adequada.\n\nDiscutam em grupo e deixem a B12 selecionada. Quais os dois IR e o que significam?",
+        targetParams: {},
+        validator: (s) => {
+          if (!only(s, "Vitamina B12 (Cianocobalamina)")) return { correct: false, feedback: "Deixe só a Vitamina B12 (Cianocobalamina) na prescrição, para ler os reticulócitos do dia 5." };
+          if ((findDose(s, "Vitamina B12 (Cianocobalamina)") ?? 0) !== 1000) return { correct: false, feedback: "Use B12 1.000 mcg, a dose do desafio." };
+          const retic = hmDay(s, 5, "reticulocitos"), hb = hmDay(s, 5, "hb");
+          const ir = (retic * ((3 * hb) / 45)) / 2;
+          if (ir < 2) return { correct: false, feedback: `Com essa dose o IR do dia 5 fica em ${ir.toFixed(1)}. Confira a dose da B12.` };
+          return { correct: true, feedback: `Dia 5: reticulócitos ${retic}% e Hb ${hb} dão IR de ${ir.toFixed(1)}.` };
+        },
+        options: [
+          "IR basal de 0,28 e do dia 5 de 4,7, esquecendo o fator de maturação: o basal já indica medula que não produz e o do dia 5, acima de 2, mostra resposta adequada à B12",
+          "IR basal de 0,14 e do dia 5 de 2,3: como o IR do dia 5 é menor que 3, a resposta é insuficiente, e a conduta é dobrar a dose de B12, porque as doses diferem na curva",
+          "IR basal de 0,14 e do dia 5 de 2,3: o basal mostra medula que não produz (eritropoiese ineficaz), e o do dia 5, acima de 2, mostra resposta adequada, sem mudar a dose",
+          "IR basal de 0,14 e do dia 5 de 2,3: o basal mostra medula que não produz, e o do dia 5, acima de 2, mostra resposta adequada, o que prevê Hb normal em 14 dias",
+        ],
+        correctIndex: 2,
+        explanation: "IR basal = 0,5 × (25 ÷ 45) ÷ 2,0 = 0,14 (<2: medula que não responde à anemia, típico da eritropoiese ineficaz megaloblástica). No dia 5 com B12: reticulócitos 8,5%, Hb 8,2 (Ht ≈ 24,6): IR = 8,5 × (24,6 ÷ 45) ÷ 2,0 = 2,3 (≥ 2, resposta adequada). Sem o fator de maturação sairiam 0,28 e 4,7, valores inflados. A dose não muda a resposta (1.000 e 5.000 mcg dão a mesma curva). A Hb não normaliza em 14 dias: é 9,3 no dia 14 e 14,0 só no dia 56.",
+        reference: "Hillman RS, Finch CA. Red Cell Manual. 7th ed.; Hoffbrand AV, Moss PAH. Essential Haematology, cap. 3",
+      },
+      {
+        type: "mcq",
+        question: "Com a B12 1.000 mcg, o simulador mostra a Hb em 14,0 g/dL no dia 56, mas o índice neurológico só cai de 40 para 30. Antônio tem 62 anos, é vegetariano estrito há 15 anos e já tem sinais neurológicos.\n\nO que o grupo deve definir sobre a causa, a duração e o seguimento?",
+        options: [
+          "Suspender a B12 quando a Hb normalizar (dia 56): como a causa é dietética e a Hb está em 14,0, a causa foi corrigida e o índice neurológico de 30 se resolve sozinho",
+          "Manter a B12 e investigar a causa (anti-fator intrínseco): se autoimune, a reposição é vitalícia; se dieta, dura enquanto a dieta durar; a neurologia reavalia em meses",
+          "Trocar para B12 oral quando a Hb normalizar e dispensar o seguimento neurológico, porque o índice neurológico de 30 já está na faixa de normalidade para a idade",
+          "Manter por 3 meses e suspender: a Hb de 14,0 g/dL mostra que os estoques foram refeitos, e o índice neurológico acima de zero reflete só sequela irreversível",
+        ],
+        correctIndex: 1,
+        explanation: "No simulador a Hb normaliza em ~8 semanas, mas o índice neurológico melhora só 10 pontos (40 → 30): a recuperação dos nervos é lenta e parcial, e quanto mais tarde o tratamento, menor. A dieta explica o quadro, mas aos 62 anos a anemia perniciosa (autoimune, com anticorpos anti-fator intrínseco e anti-células parietais) também precisa ser descartada, porque muda a duração: vitalícia na perniciosa, e enquanto durar a restrição alimentar (ou com suplemento contínuo) na deficiência dietética. A Hb normal não encerra o tratamento: controles de B12/homocisteína e exame neurológico seguem por meses.",
+        reference: "Devalia V et al. BSH guidelines. Br J Haematol 2014;166:496-513; Stabler SP. N Engl J Med 2013;368:149-60",
+      },
+      {
+        type: "adjust",
+        context: HM_CTX,
+        question: "Revisão de prescrição de Antônio. Um colega propõe B12 oral 1.000 mcg, mais ácido fólico 5 mg, “por segurança”, e acha que não precisa dosar potássio. Em “Prescrição”, teste Vitamina B12 1.000 mcg e depois acrescente o Ácido Fólico 5 mg (“+ Adicionar fármaco”), lendo a Hb do dia 56 nos dois casos. Este simulador não modela potássio nem a via oral, mas lembre que os reticulócitos sobem de 0,5% para 8,5% no dia 5: a retomada rápida da eritropoiese consome K⁺ e a neuropatia já está instalada.\n\nDiscutam em grupo e deixem selecionados só os fármacos que o grupo manteria. Qual revisão o grupo escolhe?",
+        targetParams: {},
+        validator: (s) => {
+          if (!only(s, "Vitamina B12 (Cianocobalamina)")) return { correct: false, feedback: "Deixe só a Vitamina B12 (Cianocobalamina): o ácido fólico não eleva a Hb do dia 56 (continua 14,0) e o folato do paciente é 15 ng/mL." };
+          return { correct: true, feedback: `B12 sozinha: Hb ${hmDay(s, 56, "hb")} no dia 56, igual à da associação com folato.` };
+        },
+        options: [
+          "B12 por via oral desde o início. Sem ácido fólico (a Hb do dia 56 é 14,0 sem ele). Sem transfusão, paciente estável. Dosar K⁺ nos primeiros dias, pela retomada rápida da eritropoiese",
+          "B12 por via IM no início. Com ácido fólico, que eleva a Hb do dia 56 de 14,0 para 15,5. Sem transfusão, paciente estável. Dosar K⁺ nos primeiros dias, pela retomada rápida da eritropoiese",
+          "B12 por via IM no início. Sem ácido fólico (a Hb do dia 56 é 14,0 sem ele). Sem transfusão, paciente estável. Dispensar K⁺, porque o simulador não mostra queda de potássio no gráfico",
+          "B12 por via IM no início. Sem ácido fólico (a Hb do dia 56 é 14,0 sem ele). Sem transfusão, paciente estável. Dosar K⁺ nos primeiros dias, pela retomada rápida da eritropoiese",
+        ],
+        correctIndex: 3,
+        explanation: "B12 1.000 mcg: Hb 14,0 no dia 56; B12 + ácido fólico 5 mg: Hb 14,0, sem ganho, porque o folato do paciente é 15 ng/mL (sem deficiência) e os dois atuam sobre a mesma deficiência de DNA; o folato só soma efeito GI. Via IM nas primeiras semanas porque há sinais neurológicos e a absorção oral pode estar reduzida (a oral em dose alta funciona na deficiência dietética, mas o início é IM com neuropatia). K⁺: a reposição rápida em anemia grave pode causar hipocalemia nos primeiros dias e merece dosagem; o fato de o simulador não modelar potássio não é prova de que ele não cai no paciente. Transfusão, só descompensado (ver o Desafio 3).",
+        reference: "Devalia V et al. BSH guidelines. Br J Haematol 2014;166:496-513; Hoffbrand AV, Moss PAH. Essential Haematology, cap. 5",
+      },
     ],
-    // Caso 3: Neutropenia Febril
+    // Caso 3: Neutropenia febril pós-quimioterapia (Fernanda Lima, 68 kg, F, neutrófilos 200, plaquetas 65.000, Hb 9,2)
     [
-      { type: "mcq", question: "Painel: leucócitos 800, neutrófilos 200, plaquetas 65.000.\n\nA partir de qual contagem de neutrófilos é definida neutropenia SEVERA com alto risco de infecção?", options: ["<2000/mm³", "<1000/mm³", "<500/mm³", "<100/mm³"], correctIndex: 2, explanation: "Classificação: neutropenia leve (1000-1500), moderada (500-1000), severa (<500). Risco de infecção grave aumenta exponencialmente abaixo de 500, especialmente <100 (neutropenia profunda). A neutropenia febril (neutrófilos <500 + febre ≥38.3°C) é emergência oncológica.", reference: "NCCN Neutropenia Febril 2023" },
-      { type: "mcq", question: "A paciente Fernanda está com febre 38.8°C e neutrófilos 200.\n\nQual deve ser a PRIMEIRA conduta diante desse quadro?", options: ["Colher hemoculturas e aguardar o resultado (24-72h) antes de iniciar qualquer antibiótico, para evitar uso desnecessário de amplo espectro", "Iniciar antibiótico empírico de amplo espectro (cefepime ou piperacilina-tazobactam) dentro de 1 hora", "Iniciar G-CSF em dose plena e reavaliar a necessidade de antibiótico apenas se a febre persistir além de 24 horas", "Solicitar hemocultura, iniciar hidratação venosa e manter apenas observação clínica rigorosa nas primeiras 6 horas"], correctIndex: 1, explanation: "Na neutropenia febril, o ATB empírico deve ser iniciado em <1h. Colher hemoculturas (2 sets, central + periférico) ANTES do ATB, mas NÃO atrasar o ATB para aguardar resultados. Monoterapia com cefepime ou pipe-tazo é o padrão; adicionar vancomicina se mucosite, cateter, instabilidade ou MRSA.", reference: "Freifeld AG et al. CID 2011" },
-      { type: "adjust", question: "Selecione Filgrastim (G-CSF) como único fármaco e observe o gráfico de tendência dos leucócitos.\n\nEm quanto tempo o G-CSF começa a elevar os neutrófilos?", targetParams: {}, validator: (s) => { if (!only(s, "Filgrastim (G-CSF)")) return { correct: false, feedback: "Deixe apenas Filgrastim (G-CSF) na prescrição." }; const leuc = s.lastLab?.leucocitos ?? 0, baseLeuc = s.baseLab?.leucocitos ?? 0; return leuc > baseLeuc ? { correct: true, feedback: "Leucócitos subindo — resposta ao G-CSF." } : { correct: false, feedback: "Leucócitos ainda não subiram — confira a dose." }; }, options: ["Em 6-8 semanas", "Em 24-72 horas, com pico em 3-5 dias", "Efeito imediato em minutos", "Após 2 semanas de uso contínuo"], correctIndex: 1, explanation: "O G-CSF (filgrastim) estimula proliferação e diferenciação de precursores granulocíticos na medula. Início de efeito: 24-72h. Pico de neutrófilos: 3-5 dias. Indicações: neutropenia prolongada esperada (>7 dias), infecção documentada com neutropenia, profilaxia primária em regimes com >20% risco de neutropenia febril.", reference: "NCCN Guidelines 2023" },
-      { type: "adjust", question: "Com plaquetas em 65.000 e sem sangramento ativo, mantenha o Filgrastim mas NÃO adicione Transfusão de Plaquetas.\n\nAbaixo de qual contagem de plaquetas é indicada transfusão PROFILÁTICA (sem sangramento ativo)?", targetParams: {}, validator: (s) => { const drugs: string[] = s.drugs || []; if (!drugs.includes("Filgrastim (G-CSF)")) return { correct: false, feedback: "Mantenha o Filgrastim (G-CSF) selecionado." }; if (drugs.includes("Transfusão Plaquetas")) return { correct: false, feedback: "Com 65.000 plaquetas e sem sangramento, a transfusão profilática não está indicada — remova-a." }; return { correct: true, feedback: "Correto: 65.000 plaquetas não exige transfusão profilática." }; }, options: ["<100.000/mm³ em pacientes estáveis; <150.000/mm³ em oncológicos", "<50.000/mm³ em pacientes oncológicos; <30.000/mm³ em estáveis", "<20.000/mm³ em pacientes oncológicos; <10.000/mm³ em pacientes estáveis", "<5.000/mm³ em qualquer paciente, independente do contexto clínico"], correctIndex: 2, explanation: "Limiares transfusionais: <10.000 (profilático estável), <20.000 (febre, infecção, coagulopatia), <50.000 (procedimento invasivo), <100.000 (neurocirurgia, cirurgia oftalmológica). A paciente com 65.000 não precisa de transfusão profilática, mas monitorar.", reference: "AABB Platelet Transfusion Guidelines 2015" },
-      { type: "adjust", question: "Com Filgrastim selecionado, observe a barra de risco de 'Febre' no painel de efeitos adversos.\n\nO próprio G-CSF pode causar febre (não infecciosa) como efeito adverso. Qual o mecanismo?", targetParams: {}, validator: (s) => only(s, "Filgrastim (G-CSF)") ? { correct: true, feedback: "Observe a barra de risco de febre — ela reflete o próprio G-CSF, não a infecção de base." } : { correct: false, feedback: "Deixe apenas Filgrastim (G-CSF) selecionado para isolar esse efeito adverso." }, options: ["O G-CSF desencadeia uma reação de hipersensibilidade IgE-mediada, com liberação maciça de histamina pelos mastócitos, causando febre e broncoespasmo", "A rápida expansão e ativação de precursores mieloides na medula libera citocinas pró-inflamatórias (IL-6, IL-8), podendo causar febre e dor óssea mesmo sem infecção associada", "O G-CSF tem efeito hepatotóxico direto, e a febre associada reflete elevação de transaminases e início de insuficiência hepática aguda", "A febre pelo G-CSF decorre de necrose medular induzida pela estimulação excessiva de precursores, exigindo suspensão imediata do fármaco"], correctIndex: 1, explanation: "O G-CSF estimula proliferação mieloide intensa, com liberação de citocinas (IL-6, IL-8) que podem causar febre e dor óssea sem infecção. Isso complica a interpretação clínica: é preciso diferenciar 'febre do G-CSF' de febre infecciosa recorrente.", reference: "NCCN Guidelines 2023" },
-      { type: "mcq", question: "A paciente está com Hb 9.2, estável, sem sangramento.\n\nEm pacientes oncológicos, qual o limiar usual para transfusão de hemácias?", options: ["Hb <12 g/dL em todos os pacientes, para manter nível ótimo de oxigenação — estratégia liberal", "Hb <7 g/dL (ou <8 em cardiopatas/sintomáticos graves) — estratégia restritiva", "Hb <10 g/dL em todos os pacientes oncológicos, independente de sintomas — estratégia liberal ampliada", "Não transfundir durante a quimioterapia mesmo com Hb <7 g/dL, pelo risco de sobrecarga de ferro"], correctIndex: 1, explanation: "Estratégia restritiva (TRICC trial, FOCUS trial): transfundir se Hb <7 (geral) ou <8 (cardiopata, sintomático). A paciente com Hb 9.2 não precisa de transfusão. Cada unidade de CH eleva Hb em ~1 g/dL. Prioridade aqui: ATB + G-CSF.", reference: "Carson JL et al. NEJM 2011" },
+      {
+        type: "adjust",
+        context: HM_CTX,
+        question: "Fernanda chega com febre de 38,8 °C e neutrófilos de 200/mm³ (PA 118/74 mmHg, FC 104 bpm). A equipe discute o que fazer primeiro. Em “Prescrição”, teste Cefepima 2 g como único fármaco e, depois, Filgrastim 5 mcg/kg/dia como único fármaco. Para cada um, leia no gráfico “Risco de infecção grave (índice 0–100)” os valores dos dias 0 e 2 e, em “Neutrófilos absolutos”, os mesmos dias. O índice é didático: combina a contagem de neutrófilos e a cobertura antimicrobiana e vale 100 sem antibiótico com neutrófilos abaixo de 500.\n\nDiscutam em grupo e deixem selecionada a conduta que vocês fariam primeiro. O que os números mostram?",
+        targetParams: {},
+        validator: (s) => {
+          const drugs: string[] = s.drugs || [];
+          if (!drugs.includes("Cefepima")) return { correct: false, feedback: "Deixe a Cefepima selecionada: sem cobertura antimicrobiana o índice de infecção fica em 100 nos dois primeiros dias." };
+          return { correct: true, feedback: `Com Cefepima o índice é ${hmDay(s, 0, "infeccao")} no dia 0 e ${hmDay(s, 2, "infeccao")} no dia 2; neutrófilos ${hmDay(s, 2, "neutrofilos")} no dia 2.` };
+        },
+        options: [
+          "Filgrastim primeiro: ele eleva os neutrófilos de 200 para 1.262 no dia 2 e leva o índice a 35, enquanto o antibiótico só reduz o índice no dia 3, quando a contagem passa de 500",
+          "Filgrastim primeiro: o índice cai de 100 para 35 no dia 2, mais do que os 25 do antibiótico, então o G-CSF protege melhor, e o antibiótico espera o resultado da hemocultura",
+          "Cefepima, mas só depois de colher e aguardar a hemocultura: o índice só cai no dia 2, com neutrófilos de 429, e antes disso o antibiótico não reduz o risco da paciente",
+          "Cefepima primeiro, sem esperar a cultura: o índice cai de 100 para 25 já no dia 0, enquanto o G-CSF mantém 100 nos dias 0 e 1 e só chega a 35 no dia 2, com neutrófilos de 1.262",
+        ],
+        correctIndex: 3,
+        explanation: "Cefepima 2 g: índice de infecção 25 nos dias 0, 1 e 2, neutrófilos 200 → 314 → 429 (recuperação espontânea da medula). Filgrastim 5 mcg/kg: índice 100 nos dias 0 e 1 e 35 no dia 2, neutrófilos 314 no dia 1 e 1.262 no dia 2 (o G-CSF leva 24–72 h para agir). Os dois juntos: 25, 25 e 9. Na neutropenia febril o que protege nas primeiras horas é o antibiótico empírico de amplo espectro com cobertura de Pseudomonas, iniciado em até 1 h e sem esperar a cultura (colhida antes, sem atrasar); o G-CSF é adjuvante, não substituto.",
+        reference: "Freifeld AG et al. IDSA guideline. Clin Infect Dis 2011;52:e56-93; Taplitz RA et al. J Clin Oncol 2018;36:1443-53",
+      },
+      {
+        type: "adjust",
+        context: HM_CTX,
+        question: "A equipe pergunta se o G-CSF deve ser somado e em que dose, já com antibiótico em curso. Em “Prescrição”, deixe Cefepima 2 g e acrescente Filgrastim (“+ Adicionar fármaco”). Teste 5, 10 e 20 mcg/kg/dia, uma de cada vez, e leia os neutrófilos dos dias 2 e 3 e o risco de “Dor óssea” em “Risco de efeitos adversos (%)”. Compare com a Cefepima sozinha (neutrófilos nos dias 2 e 3). Um colega pede 20 mcg/kg “por ser neutropenia profunda”.\n\nDiscutam em grupo e deixem Cefepima + Filgrastim na dose que vocês usariam, se usassem. Qual leitura sustenta a dose?",
+        targetParams: {},
+        validator: (s) => {
+          const drugs: string[] = s.drugs || [];
+          if (!drugs.includes("Cefepima") || !drugs.includes("Filgrastim (G-CSF)")) return { correct: false, feedback: "Deixe Cefepima e Filgrastim (G-CSF) selecionados." };
+          const dose = findDose(s, "Filgrastim (G-CSF)") ?? 0;
+          if (dose > 10) return { correct: false, feedback: `Com ${dose} mcg/kg os neutrófilos do dia 3 são os mesmos de 5 mcg/kg (${hmDay(s, 3, "neutrofilos")}), e a dor óssea sobe para ${hmRisk(s, "Dor óssea")}%.` };
+          return { correct: true, feedback: `Filgrastim ${dose} mcg/kg: neutrófilos ${hmDay(s, 2, "neutrofilos")} no dia 2 e ${hmDay(s, 3, "neutrofilos")} no dia 3; dor óssea ${hmRisk(s, "Dor óssea")}%.` };
+        },
+        options: [
+          "5 mcg/kg: os neutrófilos são iguais nas três doses (1.262 no dia 2 e 2.210 no dia 3, contra 429 e 543 sem G-CSF), e a dor óssea sobe de 15% para 39% com 20 mcg/kg",
+          "20 mcg/kg: os neutrófilos do dia 3 passam de 2.210 para 3.400 com a dose maior, e a dor óssea de 39% é um custo aceitável em neutropenia profunda com febre",
+          "10 mcg/kg: dose intermediária que dá 1.800 neutrófilos no dia 2 contra 1.262 com 5 mcg/kg, com dor óssea de 23%, o melhor equilíbrio entre efeito e tolerância",
+          "5 mcg/kg: os neutrófilos são iguais nas três doses, mas o G-CSF eleva o índice de infecção grave para 35 no dia 2 por ativar os neutrófilos, o que justifica a menor dose",
+        ],
+        correctIndex: 0,
+        explanation: "Cefepima sozinha: neutrófilos 429 (dia 2) e 543 (dia 3). Com Filgrastim 5, 10 ou 20 mcg/kg: 1.262 (dia 2) e 2.210 (dia 3) nas três doses; dor óssea 15% / 23% / 39%; o índice de infecção cai de 25 para 9 já no dia 2. A dose-resposta do filgrastim satura em ~5 mcg/kg/dia (dose padrão); subir só aumenta dor óssea. A medula de Fernanda já se recupera sozinha (neutrófilos >500 no dia 3), e o G-CSF antecipa isso em ~1 dia; por isso ele não é rotina na neutropenia febril (veja o Desafio 6).",
+        reference: "Smith TJ et al. ASCO CSF guideline. J Clin Oncol 2015;33:3199-212; Freifeld AG et al. Clin Infect Dis 2011;52:e56-93",
+      },
+      {
+        type: "adjust",
+        context: HM_CTX,
+        question: "As plaquetas de Fernanda são 65.000/mm³, sem sangramento. Um residente pede 6 unidades de plaquetas “para ficar mais seguro com a febre”. Em “Prescrição”, deixe Cefepima 2 g e acrescente Transfusão Plaquetas com 6 unidades; leia no gráfico “Plaquetas (×10³/mm³)” os dias 0, 1, 3 e 5 e compare com a Cefepima sozinha (dias 0, 3 e 5). Em “Risco de efeitos adversos (%)”, leia febre e reação alérgica.\n\nDiscutam em grupo e deixem selecionada a prescrição que o grupo manteria. O que os números e o limiar de transfusão sustentam?",
+        targetParams: {},
+        validator: (s) => {
+          const drugs: string[] = s.drugs || [];
+          if (drugs.includes("Transfusão Plaquetas")) return { correct: false, feedback: `As plaquetas transfundidas somem em poucos dias: no dia 5 o valor é ${hmDay(s, 5, "plaquetas")} mil, o mesmo da evolução espontânea. Retire a transfusão.` };
+          if (!drugs.includes("Cefepima")) return { correct: false, feedback: "Mantenha a Cefepima na prescrição." };
+          return { correct: true, feedback: `Sem transfusão: plaquetas ${hmDay(s, 3, "plaquetas")} mil no dia 3 e ${hmDay(s, 5, "plaquetas")} mil no dia 5.` };
+        },
+        options: [
+          "Transfundir: as plaquetas vão a 95.000 no dia 0 e a 85.000 no dia 3, acima da evolução espontânea (77.000), e esse ganho mantido justifica o risco de febre de 9%",
+          "Transfundir só se a febre persistir: as plaquetas de 65.000 estão abaixo do limiar de 100.000 para pacientes febris, e o ganho de 30.000 do dia 0 dura 5 dias",
+          "Não transfundir: com 65.000 e sem sangramento o limiar é 10.000 (até 20.000 com febre); as 6 unidades dão 95.000 no dia 0, mas no dia 5 o valor já é o da evolução espontânea",
+          "Não transfundir: o efeito de 6 unidades dura 3 semanas (95.000 no dia 21), mas as plaquetas de 65.000 já superam o limiar de 50.000 para pacientes oncológicos",
+        ],
+        correctIndex: 2,
+        explanation: "Plaquetas com Cefepima sozinha: 65 → 77 (dia 3) → 85 (dia 5) mil, por recuperação da medula. Com 6 unidades: 95 (dia 0), 92 (dia 1), 85 (dia 3), 85 (dia 5): o ganho de ~30 mil some em 3–4 dias (as plaquetas transfundidas vivem 3–5 dias). Risco de febre 9% e de reação alérgica 14% (soma com o antibiótico). Transfusão profilática: <10.000/mm³ (até 20.000 com febre, infecção ou coagulopatia), ou antes de procedimento invasivo (≥50.000); com 65.000 sem sangramento não há indicação.",
+        reference: "Kaufman RM et al. AABB platelet transfusion guideline. Ann Intern Med 2015;162:205-13; Schiffer CA et al. ASCO. J Clin Oncol 2018;36:283-99",
+      },
+      {
+        type: "adjust",
+        context: HM_CTX,
+        question: "A Hb de Fernanda é 9,2 g/dL, estável, sem sintomas de baixa perfusão, em quimioterapia com intenção curativa. A equipe considera EPO ou transfusão. Em “Prescrição”, deixe Cefepima 2 g e teste, um de cada vez, Eritropoetina 6.000 UI (leia a Hb dos dias 14, 28 e 56 e os riscos de hipertensão e trombose em “Risco de efeitos adversos (%)”) e Transfusão CH com 1 unidade (Hb do dia 0).\n\nDiscutam em grupo e deixem selecionada a prescrição que o grupo manteria. Qual a leitura?",
+        targetParams: {},
+        validator: (s) => {
+          const drugs: string[] = s.drugs || [];
+          if (drugs.includes("Eritropoetina (EPO)") || drugs.includes("Transfusão CH")) return { correct: false, feedback: "Com Hb 9,2 estável, EPO e transfusão não entram agora: a EPO só mexe na Hb depois do dia 14 e a transfusão está acima do limiar de 7." };
+          if (!drugs.includes("Cefepima")) return { correct: false, feedback: "Mantenha a Cefepima na prescrição." };
+          return { correct: true, feedback: `Sem EPO nem transfusão: a Hb segue em ${hmDay(s, 56, "hb")} e a prioridade é o antibiótico.` };
+        },
+        options: [
+          "EPO agora: a Hb sobe a 11,7 g/dL no dia 56 e o risco de trombose de 11% é compensado, porque a anemia é a causa da dispneia e deve ser tratada junto com a infecção",
+          "Nenhum dos dois agora: a Hb de 9,2 está acima do limiar de 7 e estável; a EPO só chega a 10,0 no dia 28 e 11,7 no dia 56, com 18% de hipertensão e 11% de trombose",
+          "Transfundir 1 unidade: a Hb vai a 10,2 g/dL no dia 0, o que corrige a anemia da quimioterapia e reduz o risco do índice de infecção, e o limiar de 7 vale só sem câncer",
+          "Nenhum dos dois agora, mas por outro motivo: a EPO leva a Hb a 11,7 g/dL no dia 56, valor que a paciente atinge sozinha, e o risco de hipertensão de 18% não importa",
+        ],
+        correctIndex: 1,
+        explanation: "EPO 6.000 UI: Hb 9,2 (dia 14), 10,0 (dia 28), 10,9 (dia 42), 11,7 (dia 56); hipertensão 18% e trombose 11%. Sem EPO a Hb fica em 9,2. Transfusão de 1 unidade: Hb 10,2 no dia 0 (e fica). A EPO leva semanas e não ajuda na emergência; em quimioterapia com intenção curativa (câncer de mama adjuvante) as diretrizes ASCO/ASH não recomendam ESA pelo risco de trombose e de efeito sobre a sobrevida, e transfusão segue o limiar restritivo (Hb <7, ou <8 com sintomas ou cardiopatia). A prioridade é antibiótico.",
+        reference: "Bohlius J et al. ASCO/ASH ESA guideline. J Clin Oncol 2019;37:1336-51; Carson JL et al. JAMA 2016;316:2025-35",
+      },
+      {
+        type: "adjust",
+        context: HM_CTX,
+        question: "Fernanda recebeu Cefepima e está afebril há 48 h, com hemoculturas negativas e boa evolução clínica. Em “Prescrição”, deixe só a Cefepima e leia, no gráfico “Neutrófilos absolutos (/mm³)”, os valores dos dias 2 e 3 (dia 0 = 1 h depois do início) e, mais adiante, os dias 10 e 14.\n\nDiscutam em grupo: qual critério usar para suspender o antibiótico e em que dia a curva o permite?",
+        targetParams: {},
+        validator: (s) => {
+          if (!only(s, "Cefepima")) return { correct: false, feedback: "Deixe só a Cefepima na prescrição, para ler a recuperação espontânea." };
+          if (!(hmDay(s, 2, "neutrofilos") < 500 && hmDay(s, 3, "neutrofilos") >= 500)) return { correct: false, feedback: "A curva sem G-CSF deve cruzar 500 entre os dias 2 e 3; confira a prescrição." };
+          return { correct: true, feedback: `Neutrófilos ${hmDay(s, 2, "neutrofilos")} no dia 2 e ${hmDay(s, 3, "neutrofilos")} no dia 3.` };
+        },
+        options: [
+          "Suspender com neutrófilos acima de 500 e subindo, paciente afebril e culturas negativas: pela curva, o dia 3 (543) é o primeiro a cumprir o critério, e não o dia 2 (429)",
+          "Suspender no dia 2: a paciente já está afebril há 48 h e as culturas são negativas, então os 429 neutrófilos desse dia bastam, porque o antibiótico só é necessário enquanto há febre",
+          "Suspender só com neutrófilos acima de 1.500: pela curva isso ocorre entre os dias 10 (1.343) e 14 (1.800), e antes disso o antibiótico se mantém mesmo com a paciente bem",
+          "Suspender só depois de 14 dias completos de antibiótico, independente da contagem, porque o curso mínimo de tratamento da neutropenia febril é de 2 semanas em adultos",
+        ],
+        correctIndex: 0,
+        explanation: "Sem G-CSF, os neutrófilos de Fernanda: 200 (dia 0), 314 (dia 1), 429 (dia 2), 543 (dia 3), 771 (dia 5), 1.000 (dia 7), 1.343 (dia 10), 1.800 (dia 14). Na febre sem foco documentado, a IDSA mantém o antibiótico até a recuperação da contagem (neutrófilos ≥500 e subindo), com afebril e culturas negativas; existem estratégias de suspensão mais precoce (ECIL-4, 72 h + 48 h afebril) em pacientes selecionados. Esperar 1.500 ou 14 dias completos não é o critério; suspender no dia 2, com neutrófilos <500, expõe a paciente à recidiva da febre.",
+        reference: "Freifeld AG et al. IDSA. Clin Infect Dis 2011;52:e56-93; Averbuch D et al. ECIL-4. Haematologica 2013;98:1826-35",
+      },
+      {
+        type: "adjust",
+        context: HM_CTX,
+        question: "Revisão final da prescrição de Fernanda. Um colega propõe: cefepima, G-CSF 5 mcg/kg, 6 unidades de plaquetas e 1 unidade de CH, “para cobrir todas as bases”. Em “Prescrição”, monte a proposta (até 4 itens) e confira item a item o que já viram nos desafios anteriores (índice de infecção do dia 0, plaquetas do dia 5, Hb do dia 0). Fernanda não tem hipotensão, pneumonia, sepse nem cateter central; os neutrófilos são 200/mm³.\n\nDiscutam em grupo e deixem selecionada a prescrição que o grupo manteria. Qual revisão o grupo escolhe?",
+        targetParams: {},
+        validator: (s) => {
+          if (!only(s, "Cefepima")) return { correct: false, feedback: "A prescrição mantida tem só a Cefepima: o G-CSF não é rotina (sem critério de alto risco), as plaquetas voltam à evolução espontânea em 5 dias e a Hb 9,2 está acima do limiar de transfusão." };
+          return { correct: true, feedback: `Só Cefepima: índice de infecção ${hmDay(s, 0, "infeccao")} no dia 0.` };
+        },
+        options: [
+          "Cefepima: dar em até 1 h, sem esperar a cultura. G-CSF: dar de rotina, para encurtar a neutropenia. Plaquetas: não (65.000 e sem sangramento). CH: não (Hb 9,2 estável).",
+          "Cefepima: dar em até 1 h, sem esperar a cultura. G-CSF: não é de rotina (sem sepse, pneumonia nem ANC <100). Plaquetas: dar, pela febre. CH: não (Hb 9,2 estável).",
+          "Cefepima: dar só depois do resultado da hemocultura. G-CSF: não é de rotina (sem sepse, pneumonia nem ANC <100). Plaquetas: não (65.000 e sem sangramento). CH: não (Hb 9,2 estável).",
+          "Cefepima: dar em até 1 h, sem esperar a cultura. G-CSF: não é de rotina (sem sepse, pneumonia nem ANC <100). Plaquetas: não (65.000 e sem sangramento). CH: não (Hb 9,2 estável).",
+        ],
+        correctIndex: 3,
+        explanation: "Desafios anteriores: com Cefepima o índice de infecção é 25 já no dia 0, contra 100 sem ela; o G-CSF só mexe nos neutrófilos a partir do dia 2 (1.262, contra 429 sem ele) e a medula já se recupera sozinha (543 no dia 3); as plaquetas transfundidas voltam à evolução espontânea no dia 5 e o limiar é 10.000 (até 20.000 com febre); a Hb de 9,2 está acima de 7 e a EPO não ajuda agora. G-CSF profilático/terapêutico é reservado a alto risco de complicação (sepse, pneumonia, neutropenia profunda e prolongada esperada, idade >65, infecção fúngica invasiva), que Fernanda não tem.",
+        reference: "Smith TJ et al. ASCO CSF guideline. J Clin Oncol 2015;33:3199-212; Freifeld AG et al. Clin Infect Dis 2011;52:e56-93",
+      },
     ],
-    // Caso 4: Plaquetopenia com Sangramento
+    // Caso 4: Plaquetopenia imune com sangramento mucoso (Rafael Mendes, 80 kg, M, plaquetas 18.000, Hb 13,5, leucócitos 7.200)
     [
-      { type: "mcq", question: "Painel: plaquetas 18.000, Hb 13.5, leucócitos 7.200 (normais).\n\nA plaquetopenia ISOLADA com Hb e leucócitos normais sugere qual mecanismo principal?", options: ["Falência medular global (aplasia), que tipicamente também reduziria a produção das demais linhagens sanguíneas", "Destruição periférica de plaquetas (imune — PTI, HIT, PTT) ou sequestro esplênico, já que a medula está produzindo normalmente as outras linhagens", "Deficiência de ferro, que nesse caso afetaria seletivamente os megacariócitos sem alterar as demais séries", "Coagulação intravascular disseminada, que costuma cursar com consumo simultâneo de plaquetas e fatores de coagulação"], correctIndex: 1, explanation: "Plaquetopenia isolada + hemograma normal = provável destruição periférica. PTI (Púrpura Trombocitopênica Imune): anticorpos anti-GP IIb/IIIa. HIT (Heparina): anticorpos anti-PF4. PTT: ADAMTS13 deficiente. Se pancitopenia → pensar em aplasia, mielodisplasia, infiltração medular.", reference: "ASH PTI Guidelines 2019" },
-      { type: "adjust", question: "Selecione Transfusão de Plaquetas como único fármaco e observe a subida no painel de plaquetas.\n\nMesmo com a subida numérica, por que a transfusão de plaquetas tem eficácia LIMITADA e curta na PTI?", targetParams: {}, validator: (s) => only(s, "Transfusão Plaquetas") ? { correct: true, feedback: "Note que o número sobe, mas isso não reflete a curta sobrevida real das plaquetas na PTI." } : { correct: false, feedback: "Deixe apenas Transfusão de Plaquetas selecionada para este desafio." }, options: ["Porque as plaquetas transfundidas costumam ser incompatíveis com o tipo sanguíneo do receptor, sendo rapidamente removidas da circulação", "Porque os mesmos autoanticorpos que destroem as plaquetas do paciente também destroem as plaquetas transfundidas, reduzindo sua sobrevida para poucas horas em vez de dias", "Porque a transfusão de plaquetas causa mais sangramento por diluição dos demais fatores de coagulação", "Porque as plaquetas de banco perdem a função hemostática normal durante o armazenamento e a transfusão"], correctIndex: 1, explanation: "Na PTI, os auto-anticorpos (anti-GP IIb/IIIa) destroem plaquetas indiscriminadamente — próprias e transfundidas. Transfundir plaquetas na PTI: reservar para sangramento GRAVE ou risco de vida (SNC, TGI maciço). O tratamento de base é imunossupressão (corticoide, IgIV) — não disponível neste simulador.", reference: "ASH PTI Guidelines 2019" },
-      { type: "adjust", question: "Selecione Ácido Tranexâmico como único fármaco.\n\nQual o mecanismo de ação do ácido tranexâmico que justifica seu uso no sangramento com plaquetopenia?", targetParams: {}, validator: (s) => only(s, "Ácido Tranexâmico") ? { correct: true, feedback: "Ácido Tranexâmico selecionado." } : { correct: false, feedback: "Deixe apenas Ácido Tranexâmico na prescrição." }, options: ["Aumenta diretamente a produção de plaquetas na medula óssea, atuando como um fator de crescimento megacariocítico", "Inibe a fibrinólise, bloqueando a conversão de plasminogênio em plasmina e estabilizando o coágulo já formado — é complementar, não substitui as plaquetas", "Ativa diretamente os fatores de coagulação vitamina K-dependentes (II, VII, IX e X), acelerando a cascata de coagulação", "Bloqueia os receptores de tromboxano A2 nas plaquetas, inibindo sua agregação e reduzindo o risco de trombose"], correctIndex: 1, explanation: "Ácido tranexâmico: antifibrinolítico — liga-se ao plasminogênio, impedindo sua ativação em plasmina. NÃO forma coágulos novos, mas PROTEGE os existentes. Útil em sangramento mucoso (gengivorragia, epistaxe, menorragia). Dose: 1g 8/8h VO ou EV.", reference: "CRASH-2 Trial; Hoffbrand Cap. 26" },
-      { type: "mcq", question: "Considere que o paciente não tem sangramento grave.\n\nQual o tratamento de PRIMEIRA LINHA da PTI?", context: "Nenhum corticoide está disponível neste simulador — esta questão é conceitual, pois a droga de 1ª linha real não pode ser prescrita aqui.", options: ["Esplenectomia de urgência, indicada como primeira medida na maioria dos casos recém-diagnosticados", "Prednisona 1 mg/kg/dia por 2-4 semanas, com desmame gradual — a imunossupressão reduz a destruição plaquetária mediada por anticorpos", "Transfusão de 10 unidades de plaquetas imediatamente, como medida definitiva independente da gravidade do sangramento", "Quimioterapia com rituximabe em dose plena, iniciada já na primeira consulta como terapia inicial padrão"], correctIndex: 1, explanation: "PTI 1ª linha: corticoide (prednisona 1 mg/kg ou dexametasona 40mg/dia × 4 dias). Resposta em 70-80% dos casos. 2ª linha: IgIV (emergência — efeito em 24-48h), esplenectomia, romiplostim (agonista TPO), rituximabe. Tratar se plaquetas <30.000 ou sangramento ativo.", reference: "ASH PTI Guidelines 2019" },
-      { type: "mcq", question: "O paciente precisa de um procedimento cirúrgico.\n\nQual o limiar mínimo de plaquetas para a maioria dos procedimentos invasivos?", options: ["≥10.000/mm³ para a maioria dos procedimentos (≥20.000/mm³ apenas para neurocirurgia)", "≥20.000/mm³ para a maioria dos procedimentos (≥50.000/mm³ apenas para cirurgia ocular)", "≥50.000/mm³ para a maioria dos procedimentos (≥80-100.000/mm³ para neurocirurgia ou cirurgia ocular)", "≥150.000/mm³ para a maioria dos procedimentos (≥200.000/mm³ para neurocirurgia ou cirurgia ocular)"], correctIndex: 2, explanation: "Limiares pré-procedimento: ≥50.000 (maioria), ≥80.000-100.000 (neurocirurgia, cirurgia ocular, anestesia neuroaxial). Punção lombar: ≥50.000. Biópsia hepática: ≥50.000. Endoscopia diagnóstica: ≥20.000-30.000.", reference: "AABB Guidelines 2015" },
-      { type: "mcq", question: "Compare o risco de sangramento com plaquetas de 18.000 vs um cenário hipotético de 8.000.\n\nQual tipo de sangramento é mais característico da plaquetopenia (hemostasia primária)?", options: ["Hemartrose e hematomas profundos, tipicamente de início tardio (horas após o trauma) — achados clássicos de coagulopatia", "Sangramento mucoso superficial (petéquias, equimoses, epistaxe, gengivorragia), de início imediato após o trauma ou mesmo espontâneo", "Sangramento tardio, surgindo horas após o trauma, localizado predominantemente em articulações e planos musculares profundos", "Trombose venosa profunda, com edema assimétrico de membro inferior e risco de embolia pulmonar"], correctIndex: 1, explanation: "Hemostasia primária (plaquetas + vWF): petéquias, púrpura, sangramento mucoso, imediato. Hemostasia secundária (fatores de coagulação): hematomas profundos, hemartrose, sangramento tardio. Essa distinção clínica orienta a investigação laboratorial (hemograma vs coagulograma).", reference: "Hoffbrand, Cap. 25-26" },
+      {
+        type: "adjust",
+        context: HM_CTX,
+        question: "Rafael (80 kg) tem plaquetas de 18.000/mm³ e sangramento mucoso há 5 dias. Em “Prescrição”, teste, um de cada vez como único fármaco: Prednisona 80 mg/dia (1 mg/kg), Transfusão Plaquetas com 10 unidades e Ácido Tranexâmico 1.000 mg. Para cada um, leia no gráfico “Plaquetas (×10³/mm³)” os dias 0, 1, 7 e 14 e, no gráfico “Risco de sangramento (índice 0–100)”, os dias 0 e 7.\n\nDiscutam em grupo e deixem selecionada a conduta que muda a contagem de forma que se sustenta. O que cada uma mostra?",
+        targetParams: {},
+        validator: (s) => {
+          if (!only(s, "Prednisona")) return { correct: false, feedback: "Deixe só a Prednisona na prescrição: é a que muda a contagem de forma sustentada." };
+          const dose = findDose(s, "Prednisona") ?? 0;
+          if (dose < 80) return { correct: false, feedback: `Com ${dose} mg (${(dose / 80).toFixed(2)} mg/kg) as plaquetas do dia 14 ficam em ${hmDay(s, 14, "plaquetas")} mil. Use 80 mg (1 mg/kg).` };
+          return { correct: true, feedback: `Prednisona ${dose} mg: plaquetas ${hmDay(s, 7, "plaquetas")} mil no dia 7 e ${hmDay(s, 14, "plaquetas")} mil no dia 14.` };
+        },
+        options: [
+          "A transfusão: eleva as plaquetas a 31.000 já no dia 0 e reduz o índice de sangramento de 70 para 30, o que a torna a conduta de escolha para o sangramento mucoso",
+          "A prednisona: leva as plaquetas a 60.000 no dia 7 e a 118.000 no dia 14 e o índice a 10, enquanto a transfusão volta a 18.000 no dia 1 e o ácido tranexâmico não mexe na contagem",
+          "O ácido tranexâmico: reduz o índice de sangramento de 70 para 49 e a contagem de 18.000 não precisa mudar, porque a hemostasia primária não depende de plaquetas",
+          "A prednisona e a transfusão equivalem: as duas levam as plaquetas a mais de 30.000, a transfusão no dia 0 e a prednisona no dia 3, e o índice cai nas duas para 10 e 30",
+        ],
+        correctIndex: 1,
+        explanation: "Prednisona 80 mg: plaquetas 18 → 26 (dia 3) → 60 (dia 7) → 118 mil (dia 14); índice de sangramento 70 → 10 no dia 7. Transfusão de 10 unidades: 31 mil no dia 0 e 18 mil já no dia 1 (índice volta a 70). Ácido tranexâmico 1.000 mg: contagem inalterada (18 mil) e índice 70 → 49. A prednisona 1 mg/kg (ou dexametasona 40 mg por 4 dias) é a 1ª linha da PTI; o efeito começa em dias e o pico vem em 1–2 semanas. O tranexâmico é adjuvante no sangramento mucoso, e a transfusão fica para sangramento grave (SNC, digestivo, urinário).",
+        reference: "Neunert C et al. ASH ITP guideline. Blood Adv 2019;3:3829-66; Provan D et al. Blood Adv 2019;3:3780-3817",
+      },
+      {
+        type: "adjust",
+        context: HM_CTX,
+        question: "Rafael continua com sangramento mucoso e uma colega pede “plaquetas já, para garantir hoje”. Em “Prescrição”, teste Transfusão Plaquetas com 10 unidades como único fármaco e leia no gráfico “Plaquetas (×10³/mm³)” os dias 0 e 1 e, no gráfico “Risco de sangramento (índice 0–100)”, os dias 0 e 1. Depois troque para Prednisona 80 mg e leia as plaquetas do dia 7.\n\nDiscutam em grupo e deixem selecionada a prescrição que o grupo manteria para um sangramento mucoso sem sinais de gravidade (sem sangramento em SNC, digestivo ou urinário). Por que o ganho da transfusão dura tão pouco?",
+        targetParams: {},
+        validator: (s) => {
+          const drugs: string[] = s.drugs || [];
+          if (drugs.includes("Transfusão Plaquetas")) return { correct: false, feedback: `A transfusão deixa as plaquetas em ${hmDay(s, 1, "plaquetas")} mil já no dia 1. Retire-a e deixe a Prednisona.` };
+          const dose = findDose(s, "Prednisona") ?? 0;
+          if (dose < 80) return { correct: false, feedback: "Deixe a Prednisona 80 mg (1 mg/kg) selecionada." };
+          return { correct: true, feedback: `Prednisona ${dose} mg: plaquetas ${hmDay(s, 7, "plaquetas")} mil no dia 7.` };
+        },
+        options: [
+          "As plaquetas transfundidas se perdem porque o organismo as reconhece como estranhas pelo grupo sanguíneo ABO, e o índice volta a 70 no dia 1, apesar dos 31.000 do dia 0",
+          "O ganho some porque a transfusão consome fatores de coagulação do paciente por diluição, e a prednisona, que leva a 60.000 no dia 7, repõe esses fatores e dispensa a transfusão",
+          "O ganho some no dia 1 por sequestro em baço aumentado, e por isso a transfusão só serve depois de esplenectomia, quando o índice de sangramento de 70 cai para 30",
+          "Os autoanticorpos destroem também as plaquetas transfundidas: 31.000 no dia 0 e 18.000 no dia 1, com o índice de volta a 70; a transfusão fica para sangramento grave",
+        ],
+        correctIndex: 3,
+        explanation: "Transfusão de 10 unidades: plaquetas 31 mil no dia 0 e 18 mil no dia 1; índice de sangramento 30 no dia 0 e 70 no dia 1. Na PTI os autoanticorpos (anti-GP IIb/IIIa) destroem também as plaquetas transfundidas, em horas; a transfusão serve como ponte em sangramento com risco de vida (hemorragia intracraniana, digestiva maciça) e deve vir com IgIV e corticoide. Rafael não tem esplenomegalia e a perda não depende do grupo ABO. A prednisona atua na produção (inibe a fagocitose pelos macrófagos esplênicos e a produção do anticorpo): 60 mil no dia 7.",
+        reference: "Provan D et al. Blood Adv 2019;3:3780-3817; Neunert C et al. Blood Adv 2019;3:3829-66",
+      },
+      {
+        type: "adjust",
+        context: HM_CTX,
+        question: "Rafael precisará de um procedimento invasivo em 3 dias (uma biópsia, por exemplo) e a equipe quer plaquetas ≥50.000 nessa data. Em “Prescrição”, teste Prednisona 80 mg e Imunoglobulina EV (IgIV) 1 g/kg, um de cada vez, e leia no gráfico “Plaquetas (×10³/mm³)” os dias 2, 3, 14, 21 e 28. Depois deixe os dois selecionados e leia os dias 3, 14, 28 e 42.\n\nDiscutam em grupo e deixem selecionada a prescrição que o grupo manteria. O que cada um oferece e por que juntar?",
+        targetParams: {},
+        validator: (s) => {
+          const drugs: string[] = s.drugs || [];
+          if (!drugs.includes("Prednisona") || !drugs.includes("Imunoglobulina EV (IgIV)")) return { correct: false, feedback: "Deixe Prednisona e Imunoglobulina EV (IgIV) selecionadas juntas." };
+          const ig = findDose(s, "Imunoglobulina EV (IgIV)") ?? 0;
+          const pr = findDose(s, "Prednisona") ?? 0;
+          if (ig < 0.8 || pr < 80) return { correct: false, feedback: "Use IgIV a 1 g/kg (≥0,8) e Prednisona a 80 mg (1 mg/kg)." };
+          return { correct: true, feedback: `Juntas: plaquetas ${hmDay(s, 3, "plaquetas")} mil no dia 3 e ${hmDay(s, 28, "plaquetas")} mil no dia 28.` };
+        },
+        options: [
+          "A IgIV dá 98.000 no dia 3, mas cai a 35.000 no dia 21; a prednisona dá só 26.000 no dia 3 e sustenta 118.000 até o dia 28; juntas cobrem o procedimento e as semanas seguintes",
+          "A prednisona isolada basta: leva as plaquetas a 118.000 no dia 14, e a IgIV, que dá 98.000 no dia 3, não acrescenta nada à curva do dia 14 nem ao procedimento",
+          "A IgIV isolada basta: dá 98.000 no dia 3 e mantém 75.000 no dia 14 e 35.000 no dia 21, o que cobre o procedimento e dispensa o corticoide, que só muda a contagem depois do dia 28",
+          "Juntas somam efeito: a IgIV de 98.000 mais os 26.000 da prednisona dão 124.000 no dia 3, e no dia 28 somam 136.000, sem que a IgIV acrescente risco de trombose",
+        ],
+        correctIndex: 0,
+        explanation: "IgIV 1 g/kg: 58 mil (dia 2), 98 mil (dia 3), 75 mil (dia 14), 35 mil (dia 21), 18 mil (dia 28). Prednisona 80 mg: 18 mil (dia 2), 26 mil (dia 3), 118 mil (dia 14 a 28). Juntas: 106 mil no dia 3, 175 mil no dia 14, 118 mil no dia 28 e 48 mil no dia 42 (depois do desmame). A IgIV age em 1–3 dias e cobre o procedimento; o efeito dura 2–3 semanas. A prednisona demora ~1 semana e sustenta. Por isso a IgIV entra para procedimento ou sangramento importante, nunca no lugar do corticoide; ela tem risco de febre (13%), reação alérgica (10%) e trombose (7%).",
+        reference: "Neunert C et al. ASH ITP guideline. Blood Adv 2019;3:3829-66; Provan D et al. Blood Adv 2019;3:3780-3817",
+      },
+      {
+        type: "adjust",
+        context: HM_CTX,
+        question: "A equipe discute se o ácido tranexâmico entra na prescrição. Em “Prescrição”, teste Ácido Tranexâmico 1.000 mg como único fármaco e leia o gráfico “Plaquetas (×10³/mm³)” (dias 0 e 14), o gráfico “Risco de sangramento (índice 0–100)” (dia 0) e o risco de trombose em “Risco de efeitos adversos (%)”. Depois monte Prednisona 80 mg + Ácido Tranexâmico 1.000 mg e leia o índice de sangramento dos dias 0 e 7.\n\nDiscutam em grupo e deixem selecionada a prescrição que o grupo manteria. O que o ácido tranexâmico acrescenta e o que ele não faz?",
+        targetParams: {},
+        validator: (s) => {
+          const drugs: string[] = s.drugs || [];
+          const pr = findDose(s, "Prednisona") ?? 0;
+          const tx = findDose(s, "Ácido Tranexâmico") ?? 0;
+          if (!drugs.includes("Prednisona") || pr < 80) return { correct: false, feedback: "Mantenha a Prednisona 80 mg: o tranexâmico não muda a contagem de plaquetas." };
+          if (!drugs.includes("Ácido Tranexâmico") || tx < 750) return { correct: false, feedback: "Deixe o Ácido Tranexâmico (≥750 mg) junto da prednisona para ler o efeito sobre o índice de sangramento." };
+          return { correct: true, feedback: `Prednisona + tranexâmico: índice de sangramento ${hmDay(s, 0, "sangramento")} no dia 0 e ${hmDay(s, 7, "sangramento")} no dia 7.` };
+        },
+        options: [
+          "Acrescenta plaquetas: com o ácido tranexâmico a contagem sobe de 18.000 para 31.000 no dia 0, e o índice cai de 70 para 49 porque a hemostasia primária é restaurada",
+          "Substitui a prednisona: sozinho reduz o índice de 70 para 49 e mantém as plaquetas em 18.000, sem o risco de hiperglicemia e infecção do corticoide, que é de 35%",
+          "Não muda a contagem (18.000 nos dias 0 e 14), mas reduz o índice de sangramento de 70 para 49 no dia 0 e soma-se à prednisona (índice 7 no dia 7, contra 10), com trombose de 6%",
+          "Reduz o índice de 70 para 49 e protege contra trombose, porque estabiliza o coágulo, o que o torna seguro mesmo em quem tem antecedente de tromboembolismo venoso",
+        ],
+        correctIndex: 2,
+        explanation: "Ácido tranexâmico 1.000 mg: plaquetas 18 mil nos dias 0 e 14 (não muda), índice de sangramento 70 → 49, risco de trombose 6%. Prednisona + tranexâmico: índice 49 no dia 0 e 7 no dia 7 (prednisona sozinha: 70 e 10). O tranexâmico é antifibrinolítico: estabiliza o coágulo já formado em mucosa (gengivorragia, epistaxe, menorragia) sem tratar a plaquetopenia; não cura a PTI, e pesa o risco de trombose (contraindicado com antecedente de tromboembolismo ou hematúria alta).",
+        reference: "Provan D et al. Blood Adv 2019;3:3780-3817; CRASH-2 trial collaborators. Lancet 2010;376:23-32",
+      },
+      {
+        type: "adjust",
+        context: HM_CTX,
+        question: "Rafael responde bem à prednisona 80 mg e a equipe pergunta se o problema está resolvido. Em “Prescrição”, deixe só Prednisona 80 mg e leia no gráfico “Plaquetas (×10³/mm³)” os dias 14, 28, 42 e 56. No simulador o corticoide é mantido por 28 dias e retirado em desmame depois disso, o que explica o que acontece entre os dias 28 e 42.\n\nDiscutam em grupo e deixem a Prednisona 80 mg selecionada. O que a curva indica e qual a conduta de seguimento?",
+        targetParams: {},
+        validator: (s) => {
+          if (!only(s, "Prednisona")) return { correct: false, feedback: "Deixe só a Prednisona na prescrição." };
+          const dose = findDose(s, "Prednisona") ?? 0;
+          if (dose < 80) return { correct: false, feedback: "Use Prednisona 80 mg (1 mg/kg) para ler a curva de resposta completa." };
+          return { correct: true, feedback: `Plaquetas ${hmDay(s, 28, "plaquetas")} mil no dia 28 e ${hmDay(s, 42, "plaquetas")} mil no dia 42.` };
+        },
+        options: [
+          "Cai de 118.000 no dia 28 para 48.000 no dia 42 com o desmame: só parte mantém a resposta; seguir semanalmente e planejar 2ª linha (rituximabe, agonista de TPO) se recair",
+          "A contagem de 48.000 do dia 42 está acima de 30.000, então a resposta é sustentada e o seguimento pode ser mensal; a 2ª linha só entra se cair abaixo de 10.000",
+          "A queda é só efeito do desmame rápido; mantendo prednisona 80 mg por tempo indefinido a contagem segue em 118.000 sem risco relevante, porque o corticoide é a terapia de manutenção da PTI",
+          "A queda de 118.000 para 48.000 indica falha primária ao corticoide, e a conduta é esplenectomia imediata no dia 42, antes de qualquer outra 2ª linha, para evitar nova recaída",
+        ],
+        correctIndex: 0,
+        explanation: "Prednisona 80 mg: 118 mil (dias 14 e 28), 48 mil (dias 42 e 56); o índice de sangramento volta de 10 para 30. O corticoide produz resposta em 70–80%, mas a maioria perde a resposta quando é retirado (só ~20–30% mantêm). Por isso o corticoide é limitado a ~4–6 semanas (corticoide prolongado dá hiperglicemia, infecção, osteoporose), o seguimento é semanal no desmame e a recaída leva a 2ª linha: agonista do receptor de TPO (eltrombopague, romiplostim), rituximabe, ou esplenectomia (adiada ≥12 meses se possível).",
+        reference: "Neunert C et al. ASH ITP guideline. Blood Adv 2019;3:3829-66; Cooper N, Ghanima W. N Engl J Med 2019;381:945-55",
+      },
+      {
+        type: "adjust",
+        context: HM_CTX,
+        question: "Revisão da prescrição de Rafael. Um colega propõe: prednisona 20 mg/dia, ácido tranexâmico 1.000 mg, 10 unidades de plaquetas e IgIV 1 g/kg, “para não correr risco”. Em “Prescrição”, monte a proposta (até 4 itens) e leia item a item as plaquetas dos dias 14 e 42 e o índice de sangramento dos dias 1 e 7. Rafael não tem sangramento em SNC, digestivo ou urinário.\n\nDiscutam em grupo e deixem selecionada a prescrição que o grupo manteria. Qual revisão o grupo escolhe?",
+        targetParams: {},
+        validator: (s) => {
+          const drugs: string[] = s.drugs || [];
+          if (drugs.includes("Transfusão Plaquetas") || drugs.includes("Imunoglobulina EV (IgIV)")) return { correct: false, feedback: "Sem sangramento grave, a transfusão de plaquetas e a IgIV de rotina saem da prescrição." };
+          const pr = findDose(s, "Prednisona") ?? 0;
+          if (pr < 80) return { correct: false, feedback: `Prednisona ${pr} mg dá só ${hmDay(s, 14, "plaquetas")} mil no dia 14. Use 80 mg (1 mg/kg).` };
+          if (!drugs.includes("Ácido Tranexâmico")) return { correct: false, feedback: "Mantenha o Ácido Tranexâmico como adjuvante do sangramento mucoso." };
+          return { correct: true, feedback: `Prednisona 80 mg + tranexâmico: plaquetas ${hmDay(s, 14, "plaquetas")} mil no dia 14, índice de sangramento ${hmDay(s, 7, "sangramento")} no dia 7.` };
+        },
+        options: [
+          "Prednisona 20 mg: manter, as plaquetas chegam a 43.000 no dia 14. Plaquetas: não transfundir. IgIV: reservar para sangramento grave ou procedimento. Ácido tranexâmico: manter como adjuvante.",
+          "Prednisona 80 mg (1 mg/kg): manter, 118.000 no dia 14. Plaquetas: transfundir, o índice cai de 70 para 30 no dia 0. IgIV: reservar para sangramento grave ou procedimento. Ácido tranexâmico: manter como adjuvante.",
+          "Prednisona 80 mg (1 mg/kg): manter, 118.000 no dia 14. Plaquetas: não transfundir (18.000 no dia 1). IgIV: reservar para sangramento grave ou procedimento. Ácido tranexâmico: manter como adjuvante.",
+          "Prednisona 80 mg (1 mg/kg): manter, 118.000 no dia 14. Plaquetas: não transfundir (18.000 no dia 1). IgIV: dar de rotina junto, pelas 98.000 do dia 3. Ácido tranexâmico: manter como adjuvante.",
+        ],
+        correctIndex: 2,
+        explanation: "Prednisona 20 mg (0,25 mg/kg): plaquetas 28 mil no dia 7 e 43 mil no dia 14 (subdose). Prednisona 80 mg: 118 mil no dia 14; índice de sangramento 10 no dia 7 (7 com o tranexâmico). Transfusão: 31 mil no dia 0 e 18 mil no dia 1 (índice 70). IgIV: 98 mil no dia 3 mas volta a 18 mil no dia 28, com febre (13%), alergia (10%) e trombose (7%). Sem sangramento grave nem procedimento próximo, o esquema de menor risco é prednisona 1 mg/kg + tranexâmico de apoio; IgIV e plaquetas ficam de reserva.",
+        reference: "Neunert C et al. ASH ITP guideline. Blood Adv 2019;3:3829-66; Provan D et al. Blood Adv 2019;3:3780-3817",
+      },
     ],
-    // Caso 5: Leucocitose — Reacional vs Leucemia
+    // Caso 5: Leucocitose com esplenomegalia (Marcos Oliveira, 85 kg, M, leucócitos 85.000, neutrófilos 55.000, plaquetas 95.000, Hb 10,5)
     [
-      { type: "mcq", question: "Painel: leucócitos 85.000 com diferencial mostrando neutrofilia intensa + basofilia + eosinofilia. B12 = 1200 pg/mL (muito alta). Este é um caso diagnóstico — nenhum fármaco desta lista trata a causa (LMC exige um inibidor de tirosina-quinase, não disponível aqui).\n\nQual achado do leucograma diferencia LEUCOCITOSE REACIONAL (infecção) de LEUCEMIA MIELOIDE CRÔNICA?", options: ["Na reacional: presença de neutrófilos maduros em qualquer quantidade, sem correlação com o grau de leucocitose. Na LMC, essa mesma presença já seria suficiente para descartar o diagnóstico", "Na LMC: desvio à esquerda escalonado (blastos, promielócitos, mielócitos, metamielócitos) + basofilia + eosinofilia. Na reacional: predomínio de formas maduras, com desvio à esquerda não escalonado", "A leucocitose reacional sempre ultrapassa 100.000/mm³, enquanto a LMC tipicamente cursa com contagens mais baixas, abaixo desse valor", "A LMC nunca cursa com plaquetopenia, ao contrário da leucocitose reacional, que costuma apresentar consumo periférico de plaquetas"], correctIndex: 1, explanation: "LMC: desvio escalonado (todas as formas de maturação presentes), basofilia (patognomônico), eosinofilia, FAL baixa, B12 elevada, esplenomegalia, cromossomo Philadelphia t(9;22). Reacional: neutrofilia madura, granulações tóxicas, vacuolização, FAL alta, PCR/VHS elevados.", reference: "Hoffbrand, Cap. 13" },
-      { type: "mcq", question: "O paciente tem B12 = 1200 pg/mL (referência: 200-900).\n\nPor que a vitamina B12 está elevada na LMC?", options: ["Porque o paciente está fazendo suplementação oral ou parenteral de B12, não relacionada à doença hematológica de base", "Porque os granulócitos em proliferação excessiva produzem transcobalaminas (proteínas transportadoras de B12) em grande quantidade, elevando os níveis séricos", "Porque a LMC causa um distúrbio de absorção intestinal que eleva a B12 sérica como mecanismo compensatório", "Porque a esplenomegalia libera para a circulação os grandes estoques de B12 previamente armazenados no baço"], correctIndex: 1, explanation: "Na LMC, a massa granulocítica total está aumentada 10-100x. Os granulócitos produzem transcobalamina I e III, elevando a B12 sérica. B12 elevada + leucocitose extrema + basofilia = forte suspeita de doença mieloproliferativa.", reference: "Hoffbrand, Cap. 13" },
-      { type: "mcq", question: "O hemograma mostra anemia leve (Hb 10.5) e plaquetopenia (95.000).\n\nNa LMC, qual exame CONFIRMA o diagnóstico?", options: ["Hemograma completo com esfregaço de sangue periférico, suficiente isoladamente para confirmar o diagnóstico molecular da LMC", "Detecção do gene de fusão BCR-ABL por PCR ou FISH, que confirma a translocação t(9;22) — cromossomo Philadelphia", "Dosagem de ferritina e saturação de transferrina, elevadas de forma específica e diagnóstica na LMC", "Teste de antiglobulina direto (Coombs), positivo de forma característica nos casos confirmados de LMC"], correctIndex: 1, explanation: "O cromossomo Philadelphia (Ph) = t(9;22)(q34;q11) resulta no gene de fusão BCR-ABL, que codifica uma tirosina quinase constitutivamente ativa. Presente em >95% das LMC. Diagnóstico: RT-PCR para BCR-ABL (quantitativo) ou FISH. O tratamento-alvo (imatinibe) bloqueia especificamente essa tirosina quinase.", reference: "Cortes J et al. NEJM 2013" },
-      { type: "mcq", question: "Este simulador NÃO inclui imatinibe entre as opções de tratamento — por isso nenhuma prescrição aqui resolve o caso.\n\nPor que o imatinibe (Gleevec) revolucionou o tratamento da LMC?", options: ["Porque é um quimioterápico citotóxico clássico, que mata indiscriminadamente todas as células em divisão, inclusive as saudáveis", "Porque é um inibidor de tirosina quinase (TKI) que bloqueia especificamente a proteína BCR-ABL, alvo molecular da doença — terapia-alvo de alta eficácia e menor toxicidade que a quimioterapia convencional", "Porque estimula diretamente a produção de células NK e linfócitos T citotóxicos contra os clones leucêmicos", "Porque induz a diferenciação terminal dos blastos leucêmicos em granulócitos maduros e funcionais"], correctIndex: 1, explanation: "Imatinibe: primeiro TKI aprovado. Bloqueia o domínio de tirosina quinase da proteína BCR-ABL. Resposta hematológica completa em >90% dos pacientes. Sobrevida em 10 anos >80%. Efeitos: edema periorbital, câimbras, diarreia, rash — muito menos tóxico que QT convencional.", reference: "Druker BJ et al. NEJM 2006" },
-      { type: "mcq", question: "Compare leucocitose reacional (infecção bacteriana) vs LMC no diferencial mostrado no painel.\n\nQual exame laboratorial simples (além do hemograma) ajuda a diferenciar leucocitose reacional de neoplásica?", options: ["Gasometria arterial, que mostra acidose respiratória característica na reacional e alcalose metabólica na LMC", "Fosfatase Alcalina Leucocitária (FAL/LAP score): alta na reacional (leucócitos ativados pela infecção), baixa na LMC (granulócitos neoplásicos imaturos com baixa atividade enzimática)", "Tempo de protrombina (TP), prolongado na reacional e normal na LMC de forma consistente", "Glicemia de jejum, tipicamente elevada na reacional e reduzida na LMC por consumo aumentado"], correctIndex: 1, explanation: "FAL (LAP score): alta na reacional/gravidez/estresse, baixa na LMC. Outros marcadores: PCR/VHS altos na infecção; B12 e ácido úrico altos na LMC. Esfregaço: granulações tóxicas e vacuolização na infecção; basofilia e desvio escalonado na LMC.", reference: "Hoffbrand, Cap. 13" },
-      { type: "mcq", question: "O paciente tem esplenomegalia ao exame físico.\n\nQual o mecanismo da esplenomegalia na LMC e por que ela contribui para a anemia e plaquetopenia?", options: ["O baço encontra-se inflamado por um processo infeccioso bacteriano concomitante, não relacionado diretamente à LMC", "Na LMC, o baço torna-se sítio de hematopoiese extramedular (metaplasia mieloide); a esplenomegalia massiva causa sequestro e destruição de hemácias e plaquetas (hiperesplenismo), agravando a citopenia", "A esplenomegalia comprime o estômago e o trato gastrointestinal adjacente, causando desnutrição secundária progressiva", "O baço aumentado passa a produzir autoanticorpos contra as plaquetas circulantes, de forma análoga à PTI"], correctIndex: 1, explanation: "Na LMC: (1) hematopoiese extramedular no baço → esplenomegalia progressiva; (2) hiperesplenismo → sequestro de hemácias, plaquetas e leucócitos no baço; (3) contribui para anemia e trombocitopenia. A esplenectomia raramente é indicada na era dos TKIs.", reference: "Hoffbrand, Cap. 13" },
+      {
+        type: "adjust",
+        context: HM_CTX,
+        question: "Marcos tem 85.000 leucócitos/mm³, sem febre, sem foco infeccioso e com PCR de 4 mg/L (normal <5). O residente propõe “cobrir infecção com cefepima e subir os neutrófilos com G-CSF”. Em “Prescrição”, teste, um de cada vez como único fármaco, Cefepima 2 g e Filgrastim 5 mcg/kg/dia, e leia no gráfico “Leucócitos (/mm³)” os dias 0 e 56 e, no gráfico “Neutrófilos absolutos (/mm³)”, o dia 56.\n\nDiscutam em grupo e deixem selecionada a Cefepima 2 g (para ler o dia 56). O que os números mostram sobre essas duas condutas?",
+        targetParams: {},
+        validator: (s) => {
+          if (!only(s, "Cefepima")) return { correct: false, feedback: "Deixe só a Cefepima na prescrição (teste o G-CSF antes, e depois volte para ela)." };
+          const leuc = hmDay(s, 56, "leucocitos");
+          if (leuc < 85000) return { correct: false, feedback: `Os leucócitos do dia 56 são ${leuc}; confira a prescrição.` };
+          return { correct: true, feedback: `Com Cefepima os leucócitos do dia 56 seguem em ${leuc.toLocaleString("pt-BR")}: o antibiótico não trata uma leucocitose sem infecção.` };
+        },
+        options: [
+          "A cefepima reduz os leucócitos de 85.000 para 60.000 ao tratar a infecção, e o G-CSF também os reduz ao consumir os precursores, por isso as duas servem para controlar a leucocitose",
+          "A cefepima mantém 85.000, mas o G-CSF baixa os neutrófilos de 55.000 para 40.000 ao deslocá-los para os tecidos, o que o torna útil para reduzir a leucocitose de Marcos",
+          "A cefepima não muda nada e o G-CSF leva os leucócitos a 98.750, o que prova que a leucocitose é reacional, porque só uma infecção responde ao estímulo dos neutrófilos",
+          "A cefepima mantém 85.000 e o G-CSF os eleva a 98.750: sem infecção nem neutropenia, nenhuma das duas trata a leucocitose, que não é reacional e exige confirmar a doença de base",
+        ],
+        correctIndex: 3,
+        explanation: "Cefepima 2 g: leucócitos 85.000 e neutrófilos 55.000 em todos os dias (sem infecção, nada a tratar). Filgrastim 5 mcg/kg: leucócitos 98.750 e neutrófilos 68.750 em cerca de 4 dias: o G-CSF estimula uma medula que já está hiperproliferando e piora a contagem. Leucocitose reacional costuma ficar abaixo de 50.000 e acompanha infecção, inflamação (PCR alto) e neutrófilos maduros com granulação tóxica; aqui há 85.000, esplenomegalia, perda de peso, sudorese, basofilia e FAL baixa, com PCR normal. O caminho é confirmar BCR-ABL, não tratar a contagem.",
+        reference: "Hoffbrand AV, Moss PAH. Essential Haematology, cap. 13; Hochhaus A et al. ELN recommendations. Leukemia 2020;34:966-84",
+      },
+      {
+        type: "mcq",
+        question: "Marcos tem leucócitos de 85.000/mm³, com neutrófilos de 55.000, basófilos de 8.500 e eosinófilos de 8.500, mais formas imaturas no esfregaço, Hb de 10,5 g/dL, plaquetas de 95.000/mm³, B12 de 1.200 pg/mL, PCR de 4 mg/L (normal <5), FAL leucocitária baixa e esplenomegalia (confira em “Exames iniciais do caso”).\n\nCalcule a porcentagem de basófilos e a de eosinófilos e use todos os achados: o que o conjunto sustenta?",
+        options: [
+          "Leucocitose reacional: neutrofilia de 55.000 (65%) com PCR de 4 mg/L descarta doença neoplásica, e basófilos e eosinófilos a 10% aparecem em qualquer infecção bacteriana grave",
+          "Provável LMC: mais de 50.000 com formas imaturas, basófilos e eosinófilos a 10% cada, FAL baixa, B12 alta e esplenomegalia; PCR normal afasta infecção; confirmar com BCR-ABL",
+          "Leucemia aguda: leucocitose de 85.000 com formas imaturas é definidora, e a plaquetopenia de 95.000 e a Hb de 10,5 g/dL fecham o diagnóstico sem necessidade de confirmação molecular",
+          "Reação leucemoide a tumor sólido: FAL baixa e B12 alta são típicas de neoplasia não hematológica, e a esplenomegalia decorre de metástase hepática, sem necessidade de BCR-ABL",
+        ],
+        correctIndex: 1,
+        explanation: "Basófilos: 8.500 ÷ 85.000 = 10%; eosinófilos: 8.500 ÷ 85.000 = 10% (normais: basófilos <1–2%, eosinófilos <5%). Basofilia e eosinofilia, desvio escalonado (mielócitos, metamielócitos, bastonetes), FAL baixa (na reacional é alta), B12 elevada (transcobalamina dos granulócitos), esplenomegalia e leucocitose >50.000 sem infecção formam o quadro da LMC; PCR normal e ausência de febre afastam a reação leucemoide a infecção. A confirmação é o BCR-ABL (PCR/FISH, t(9;22)); a leucemia aguda exige ≥20% de blastos, e aqui as formas são maduras e intermediárias.",
+        reference: "Hochhaus A et al. ELN recommendations. Leukemia 2020;34:966-84; Hoffbrand AV, Moss PAH. Essential Haematology, cap. 13",
+      },
+      {
+        type: "adjust",
+        context: HM_CTX,
+        question: "O BCR-ABL de Marcos voltou positivo (transcrito p210 detectado), confirmando LMC em fase crônica. Em “Prescrição”, deixe só Imatinibe e teste 100, 400 e 800 mg/dia, uma dose de cada vez. Para cada uma, leia os leucócitos dos dias 28 e 42 no gráfico “Leucócitos (/mm³)” e o risco de mielossupressão em “Risco de efeitos adversos (%)”.\n\nDiscutam em grupo e deixem o Imatinibe na dose que vocês prescreveriam. Qual leitura sustenta a dose?",
+        targetParams: {},
+        validator: (s) => {
+          if (!only(s, "Imatinibe")) return { correct: false, feedback: "Deixe só o Imatinibe na prescrição." };
+          const dose = findDose(s, "Imatinibe") ?? 0;
+          if (dose < 400) return { correct: false, feedback: `Com ${dose} mg os leucócitos do dia 42 ainda estão em ${hmDay(s, 42, "leucocitos").toLocaleString("pt-BR")}. A dose padrão na fase crônica é 400 mg.` };
+          if (dose > 400) return { correct: false, feedback: `Com ${dose} mg a curva é igual à de 400 mg e a mielossupressão sobe para ${hmRisk(s, "Mielossupressão")}%. Volte para 400 mg.` };
+          return { correct: true, feedback: `Imatinibe 400 mg: leucócitos ${hmDay(s, 28, "leucocitos").toLocaleString("pt-BR")} no dia 28 e ${hmDay(s, 42, "leucocitos").toLocaleString("pt-BR")} no dia 42; mielossupressão ${hmRisk(s, "Mielossupressão")}%.` };
+        },
+        options: [
+          "800 mg: leva os leucócitos a 9.350 já no dia 28 contra 30.964 com 400 mg, então normaliza mais cedo, ao custo de 39% de risco de mielossupressão, que o ganho de velocidade justifica",
+          "100 mg: reduz os leucócitos de 85.000 para 66.088 no dia 42 com só 15% de mielossupressão, e a dose sobe depois se a queda parar; a tolerância pesa mais que a velocidade",
+          "400 mg: os leucócitos caem a 30.964 no dia 28 e a 9.350 no dia 42, iguais aos de 800 mg, com mielossupressão de 25% contra 39%; 100 mg só chega a 66.088 no dia 42",
+          "400 mg: a queda a 9.350 no dia 42 já é a resposta completa, então o controle do BCR-ABL deixa de ser necessário e a dose pode cair para 100 mg para melhorar a tolerância",
+        ],
+        correctIndex: 2,
+        explanation: "Imatinibe 100/400/800 mg: leucócitos no dia 28 = 71.491 / 30.964 / 30.964 e no dia 42 = 66.088 / 9.350 / 9.350; mielossupressão 15% / 25% / 39% e risco GI 13% / 21% / 33%. A resposta satura em 400 mg/dia (dose padrão na fase crônica): 800 mg não acelera a resposta e só soma toxicidade. 100 mg é subdose. A resposta hematológica (leucócitos <10.000) não substitui o controle molecular do BCR-ABL, que decide a continuidade (ver o Desafio 4).",
+        reference: "O'Brien SG et al. IRIS. N Engl J Med 2003;348:994-1004; Hochhaus A et al. Leukemia 2020;34:966-84",
+      },
+      {
+        type: "adjust",
+        context: HM_CTX,
+        question: "Em “Prescrição”, deixe só Imatinibe 400 mg/dia e leia os leucócitos e as plaquetas dos dias 28 e 42 e os neutrófilos absolutos do dia 42. No mês 3, o laboratório informa BCR-ABL (escala internacional) de 35%. Critérios (ELN 2020): ótimo ≤10% aos 3 meses e ≤1% aos 6 meses; resposta hematológica completa (RHC) = leucócitos <10.000, plaquetas <450.000 e sem formas imaturas.\n\nDiscutam em grupo e deixem o Imatinibe 400 mg selecionado. O que os dois resultados dizem juntos?",
+        targetParams: {},
+        validator: (s) => {
+          if (!only(s, "Imatinibe")) return { correct: false, feedback: "Deixe só o Imatinibe na prescrição." };
+          if ((findDose(s, "Imatinibe") ?? 0) !== 400) return { correct: false, feedback: "Use Imatinibe 400 mg/dia, a dose padrão." };
+          if (hmDay(s, 42, "leucocitos") >= 10000) return { correct: false, feedback: "Com essa dose a RHC não chega no dia 42; confira a dose." };
+          return { correct: true, feedback: `Dia 42: leucócitos ${hmDay(s, 42, "leucocitos").toLocaleString("pt-BR")}, plaquetas ${hmDay(s, 42, "plaquetas")} mil e neutrófilos ${hmDay(s, 42, "neutrofilos").toLocaleString("pt-BR")}.` };
+        },
+        options: [
+          "A RHC chega no dia 42 (leucócitos 9.350, plaquetas 173.000), mas BCR-ABL de 35% aos 3 meses passa do alvo de 10%: é alerta; checar adesão e interações (CYP3A4) e repetir antes de trocar",
+          "O hemograma normal no dia 42 (9.350) já equivale à resposta ótima, e BCR-ABL de 35% é esperado aos 3 meses, então basta manter o esquema e repetir o PCR só aos 12 meses de tratamento",
+          "A RHC só ocorre aos 3 meses (30.964 no dia 28), e BCR-ABL de 35% é resposta ótima porque fica abaixo de 50%, o que dispensa novo controle do PCR até os 6 meses de tratamento",
+          "BCR-ABL de 35% aos 3 meses é falha definitiva do imatinibe, e a conduta é trocar de inibidor de imediato; o hemograma normal do dia 42 (9.350) não interfere na decisão do grupo",
+        ],
+        correctIndex: 0,
+        explanation: "Imatinibe 400 mg: leucócitos 30.964 (dia 28) e 9.350 (dia 42); plaquetas 150 e 173 mil; neutrófilos 6.050 no dia 42: RHC por volta de 6 semanas. O hemograma mede o clone na circulação, não a doença: o BCR-ABL (PCR quantitativo, escala internacional) mede a resposta molecular. Pela ELN 2020: aos 3 meses ≤10% é ótimo e >10% é alerta; aos 6 meses ≤1% é ótimo, 1–10% alerta e >10% falha. Com 35% aos 3 meses: checar adesão (a causa mais comum), interações que reduzem o nível do imatinibe (indutores do CYP3A4) e repetir; falha só se persistir acima de 10% aos 6 meses, quando se pesquisa mutação ABL1 e troca de inibidor.",
+        reference: "Hochhaus A et al. ELN recommendations. Leukemia 2020;34:966-84; Druker BJ et al. N Engl J Med 2006;355:2408-17",
+      },
+      {
+        type: "adjust",
+        context: HM_CTX,
+        question: "A Hb de Marcos é 10,5 g/dL e as plaquetas 95.000/mm³, com esplenomegalia. Um colega sugere transfundir 2 unidades de CH e “considerar esplenectomia”. Em “Prescrição”, deixe só Imatinibe 400 mg e leia a Hb e as plaquetas dos dias 14, 28 e 42 nos gráficos “Hemoglobina” e “Plaquetas”; depois teste Transfusão CH com 2 unidades e leia a Hb dos dias 0 e 42.\n\nDiscutam em grupo e deixem selecionado o Imatinibe 400 mg. Qual a leitura das citopenias?",
+        targetParams: {},
+        validator: (s) => {
+          if (!only(s, "Imatinibe")) return { correct: false, feedback: "Deixe só o Imatinibe na prescrição." };
+          if ((findDose(s, "Imatinibe") ?? 0) !== 400) return { correct: false, feedback: "Use Imatinibe 400 mg/dia." };
+          return { correct: true, feedback: `Imatinibe: Hb ${hmDay(s, 14, "hb")} no dia 14 e ${hmDay(s, 42, "hb")} no dia 42; plaquetas ${hmDay(s, 14, "plaquetas")} e ${hmDay(s, 42, "plaquetas")} mil.` };
+        },
+        options: [
+          "Transfundir e fazer esplenectomia primeiro: a Hb vai a 12,1 g/dL no dia 0, contra 12,3 só no dia 42 com o inibidor, e a esplenectomia corrige as plaquetas de 95.000 mais rápido que o imatinibe",
+          "Dar só a transfusão: a Hb vai a 12,1 g/dL no dia 0 e continua em 12,1 no dia 42, e as plaquetas de 95.000 ficam como estão, porque o imatinibe só age sobre os leucócitos",
+          "O imatinibe é a conduta, mas a melhora da Hb (12,3) e das plaquetas (173.000) no dia 42 vem do encolhimento do baço, e a transfusão se justifica enquanto o baço não encolhe",
+          "A Hb sobe a 12,3 g/dL e as plaquetas a 173.000 no dia 42 com o controle da doença (11,1 e 119.000 já no dia 14); a transfusão de 12,1 no dia 0 não acrescenta, e a esplenectomia não é necessária",
+        ],
+        correctIndex: 3,
+        explanation: "Imatinibe 400 mg: Hb 11,1 (dia 14), 11,8 (dia 28), 12,3 (dia 42); plaquetas 119, 150 e 173 mil. Transfusão de 2 unidades: Hb 12,1 no dia 0 e 12,1 no dia 42. As citopenias da LMC vêm do clone que ocupa a medula e do hiperesplenismo; com a doença controlada, a medula se recupera e a Hb e as plaquetas sobem sem transfusão nem cirurgia. Transfusão com Hb de 10,5 em paciente estável não tem indicação (limiar <7–8), e a esplenectomia na era dos inibidores de tirosina-quinase ficou restrita a casos muito específicos.",
+        reference: "Hochhaus A et al. Leukemia 2020;34:966-84; Carson JL et al. JAMA 2016;316:2025-35",
+      },
+      {
+        type: "adjust",
+        context: HM_CTX,
+        question: "Revisão da prescrição de Marcos. Um colega propõe: imatinibe 400 mg, G-CSF 5 mcg/kg, cefepima 2 g e 2 unidades de CH, e quer iniciar o imatinibe antes do BCR-ABL, “para ganhar tempo”. Em “Prescrição”, monte a proposta (até 4 itens) e leia item a item os leucócitos do dia 56 e a Hb dos dias 0 e 42. O BCR-ABL fica pronto em 48 h.\n\nDiscutam em grupo e deixem selecionada a prescrição de fármacos que o grupo manteria. Qual revisão o grupo escolhe?",
+        targetParams: {},
+        validator: (s) => {
+          if (!only(s, "Imatinibe")) return { correct: false, feedback: "A prescrição mantida tem só o Imatinibe 400 mg: o G-CSF eleva os leucócitos a 98.750, a cefepima não muda nada sem infecção e a transfusão não acrescenta à Hb do dia 42." };
+          if ((findDose(s, "Imatinibe") ?? 0) !== 400) return { correct: false, feedback: "Use Imatinibe 400 mg/dia." };
+          return { correct: true, feedback: `Só Imatinibe 400 mg: leucócitos ${hmDay(s, 56, "leucocitos").toLocaleString("pt-BR")} no dia 56.` };
+        },
+        options: [
+          "Começar o imatinibe antes do resultado. Imatinibe: 400 mg. G-CSF: não (eleva os leucócitos a 98.750, sem benefício). Cefepima: não (sem infecção, os 85.000 não mudam). CH: não (Hb 10,5 e estável).",
+          "Aguardar o BCR-ABL (48 h). Imatinibe: 400 mg. G-CSF: não (eleva os leucócitos a 98.750, sem benefício). Cefepima: não (sem infecção, os 85.000 não mudam). CH: não (Hb 10,5 e estável).",
+          "Aguardar o BCR-ABL (48 h). Imatinibe: 400 mg. G-CSF: dar, para proteger os neutrófilos no início do tratamento. Cefepima: não (sem infecção, os 85.000 não mudam). CH: não (Hb 10,5 e estável).",
+          "Aguardar o BCR-ABL (48 h). Imatinibe: 400 mg. G-CSF: não (eleva os leucócitos a 98.750). Cefepima: dar de profilaxia, porque a neutrofilia de 55.000 pode esconder infecção. CH: não (Hb 10,5 e estável).",
+        ],
+        correctIndex: 1,
+        explanation: "G-CSF: leucócitos 85.000 → 98.750 (e neutrófilos 55.000 → 68.750), sem benefício. Cefepima: 85.000 inalterados, com risco GI de 13% e alérgico de 7%. CH: Hb 12,1 no dia 0, igual à do imatinibe no dia 42 (12,3), com risco de reação alérgica (6%) e de sobrecarga. Imatinibe 400 mg: leucócitos 9.350 no dia 56. O inibidor só começa depois da confirmação do BCR-ABL: sem o transcrito t(9;22) o diagnóstico não é LMC e o medicamento não tem alvo; em 48 h nada se perde, e a leucocitose pode ser controlada com hidratação e, se necessário, hidroxiureia enquanto se espera.",
+        reference: "Hochhaus A et al. ELN recommendations. Leukemia 2020;34:966-84; O'Brien SG et al. N Engl J Med 2003;348:994-1004",
+      },
     ],
   ];
 

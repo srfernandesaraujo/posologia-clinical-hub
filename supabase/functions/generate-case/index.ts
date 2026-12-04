@@ -930,6 +930,31 @@ ARQUÉTIPOS (varie entre eles): (1) início de anticoagulação na FA não valva
 
 COERÊNCIA OBRIGATÓRIA: scenario, baseLab, expectedDrugs e clinicalTip precisam concordar entre si, e o caso precisa permitir pelo menos uma decisão em que os números do simulador sustentem a conduta correta e desmintam uma conduta tentadora (ex.: vitamina K 10 mg que normaliza o INR de uma prótese mecânica abaixo do alvo; INR de 1,3 que "parece subdose" no DOAC; D-dímero que continua alto na dose certa; protamina em excesso).`,
 
+  "farmacoterapia-hemograma": `Gere um caso clínico COMPLETO para o Simulador de Hemograma e Condutas Hematológicas (Farmacoterapia Laboratorial).
+O simulador projeta, para a prescrição montada pelo aluno (até 4 itens, cada um com dose), 56 dias de evolução (dias 0, 1, 2, 3, 5, 7, 10, 14, 21, 28, 42 e 56; o dia 0 é 1 h depois da conduta): Hb, VCM, leucócitos, neutrófilos absolutos, plaquetas, reticulócitos e ferritina, mais índices de risco (infecção grave se neutrófilos < 500; sangramento se plaquetas < 50; dano neurológico se B12 < 200) e barras de efeitos adversos.
+
+O JSON deve conter EXATAMENTE estas propriedades:
+- title: "Caso IA: Nome do paciente"
+- difficulty: "Fácil"|"Médio"|"Difícil"
+- patient: { name (nome brasileiro), age (number), weight (kg, number), sex ("M"|"F"), specialGroup (array curto: "Pós-QT", "Gestante", "Idoso", "Vegetariano estrito"... ou []) }
+- scenario: apresentação em 3-5 frases com idade, peso, queixa, sinais de gravidade ou estabilidade (PA, FC, febre, sangramento) e TODOS os valores do baseLab que o texto usar. NUNCA escreva o diagnóstico, a conduta nem "precisa de X".
+- baseLab: { hb (g/dL), ht (%), vcm (fL), hcm (pg), chcm (g/dL), rdw (%), leucocitos (/mm³), neutrofilos (/mm³), linfocitos, monocitos, eosinofilos, basofilos (todos absolutos em /mm³ e a soma dos cinco diferenciais igual ao total de leucócitos), plaquetas (×10³/mm³: 18 significa 18.000), reticulocitos (%), ferritina (ng/mL), ferro (µg/dL), tibc (µg/dL), b12 (pg/mL), folato (ng/mL) }. Coerência obrigatória: VCM < 80 com ferritina < 30 só na ferropenia; VCM > 100 com B12 < 200 ou folato < 4 só na megaloblástica; neutropenia febril com neutrófilos < 500; plaquetopenia imune com Hb e leucócitos normais.
+- expectedDrugs: 1 a 3 nomes EXATOS da lista: "Sulfato Ferroso", "Ferro IV (Sacarato)", "Ácido Fólico", "Vitamina B12 (Cianocobalamina)", "Eritropoetina (EPO)", "Filgrastim (G-CSF)", "Ácido Tranexâmico", "Transfusão CH", "Transfusão Plaquetas", "Prednisona", "Imunoglobulina EV (IgIV)", "Cefepima", "Imatinibe".
+- clinicalTip: 1-2 frases com a conduta, seus limites e o que não se deve fazer.
+- references: 1 a 3 referências REAIS (autor, periódico, ano). Não invente.
+- OPCIONAL: naturalCourse: { neutrofilos: { target: number, days: number }, leucocitos: { target, days }, plaquetas: { target, days } } quando a citopenia é transitória (ex.: neutropenia pós-quimioterapia que se recupera sozinha em ~2 semanas); sem ele a contagem fica parada.
+
+O QUE O SIMULADOR CONSEGUE MOSTRAR (escreva o caso para que a conduta esperada produza um efeito visível):
+- Ferro: o oral (sat. em 120 mg Fe elem/dia) normaliza a Hb em ~6-8 semanas se a ferritina < 30 (pico de reticulócitos nos dias 7-14); a ferritina só sobe depois; o IV (dose total do esquema, o efeito pleno exige cobrir o déficit de Ganzoni = peso × (13 − Hb) × 2,4 + 500) age mais rápido. Sem ferropenia (ferritina ≥ 30), ferro quase não faz efeito.
+- B12 (≥ 1.000 mcg) corrige Hb, VCM, leucócitos, neutrófilos e plaquetas em ~8 semanas e o índice neurológico melhora devagar; o ácido fólico só funciona com folato < 4 e, se a B12 está baixa, melhora parte do hemograma e piora o índice neurológico.
+- EPO: só responde com Hb < 10 e ferro/B12/folato adequados (efeito a partir do dia 14). Transfusão de hemácias: +1 g/dL por unidade (corrigido pelo peso), imediato, suprime os reticulócitos e não trata a causa.
+- G-CSF: neutrófilos sobem em 2-4 dias; dose acima de 5 mcg/kg só aumenta dor óssea. Cefepima: reduz o índice de infecção grave desde o dia 0 (só aparece se neutrófilos < 500). Prednisona (1 mg/kg) e IgIV (1 g/kg): só funcionam na plaquetopenia isolada (plaquetas < 100, leucócitos ≥ 4.000, Hb ≥ 11); IgIV sobe em 1-3 dias e some em 2-3 semanas; prednisona sobe em 1-2 semanas e a maior parte da resposta se perde depois do desmame. Transfusão de plaquetas: horas a dias (menos de 1 dia na plaquetopenia imune). Ácido tranexâmico: só reduz o índice de sangramento, não muda a contagem. Imatinibe 400 mg: leucócitos > 50.000 caem em ~6 semanas.
+- NÃO modela: hidroxiureia, corticoide em plaquetopenia secundária, antifúngico, culturas, sangramento além do índice, seguimento além de 56 dias, resposta molecular (BCR-ABL).
+
+ARQUÉTIPOS (varie entre eles): (1) anemia ferropriva com perda crônica; (2) anemia megaloblástica por B12 (dieta ou perniciosa) com neuropatia; (3) neutropenia febril pós-quimioterapia; (4) plaquetopenia imune com sangramento mucoso; (5) leucocitose extrema com esplenomegalia (LMC); (6) anemia de doença crônica ou mista (ferritina alta, EPO sem resposta ao ferro).
+
+COERÊNCIA OBRIGATÓRIA: scenario, baseLab, expectedDrugs e clinicalTip precisam concordar entre si, e o caso precisa permitir pelo menos uma decisão em que os números do simulador sustentem a conduta correta e desmintam uma conduta tentadora (ex.: transfusão que sobe a Hb mas não trata a causa; folato isolado que melhora o hemograma e piora o índice neurológico; G-CSF que não substitui o antibiótico).`,
+
   "dispensacao-344": `Gere um caso clínico COMPLETO para o Simulador de Dispensação de Medicamentos Controlados (Portaria 344/98 - ANVISA).
 O caso simula um paciente chegando ao balcão da farmácia com uma prescrição de medicamento controlado. O estudante deve verificar a prescrição, identificar erros e decidir se dispensa ou não.
 

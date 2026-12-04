@@ -2281,6 +2281,27 @@ REFERÊNCIAS:
 - Douketis JD et al. JAMA Intern Med 2019 (PAUSE); Horlocker TT et al. Reg Anesth Pain Med 2018 (ASRA); Steffel J et al. Europace 2021 (guia EHRA dos NOAC)
 - Hindricks G et al. Eur Heart J 2021 (ESC FA 2020); Eikelboom JW et al. N Engl J Med 2013 (RE-ALIGN); Tomaselli GF et al. JACC 2020 (sangramento em anticoagulantes)`,
 
+  "sim-farmacoterapia-hemograma": `Você é um especialista em hematologia clínica e farmacoterapia. Crie um simulador de Hemograma e Condutas Hematológicas (categoria Farmacoterapia Laboratorial).
+
+REQUISITOS:
+- Cartões de "Painel laboratorial no dia 56" (Hb, VCM, leucócitos, neutrófilos absolutos, plaquetas, reticulócitos, ferritina) e "Tendência laboratorial em 56 dias": um gráfico por exame com o dia no eixo horizontal (dias 0, 1, 2, 3, 5, 7, 10, 14, 21, 28, 42 e 56; o dia 0 é 1 h depois da conduta) e, quando o caso pede, os índices de risco (infecção grave se neutrófilos < 500, sangramento se plaquetas < 50, dano neurológico por B12 se B12 < 200); leucograma diferencial e barras de efeitos adversos
+- Controles: lista "Prescrição" com até 4 itens e slider de dose (Sulfato Ferroso, Ferro IV, Ácido Fólico, Vitamina B12, EPO, Filgrastim, Ácido Tranexâmico, Transfusão de hemácias e de plaquetas, Prednisona, Imunoglobulina EV, Cefepima, Imatinibe); "Exames iniciais do caso" no cartão do paciente
+- Modelo: fármacos que restauram (ferro, B12, folato) fecham uma fração da distância até o valor normal, só se há a deficiência (ferritina < 30; B12 < 200; folato < 4); ferro oral satura em 120 mg; G-CSF soma neutrófilos em 2-4 dias; prednisona/IgIV só na plaquetopenia isolada; transfusão de hemácias +1 g/dL por unidade; transfusão de plaquetas some em horas a dias; imatinibe reduz leucócitos > 50.000 em ~6 semanas; recuperação espontânea opcional (naturalCourse) na neutropenia pós-quimioterapia
+- 5 casos nativos: anemia ferropriva (Carla), anemia megaloblástica por B12 com neuropatia (Antônio), neutropenia febril pós-quimioterapia (Fernanda), plaquetopenia imune com sangramento mucoso (Rafael), leucocitose extrema com esplenomegalia/LMC (Marcos)
+- Casos gerados por IA seguem o mesmo formato (baseLab, expectedDrugs, naturalCourse opcional)
+
+MODO DESAFIO (padrão da plataforma):
+- 6 desafios por caso, pelo menos 3 de ajuste: o aluno monta a prescrição, lê os cartões e os gráficos por dia e só então responde
+- Enunciado com os números do caso, comando exato do que testar (um por vez), o que comparar e "discutam em grupo"; campo context com "onde fica cada coisa"
+- Tipos: dose-resposta (ferro oral 40 × 120 × 200 mg; imatinibe 100 × 400 × 800 mg; G-CSF 5 × 20 mcg/kg); marcador precoce de resposta (reticulócitos antes da Hb); armadilha do número bonito (transfusão sobe a Hb e não trata a causa; folato melhora o hemograma e piora o índice neurológico; transfusão de plaquetas some em 1 dia na plaquetopenia imune); revisão de prescrição com 4 itens; cálculo com os dados do caso (Ganzoni, índice reticulocitário); seguimento (ferritina depois da Hb, resposta hematológica × molecular, quando suspender o antibiótico)
+- Alternativas: 4, comprimento parecido, correta em posição variada, mesmo fato observado em todas, sem absolutos, um erro definido por distrator
+- O simulador não modela hidroxiureia, culturas, antifúngico, potássio nem a resposta molecular: esses pontos entram só como raciocínio
+
+REFERÊNCIAS:
+- Camaschella C. N Engl J Med 2015 (ferropenia); Stabler SP. N Engl J Med 2013 e Devalia V et al. BSH 2014 (B12)
+- Freifeld AG et al. IDSA, Clin Infect Dis 2011 (neutropenia febril); Smith TJ et al. ASCO CSF, J Clin Oncol 2015; Taplitz RA et al. J Clin Oncol 2018
+- Neunert C et al. ASH PTI, Blood Adv 2019; Provan D et al. Blood Adv 2019; Hochhaus A et al. ELN CML, Leukemia 2020; O'Brien SG et al. N Engl J Med 2003`,
+
   "sim-farmacoterapia-dislipidemia": `Você é um especialista em lipidologia e prevenção cardiovascular. Crie um simulador de Dislipidemia e Risco Cardiovascular (categoria Farmacoterapia Laboratorial).
 
 REQUISITOS:
