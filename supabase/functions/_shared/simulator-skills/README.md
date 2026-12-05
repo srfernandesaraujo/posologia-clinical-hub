@@ -31,3 +31,13 @@ e `src/lib/safeExpr.test.ts` falha se as duas divergirem.
 4. Faça o deploy da função (o CI já publica as edge functions no push).
 
 Padrão pedagógico que todas as skills herdam: `.claude/skills/revisar-desafios-simulador/references/padrao-de-desafios.md`.
+
+## Padrão herdado da skill de revisão de desafios
+
+`base.ts` (`PADRAO_PEDAGOGICO`) e a mensagem de sistema do `generate-case` carregam as lições da `/revisar-desafios-simulador`:
+enunciado que diz **onde** olhar e o que deixar selecionado, "armadilha do número bonito", coerência clínica entre antibiograma/exames/dose e a
+conduta esperada, contraste entre contextos e decisão em grupo. Em código, `sanitizeAndLintSteps` (`../simulator-quality.ts`) confere:
+correta mais longa/curta, absolutos nos distratores, "todas/nenhuma das anteriores", só a correta citando números, distratores repetindo os
+mesmos números, título de decisão curto demais e painel `info` que entrega a resposta. `generate-tool` revisa o simulador uma vez com a lista
+de problemas; `generate-case` faz o mesmo para casos com `steps` (`avisosDeAlternativas`), mantendo a versão com menos avisos.
+Os casos de motor próprio (simuladores nativos, sem `steps`) seguem só os prompts de `SIMULATOR_PROMPTS`; os desafios deles continuam sendo os escritos à mão.

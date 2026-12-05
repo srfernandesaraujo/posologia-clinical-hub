@@ -21,6 +21,11 @@ export const PADRAO_PEDAGOGICO = `PADRÃO PEDAGÓGICO OBRIGATÓRIO (vale para TO
 - O painel "info" descreve achados e valores, sem entregar o diagnóstico nem a resposta.
 - CALCULE ANTES DE ESCREVER: todo número citado em enunciado, feedback ou alternativa tem de ser o que as fórmulas/painéis do próprio simulador produzem. Se a pergunta cita um resultado, o aluno precisa conseguir vê-lo (no modelo, no explorer, no gráfico).
 - Use limites de referência ao citar exames e informações clinicamente corretas. Não invente diretrizes, portarias, artigos nem limites de estabilidade; se não tem certeza de uma norma, descreva o princípio sem citar o número do documento.
+- ENUNCIADO DE QUEM MEXE: o painel de decisão diz ONDE olhar (nome exato do painel explorer/modelo/gráfico e dos controles), o que testar UM POR VEZ, o que comparar e o que deixar selecionado ao decidir. Nunca cite "o painel" ou "o controle" sem o nome que está na tela.
+- ARMADILHA DO NÚMERO BONITO: inclua ao menos uma etapa em que uma opção melhora um número que parece bom (marcador de lesão, valor isolado, exame que normaliza) sem tratar a causa, e peça ao aluno para separar lesão de função, efeito de causa, dose de segurança.
+- COERÊNCIA CLÍNICA E DO CASO: confira cada afirmação contra diretriz; dados do cenário, antibiograma/perfil de risco, valores e a conduta esperada têm de concordar entre si (ex.: germe resistente a um agente não pode estar "sensível" à mesma classe; fármaco sem atividade no caso não pode ser a conduta correta; dose segura coerente com função renal/hepática informada). Se o caso traz um dado que contradiz a conduta esperada, corrija o dado.
+- CONTRASTE: quando possível, mesma ferramenta, contexto diferente, conduta diferente (ex.: o mesmo número que autoriza uma conduta num paciente e a proíbe em outro).
+- DECISÃO EM GRUPO: o fecho do enunciado manda discutir e registrar a decisão antes de responder; a explicação (feedback) usa os números que o aluno viu, refuta cada erro tentador e termina na conduta.
 - Dados do paciente/cenário realistas (nomes brasileiros, valores plausíveis, unidades corretas).`;
 
 export const CATALOGO_PAINEIS = `ESTRUTURA OBRIGATÓRIA - STEPS E PANELS:

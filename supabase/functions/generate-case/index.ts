@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { callAI } from "../_shared/ai-provider.ts";
-import { sanitizeAndLintSteps, shuffleIndexedQuestions } from "../_shared/simulator-quality.ts";
+import { sanitizeAndLintSteps, shuffleIndexedQuestions, avisosDeAlternativas } from "../_shared/simulator-quality.ts";
 import { ETAPAS_CADEIA, validateCadeiaCase } from "../_shared/cadeia-suprimentos-quality.ts";
 
 const corsHeaders = {
@@ -1289,7 +1289,7 @@ Retorne APENAS o JSON puro com: title, difficulty, patient_summary, steps (mesma
     for (let tentativa = 1; tentativa <= maxTentativas; tentativa++) {
       const { data } = await callAI({ userId, promptType: "case-generate",
         messages: [
-          { role: "system", content: "Você é um especialista em farmácia clínica e medicina. Gere casos clínicos realistas e educacionais. CADA caso deve ser ÚNICO e DIFERENTE dos anteriores. Use nomes de pacientes brasileiros variados, idades diferentes, cenários clínicos distintos. REGRAS DE QUALIDADE: (1) o texto do cenário apresenta achados e valores, NUNCA o diagnóstico nem a conduta; (2) todo número do texto deve ser idêntico ao dos campos estruturados; (3) valores laboratoriais plausíveis e coerentes com a fisiopatologia; (4) quando o prompt listar fármacos/condutas do simulador, use SOMENTE esses nomes, exatamente como escritos; (5) referências reais e verificáveis (autor, periódico, ano), nunca inventadas; (6) em perguntas de múltipla escolha, 4 opções de comprimento parecido, sem absolutos (sempre/nunca/apenas) e sem que a correta se destaque pelo tamanho. Retorne APENAS um JSON válido, sem markdown, sem blocos de código." },
+          { role: "system", content: "Você é um especialista em farmácia clínica e medicina. Gere casos clínicos realistas e educacionais. CADA caso deve ser ÚNICO e DIFERENTE dos anteriores. Use nomes de pacientes brasileiros variados, idades diferentes, cenários clínicos distintos. REGRAS DE QUALIDADE: (1) o texto do cenário apresenta achados e valores, NUNCA o diagnóstico nem a conduta; (2) todo número do texto deve ser idêntico ao dos campos estruturados; (3) valores laboratoriais plausíveis e coerentes com a fisiopatologia; (4) quando o prompt listar fármacos/condutas do simulador, use SOMENTE esses nomes, exatamente como escritos; (5) referências reais e verificáveis (autor, periódico, ano), nunca inventadas; (6) em perguntas de múltipla escolha, 4 opções de comprimento parecido, sem absolutos (sempre/nunca/apenas) e sem que a correta se destaque pelo tamanho. (7) COERÊNCIA: perfil de resistência/antibiograma, exames, doses e a conduta esperada têm de concordar entre si e com a fisiopatologia (agente resistente não pode ser a conduta correta; dado que contradiz a conduta esperada deve ser corrigido); (8) todo caso deve permitir que o aluno teste condutas diferentes no simulador e veja a diferença nos números, com ao menos uma conduta que melhora um número 'bonito' sem tratar a causa; (9) distratores com um erro definido cada (leitura parcial, mecanismo errado, limiar errado, conduta que ignora o contexto), nunca 'todas/nenhuma das anteriores'. Retorne APENAS um JSON válido, sem markdown, sem blocos de código." },
           { role: "user", content: `${prompt}${etapaSorteada ? `\n\nETAPA OBRIGATÓRIA DESTE CASO: "${etapaSorteada}".` : ""}${feedbackValidacao}\n\nIMPORTANTE: A dificuldade deste caso DEVE ser "${randomDifficulty}". Gere um caso COMPLETAMENTE DIFERENTE e ALEATÓRIO. Seed de aleatoriedade: ${randomSeed}.\n\nRETORNE APENAS O JSON PURO, sem \`\`\`json\`\`\` ou qualquer formatação.` },
         ],
         temperature: 1.2,
@@ -1322,7 +1322,34 @@ Retorne APENAS o JSON puro com: title, difficulty, patient_summary, steps (mesma
     // Qualidade determinística (a IA tende a pôr a correta primeiro/mais longa): embaralha alternativas e valida painéis.
     const cf = caseFields as Record<string, any>;
     if (Array.isArray(cf.steps)) {
-      const q = sanitizeAndLintSteps(cf.steps);
+      let q = sanitizeAndLintSteps(cf.steps);
+      // Revisão automática (uma vez): se as alternativas violam o padrão (correta mais longa, absolutos, "todas as
+      // anteriores", marca própria da correta), a IA recebe a lista e devolve o caso corrigido; fica a versão com menos avisos.
+      const problemas = avisosDeAlternativas(q.warnings);
+      if (problemas.length > 0) {
+        try {
+          const { data } = await callAI({ userId, promptType: "case-generate",
+            messages: [
+              { role: "system", content: "Você revisa casos de simuladores educacionais de saúde. Corrija SOMENTE os problemas listados nas alternativas e títulos de decisão, preservando estrutura, dados clínicos e números do caso. Retorne APENAS o JSON puro do caso completo (title, difficulty e demais campos), sem markdown." },
+              { role: "user", content: "CASO:\n" + JSON.stringify(result) + "\n\nPROBLEMAS A CORRIGIR (alternativas com comprimento parecido, sem absolutos, sem 'todas/nenhuma das anteriores', todas citando o mesmo tipo de dado, cada distrator com um erro diferente):\n- " + problemas.join("\n- ") },
+            ],
+            temperature: 0.4,
+            model: "google/gemini-3-flash-preview",
+          });
+          let rv = (data.choices?.[0]?.message?.content || "").trim().replace(/^```(?:json)?\s*/, "").replace(/\s*```$/, "");
+          const revisado = JSON.parse(rv);
+          if (Array.isArray(revisado?.steps) && revisado.steps.length === cf.steps.length) {
+            const q2 = sanitizeAndLintSteps(revisado.steps);
+            if (avisosDeAlternativas(q2.warnings).length < problemas.length) {
+              q = q2;
+              const { title: _t, difficulty: _d, ...resto } = revisado;
+              Object.assign(cf, resto);
+            }
+          }
+        } catch (revErr) {
+          console.warn("generate-case: revisão automática falhou, mantendo a primeira versão:", revErr);
+        }
+      }
       cf.steps = q.steps;
       if (q.warnings.length) console.warn("generate-case quality warnings:", q.warnings);
     }

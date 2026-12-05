@@ -150,3 +150,34 @@ describe("painel modelo (validação e lint)", () => {
     expect(semDecisao.warnings.join(" ")).toMatch(/nenhum painel de decisão/);
   });
 });
+
+describe("lint de alternativas (padrão de desafios)", () => {
+  const radio = (options: string[], correct: string, title = "Compare o INR no painel Resultado com cada conduta e decidam em grupo qual sustenta a decisão") => ({
+    type: "radio", title, options, correctAnswers: [correct],
+  });
+  const lint = (p: any) => sanitizeAndLintSteps([{ title: "E1", feedback: "f", panels: [p] }]).warnings.join(" | ");
+
+  it("aponta 'nenhuma das anteriores', só a correta com número e distratores com os mesmos números", () => {
+    const w = lint(radio(["INR caiu de 4,2 para 1,8 em 24 h", "A conduta não altera o desfecho do paciente", "A conduta não altera o desfecho do caso", "Nenhuma das anteriores explica o resultado"], "INR caiu de 4,2 para 1,8 em 24 h"));
+    expect(w).toMatch(/nenhuma das anteriores/i);
+    expect(w).toMatch(/só a alternativa correta cita números/);
+  });
+
+  it("aponta distratores repetindo os mesmos números e título curto de decisão", () => {
+    const w = lint(radio(["A dose de 500 mg a cada 12 h basta neste caso clínico", "A dose de 500 mg a cada 12 h piora o quadro clínico atual", "A dose de 500 mg a cada 12 h é igual à de manutenção", "A dose de 250 mg a cada 24 h é suficiente no quadro"], "A dose de 250 mg a cada 24 h é suficiente no quadro", "Qual a conduta?"));
+    expect(w).toMatch(/repetem os mesmos números/);
+    expect(w).toMatch(/título do painel de decisão/);
+  });
+
+  it("não reclama de alternativas equilibradas e painel info com achados", () => {
+    const ok = sanitizeAndLintSteps([{ title: "E1", feedback: "f", panels: [
+      { type: "info", title: "Caso", content: "Paciente de 62 anos, INR 4,2, sem sangramento." },
+      radio(["Manter a dose atual e repetir o INR em 24 horas", "Suspender a dose atual e repetir o INR em 24 horas", "Reduzir a dose atual e repetir o INR em 24 horas", "Dobrar a dose atual e repetir o INR em 24 horas"], "Suspender a dose atual e repetir o INR em 24 horas"),
+    ] }]).warnings.filter((x) => /alternativa|distrator|números|título|info/.test(x));
+    expect(ok).toEqual([]);
+  });
+
+  it("aponta painel info que entrega a resposta", () => {
+    expect(lint({ type: "info", title: "Caso", content: "O aluno deve suspender a varfarina." })).toMatch(/painel info/);
+  });
+});

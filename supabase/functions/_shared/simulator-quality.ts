@@ -16,6 +16,8 @@ export function shuffle<T>(arr: T[]): T[] {
   return a;
 }
 
+const NENHUMA_TODAS = /\b(todas|nenhuma) (as|das) (anteriores|alternativas)\b/i;
+const SPOILER = /(o aluno deve|diagn[óo]stico:|conduta correta|resposta correta|gabarito)/i;
 const ABSOLUTOS = /\b(sempre|nunca|apenas|somente|definitivamente|em nenhum|todos os casos|qualquer)\b/i;
 
 function isValidExplorer(p: any): boolean {
@@ -120,6 +122,13 @@ export function sanitizeAndLintSteps(steps: any[]): { steps: any[]; warnings: st
             const c = correct[0].length;
             if (c > Math.max(...others.map((o) => o.length)) && c > mean * 1.12) warnings.push(where + " (" + p.title + "): a alternativa correta é a mais longa; reescreva as demais para o mesmo comprimento.");
             if (c < Math.min(...others.map((o) => o.length)) && c < mean * 0.88) warnings.push(where + " (" + p.title + "): a alternativa correta é a mais curta.");
+            if (opts.some((o) => NENHUMA_TODAS.test(o))) warnings.push(where + " (" + p.title + "): há alternativa 'todas/nenhuma das anteriores'; troque por alternativas com um erro definido cada.");
+            const temNumero = (o: string) => /\d/.test(o);
+            if (temNumero(correct[0]) && others.every((o) => !temNumero(o))) warnings.push(where + " (" + p.title + "): só a alternativa correta cita números; todas devem citar o mesmo tipo de dado.");
+            const numsDe = (o: string) => (o.match(/\d+(?:[.,]\d+)?/g) || []).join("|");
+            const numsCorreta = numsDe(correct[0]);
+            const numsDistratores = others.map(numsDe).filter((n) => n && n !== numsCorreta);
+            if (new Set(numsDistratores).size < numsDistratores.length) warnings.push(where + " (" + p.title + "): dois distratores repetem os mesmos números; cada um deve errar de um jeito diferente.");
             if (!ABSOLUTOS.test(correct[0]) && others.filter((o) => ABSOLUTOS.test(o)).length >= 2) warnings.push(where + " (" + p.title + "): 2+ distratores usam absolutos (sempre/nunca/apenas...) e a correta não.");
           }
           if (p.type === "radio" && opts.length < 3) warnings.push(where + " (" + p.title + "): menos de 3 alternativas.");
@@ -127,6 +136,10 @@ export function sanitizeAndLintSteps(steps: any[]): { steps: any[]; warnings: st
         }
         return p;
       });
+    for (const p of panels) {
+      if ((p.type === "radio" || p.type === "checklist") && typeof p.title === "string" && p.title.trim().length < 40) warnings.push(where + " (" + p.title + "): o título do painel de decisão é a pergunta; cite os números do caso, diga o que comparar e peça a leitura que sustenta a conduta.");
+      if (p.type === "info" && typeof p.content === "string" && SPOILER.test(p.content)) warnings.push(where + " (" + p.title + "): o painel info parece entregar diagnóstico/conduta ('o aluno deve', 'diagnóstico:', 'resposta'); descreva só achados e valores.");
+    }
     const hasExp = panels.some((p: any) => p.type === "explorer" || p.type === "modelo");
     const hasDecision = panels.some((p: any) => p.type === "radio" || p.type === "checklist");
     if (hasExp && !hasDecision) warnings.push(where + ": tem explorer/modelo mas nenhum painel de decisão (radio/checklist) para o aluno interpretar o que viu.");
@@ -150,4 +163,9 @@ export function shuffleIndexedQuestions(questions: any[], optionsKey = "opcoes",
     const order = shuffle<number>(opts.map((_: any, i: number) => i));
     return { ...q, [optionsKey]: order.map((i: number) => opts[i]), [correctKey]: order.indexOf(ci) };
   });
+}
+
+/** Avisos que dizem respeito à qualidade das alternativas: vale pedir uma revisão à IA (os de estrutura do simulador, não). */
+export function avisosDeAlternativas(warnings: string[]): string[] {
+  return warnings.filter((w) => /alternativa|distrator|números|título do painel|painel info/.test(w));
 }
