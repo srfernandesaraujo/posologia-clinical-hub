@@ -2478,6 +2478,7 @@ export function getAcidoBaseChallenges(caseIndex?: number): ChallengeSet {
       {
         type: "adjust",
         question: "Com Insulina Regular + Glicose na prescrição, observe o K⁺ cair no gráfico de Na⁺ e K⁺ (basal 5.8 mEq/L, alto).\n\nPor que o K⁺ sérico está elevado na CAD apesar do potássio corporal TOTAL estar depletado?",
+        context: "Onde fica cada coisa: o seletor de fármaco e o deslizador 'Dose' ficam no painel 'Intervenção farmacológica' (botão 'Simular 24 h'); o K⁺ aparece nos cartões de 'Eletrólitos' e no gráfico de Na⁺ e K⁺ (basal 5,8 mEq/L).",
         targetParams: {},
         validator: (s) => {
           if (!(s.drugs || []).includes("Insulina Regular + Glicose")) return { correct: false, feedback: "Adicione Insulina Regular + Glicose à prescrição." };
@@ -2499,11 +2500,11 @@ export function getAcidoBaseChallenges(caseIndex?: number): ChallengeSet {
         context: "HCO3 basal: 6 mEq/L. pCO2 medida: 20 mmHg.",
         options: [
           "A pCO2 medida está DENTRO da faixa esperada pela fórmula de Winter; a compensação respiratória está plenamente adequada para o grau de acidose metabólica, sem qualquer componente respiratório adicional a considerar.",
-          "A pCO2 medida está ACIMA da faixa esperada pela fórmula de Winter; esse pequeno desvio sugere uma compensação respiratória discretamente incompleta, sem caracterizar por si só uma acidose respiratória primária grave.",
           "A pCO2 medida está ABAIXO da faixa esperada pela fórmula de Winter; esse desvio indica uma alcalose respiratória concomitante, com hiperventilação além do necessário para compensar a acidose metabólica de base.",
           "A pCO2 medida está ACIMA da faixa esperada pela fórmula de Winter; esse desvio indica uma acidose respiratória primária grave e independente, exigindo suporte ventilatório imediato além do tratamento da causa metabólica.",
+          "A pCO2 medida está ACIMA da faixa esperada pela fórmula de Winter; esse pequeno desvio sugere uma compensação respiratória discretamente incompleta, sem caracterizar por si só uma acidose respiratória primária grave.",
         ],
-        correctIndex: 1,
+        correctIndex: 3,
         explanation: "Fórmula de Winter: pCO2 esperada = 1.5 × HCO3 + 8 (±2). Com HCO3 = 6: esperada = 1.5×6+8 = 17, faixa 15–19. A pCO2 medida é 20 — portanto ACIMA do limite superior da faixa (19), não dentro dela. Um desvio pequeno como esse (1 mmHg) já indica uma compensação respiratória discretamente incompleta, mas NÃO caracteriza uma acidose respiratória primária grave (que exigiria um desvio bem maior e achados clínicos compatíveis, como rebaixamento do nível de consciência ou doença pulmonar de base). Se a pCO2 medida estivesse abaixo da faixa esperada: alcalose respiratória concomitante.",
         reference: "Harrison's Cap. 51",
       },
@@ -2520,10 +2521,10 @@ export function getAcidoBaseChallenges(caseIndex?: number): ChallengeSet {
           return { correct: true, feedback: "Combinação correta: NaCl 0.9% + Insulina Regular + Glicose, sem NaHCO3." };
         },
         options: [
-          "NaCl 0.9% + Insulina Regular + Glicose corrigem a acidose com o menor risco, pois o pH de 7.12 está acima do limiar de 6.9-7.0 que justificaria o NaHCO3 — adicioná-lo aumentaria o risco de hipocalemia e sobrecarga sem acelerar a correção.",
-          "NaCl 0.9% + Insulina Regular + Glicose + NaHCO3 corrigem a acidose com o menor risco, pois o bicarbonato acelera a normalização do pH em qualquer grau de acidose metabólica, reduzindo o tempo de internação sem aumentar riscos relevantes.",
-          "Apenas NaHCO3 corrige a acidose com o menor risco, pois repõe diretamente o HCO3 consumido pelos cetoácidos, dispensando a necessidade de insulina para normalizar o quadro metabólico neste paciente.",
-          "NaCl 0.9% isolado corrige a acidose com o menor risco, pois a expansão volêmica já dilui os cetoácidos circulantes o suficiente, tornando a insulina dispensável para a correção do pH neste paciente.",
+          "NaCl 0.9% + Insulina Regular + Glicose corrigem a acidose com o menor risco: o pH de 7.12 está acima do limiar de 6.9-7.0 que justificaria o NaHCO3, que aumentaria o risco de hipocalemia e sobrecarga sem acelerar a correção.",
+          "NaCl 0.9% + Insulina Regular + Glicose + NaHCO3 corrigem a acidose com o menor risco, pois o bicarbonato acelera a normalização do pH em acidoses metabólicas de todos os graus e encurta a internação sem riscos relevantes.",
+          "NaHCO3 isolado corrige a acidose com o menor risco, pois repõe diretamente o HCO3 consumido pelos cetoácidos e dispensa a insulina para normalizar o quadro metabólico, mesmo com glicemia muito elevada.",
+          "NaCl 0.9% isolado corrige a acidose com o menor risco, pois a expansão volêmica dilui os cetoácidos circulantes de forma suficiente e torna a insulina dispensável para corrigir o pH deste paciente.",
         ],
         correctIndex: 0,
         explanation: "NaHCO3 na CAD é controverso e reservado para pH <6.9-7.0 (risco de depressão miocárdica). Neste caso, pH 7.12 já responde à combinação-padrão (NaCl 0.9% + Insulina Regular + Glicose), que corrige a acidose pela via fisiológica — a insulina metaboliza os cetoácidos de volta a HCO3. Adicionar NaHCO3 eleva o risco de acidose paradoxal do SNC, hipocalemia (shift adicional de K⁺) e sobrecarga de Na⁺ — visível no gráfico de Risco de Efeitos Adversos — sem benefício comprovado neste grau de acidose.",
@@ -2547,7 +2548,7 @@ export function getAcidoBaseChallenges(caseIndex?: number): ChallengeSet {
         question: "Após 6h de tratamento com insulina + NaCl 0.9%, a glicemia caiu para 250 mg/dL.\n\nDeve-se suspender a insulina quando a glicemia normalizar?",
         options: [
           "Sim — deve-se suspender a insulina EV assim que a glicemia cair abaixo de 250 mg/dL, pois esse valor já indica que os cetoácidos foram totalmente metabolizados e o risco de cetoacidose recorrente deixou de existir.",
-          "Não — deve-se manter a insulina EV e adicionar glicose 5-10% ao soro para prevenir hipoglicemia, pois os cetoácidos ainda podem estar presentes mesmo com glicemia normal; a insulina só é suspensa quando o AG normalizar e o pH ultrapassar 7.30.",
+          "Não — manter a insulina EV e adicionar glicose 5-10% ao soro para evitar hipoglicemia, pois os cetoácidos ainda podem estar presentes mesmo com glicemia normal; suspender só com AG normal e pH acima de 7.30.",
           "Sim — deve-se trocar a insulina EV pela via subcutânea assim que a glicemia normalizar, pois a via SC mantém o mesmo efeito de shift de potássio sem o risco de hipoglicemia associado à infusão contínua.",
           "Não — deve-se suspender toda a insulina e apenas observar a glicemia a cada hora, pois reiniciar a infusão apenas quando houver nova elevação da glicemia evita hipoglicemia sem prejudicar a resolução da cetoacidose.",
         ],
@@ -2562,18 +2563,19 @@ export function getAcidoBaseChallenges(caseIndex?: number): ChallengeSet {
         type: "mcq",
         question: "Gasometria basal: pH 7.55, pCO2 48, HCO3 42, Cl 82, K 2.8.\n\nA pCO2 está 48 (elevada). Isso é uma acidose respiratória concomitante ou compensação?",
         options: [
-          "É compensação respiratória esperada: o centro respiratório reduz a ventilação para reter CO2 e atenuar o pH elevado, e essa hipoventilação é autolimitada pela hipóxia que ela mesma provoca.",
           "É uma acidose respiratória primária concomitante: o paciente está hipoventilando por uma causa pulmonar independente, somando um segundo distúrbio primário ao quadro metabólico de base.",
           "É um artefato da coleta arterial: a exposição da amostra ao ar ambiente durante a punção eleva artificialmente a pCO2 medida, sem refletir o estado respiratório real do paciente.",
           "É sinal de tromboembolismo pulmonar agudo: a obstrução vascular pulmonar aumenta o espaço morto alveolar e eleva a pCO2 arterial, independentemente do distúrbio metabólico de base.",
+          "É compensação respiratória esperada: o centro respiratório reduz a ventilação para reter CO2 e atenuar o pH elevado, e essa hipoventilação é autolimitada pela hipóxia que ela mesma provoca.",
         ],
-        correctIndex: 0,
+        correctIndex: 3,
         explanation: "Compensação da alcalose metabólica: hipoventilação → ↑pCO2. Regra: pCO2 esperada = 0.7 × HCO3 + 21 (±2). Com HCO3=42: esperada = 0.7×42+21 = 50.4 (faixa 48-52). pCO2 medida = 48 → dentro da faixa, compensação adequada. A compensação é autolimitada: pCO2 raramente ultrapassa 55 mmHg, porque a própria hipoventilação causa hipóxia, que estimula os quimiorreceptores periféricos a retomar a ventilação. Não há elementos clínicos (dispneia súbita, hipoxemia desproporcional) sugerindo TEP, e artefato de coleta não explica um padrão consistente com o grau de alcalose metabólica medido.",
         reference: "Harrison's Cap. 51",
       },
       {
         type: "adjust",
         question: "Selecione NaCl 0.9% como único fármaco e observe o Cl⁻ subir no painel de eletrólitos (basal 82 mEq/L, baixo).\n\nPor que a reposição de CLORETO é a chave para corrigir a alcalose metabólica por vômitos?",
+        context: "Onde fica cada coisa: o seletor de fármaco e o deslizador 'Dose' ficam no painel 'Intervenção farmacológica' (botão 'Simular 24 h'); os cartões de pH, HCO₃⁻, K⁺ e Cl⁻ ficam em 'Gasometria arterial após o tratamento' e 'Eletrólitos'; as barras de risco, no gráfico 'Risco de efeitos adversos (%)'.",
         targetParams: {},
         validator: (s) => {
           if (!only(s, "NaCl 0.9%")) return { correct: false, feedback: "Deixe apenas NaCl 0.9% na prescrição." };
@@ -2582,7 +2584,7 @@ export function getAcidoBaseChallenges(caseIndex?: number): ChallengeSet {
         options: [
           "Porque o Cl⁻ reage quimicamente com o HCO3⁻ circulante, formando ácido carbônico diretamente no plasma e neutralizando o excesso de base antes mesmo de passar pelo rim.",
           "Porque o Cl⁻ estimula as células parietais gástricas a aumentar a secreção de ácido clorídrico, repondo pela via digestiva o H⁺ perdido nos vômitos que originou a alcalose.",
-          "Porque sem Cl⁻ suficiente o túbulo proximal reabsorve Na⁺ junto com HCO3⁻ (em vez de Na⁺ com Cl⁻) para manter a eletroneutralidade; repor Cl⁻ permite que o rim finalmente excrete o HCO3⁻ em excesso na urina.",
+          "Porque sem Cl⁻ o túbulo proximal reabsorve Na⁺ com HCO3⁻ (em vez de Na⁺ com Cl⁻) para manter a eletroneutralidade; repor Cl⁻ permite ao rim excretar o HCO3⁻ em excesso na urina.",
           "Porque o volume de NaCl 0.9% infundido causa uma acidose dilucional que se soma matematicamente à alcalose metabólica, neutralizando-a por diluição do bicarbonato plasmático.",
         ],
         correctIndex: 2,
@@ -2591,7 +2593,8 @@ export function getAcidoBaseChallenges(caseIndex?: number): ChallengeSet {
       },
       {
         type: "adjust",
-        question: "Adicione KCl 19.1% à prescrição (K⁺ basal 2.8 mEq/L) e observe o K⁺ subir.\n\nPor que a hipocalemia é causa E consequência da alcalose metabólica?",
+        question: "Adicione KCl 19.1% à prescrição (K⁺ basal 2.8 mEq/L) e observe o K⁺ subir no painel de eletrólitos, junto com o pH e o HCO3 no gráfico de pH e HCO3.\n\nO paciente vomita há dias e chegou com alcalose e potássio baixo. Por que a hipocalemia é causa E consequência da alcalose metabólica?",
+        context: "Onde fica cada coisa: o seletor de fármaco e o deslizador 'Dose' ficam no painel 'Intervenção farmacológica' (botão 'Simular 24 h'); os cartões de pH, HCO₃⁻, K⁺ e Cl⁻ ficam em 'Gasometria arterial após o tratamento' e 'Eletrólitos'; as barras de risco, no gráfico 'Risco de efeitos adversos (%)'.",
         targetParams: {},
         validator: (s) => {
           if (!(s.drugs || []).includes("KCl 19.1%")) return { correct: false, feedback: "Adicione KCl 19.1% à prescrição." };
@@ -2599,7 +2602,7 @@ export function getAcidoBaseChallenges(caseIndex?: number): ChallengeSet {
         },
         options: [
           "O potássio circulante se liga ao bicarbonato em excesso formando um complexo insolúvel que precipita nos túbulos renais, reduzindo simultaneamente os níveis séricos de ambos os íons.",
-          "Ciclo vicioso: a alcalose desloca H⁺ para fora da célula e K⁺ para dentro (shift), causando hipocalemia; a hipocalemia, por sua vez, faz o rim secretar H⁺ em vez de K⁺ no ducto coletor, gerando mais HCO3⁻ e perpetuando a alcalose.",
+          "Ciclo vicioso: a alcalose leva o K⁺ para dentro da célula (hipocalemia); esta faz o rim secretar H⁺ em vez de K⁺ no ducto coletor, gerando mais HCO3⁻ e perpetuando a alcalose.",
           "A alcalose desnatura as proteínas transportadoras de potássio na membrana celular, impedindo sua reabsorção intestinal e causando perda progressiva pelas fezes independentemente da função renal.",
           "Os vômitos que causaram a alcalose também eliminam potássio diretamente pelo conteúdo gástrico perdido, sendo essa perda digestiva direta — não um mecanismo renal ou celular — a única causa da hipocalemia.",
         ],
@@ -2610,6 +2613,7 @@ export function getAcidoBaseChallenges(caseIndex?: number): ChallengeSet {
       {
         type: "adjust",
         question: "Selecione NaCl 0.9% e KCl 19.1% juntos e observe o painel de eletrólitos: o Cl⁻ sobe (basal 82 mEq/L) e o K⁺ sobe (basal 2.8 mEq/L).\n\nSe você usasse apenas UM dos dois fármacos, por que a correção da alcalose ficaria incompleta?",
+        context: "Onde fica cada coisa: o seletor de fármaco e o deslizador 'Dose' ficam no painel 'Intervenção farmacológica' (botão 'Simular 24 h'); os cartões de pH, HCO₃⁻, K⁺ e Cl⁻ ficam em 'Gasometria arterial após o tratamento' e 'Eletrólitos'; as barras de risco, no gráfico 'Risco de efeitos adversos (%)'.",
         targetParams: {},
         validator: (s) => {
           const drugs: string[] = s.drugs || [];
@@ -2619,10 +2623,10 @@ export function getAcidoBaseChallenges(caseIndex?: number): ChallengeSet {
           return (clUp && kUp) ? { correct: true, feedback: "Cl⁻ e K⁺ subindo juntos — as duas peças da correção presentes." } : { correct: false, feedback: "Cl⁻ e/ou K⁺ ainda não subiram — confira as doses." };
         },
         options: [
-          "Porque sem Cl⁻ o rim não consegue excretar o HCO3⁻ em excesso, e sem K⁺ o ciclo de troca H⁺/K⁺ no ducto coletor continua gerando mais HCO3⁻ — cada fármaco resolve metade do mecanismo, e a alcalose só se resolve com os dois juntos.",
-          "Porque o NaCl 0.9% sozinho já resolveria a alcalose completamente, e o KCl serve apenas para prevenir sintomas de fraqueza muscular da hipocalemia, sem nenhum papel na correção do distúrbio ácido-base em si.",
-          "Porque o KCl sozinho já resolveria a alcalose completamente, elevando diretamente o pH ao normalizar o potássio, e o NaCl serve apenas para repor o volume perdido nos vômitos, sem papel na correção ácido-base.",
-          "Porque nenhum dos dois fármacos tem qualquer papel na correção da alcalose — a resolução depende exclusivamente do tempo e da suspensão dos vômitos, sendo a reposição eletrolítica apenas um suporte sintomático.",
+          "Porque sem Cl⁻ o rim não excreta o HCO3⁻ em excesso, e sem K⁺ o ciclo H⁺/K⁺ no ducto coletor segue gerando HCO3⁻: cada fármaco resolve uma metade do mecanismo, e a alcalose só se resolve com os dois juntos.",
+          "Porque o NaCl 0.9% sozinho já resolveria a alcalose por completo, e o KCl só serve para prevenir a fraqueza muscular da hipocalemia, sem papel na correção do distúrbio ácido-base em si.",
+          "Porque o KCl sozinho já resolveria a alcalose por completo, elevando o pH ao normalizar o potássio, e o NaCl só repõe o volume perdido nos vômitos, sem papel na correção ácido-base do paciente.",
+          "Porque nenhum dos dois fármacos tem papel na correção da alcalose: a resolução depende do tempo e da suspensão dos vômitos, e a reposição eletrolítica é só um suporte sintomático para o paciente.",
         ],
         correctIndex: 0,
         explanation: "A correção da alcalose hipoclorêmica exige as duas peças: (1) sem Cl⁻ suficiente, o túbulo proximal continua reabsorvendo Na⁺ junto com HCO3⁻ (em vez de com Cl⁻), e o rim não consegue excretar o excesso de bicarbonato; (2) sem K⁺ suficiente, a hipocalemia mantém o ciclo em que o ducto coletor secreta H⁺ em vez de K⁺, gerando ainda mais HCO3⁻ e perpetuando a alcalose. Nenhum dos dois fármacos corrige o pH diretamente — ambos atuam removendo as condições que impedem o rim de eliminar o excesso de base por conta própria. Por isso a reposição precisa ser combinada, não apenas um dos dois isoladamente.",
@@ -2630,7 +2634,8 @@ export function getAcidoBaseChallenges(caseIndex?: number): ChallengeSet {
       },
       {
         type: "adjust",
-        question: "Deixe apenas Furosemida na prescrição (em vez de NaCl+KCl) e observe o K⁺ cair ainda mais.\n\nPor que a furosemida PIORA a alcalose metabólica hipoclorêmica?",
+        question: "Deixe apenas Furosemida na prescrição (em vez de NaCl+KCl) e observe o K⁺ cair ainda mais no painel de eletrólitos e o risco de Hipotensão no gráfico de risco (basal: K⁺ 2.8, Cl⁻ 82).\n\nPor que a furosemida PIORA a alcalose metabólica hipoclorêmica?",
+        context: "Onde fica cada coisa: o seletor de fármaco e o deslizador 'Dose' ficam no painel 'Intervenção farmacológica' (botão 'Simular 24 h'); os cartões de pH, HCO₃⁻, K⁺ e Cl⁻ ficam em 'Gasometria arterial após o tratamento' e 'Eletrólitos'; as barras de risco, no gráfico 'Risco de efeitos adversos (%)'.",
         targetParams: {},
         validator: (s) => {
           if (!only(s, "Furosemida")) return { correct: false, feedback: "Deixe apenas Furosemida na prescrição." };
@@ -2658,12 +2663,12 @@ export function getAcidoBaseChallenges(caseIndex?: number): ChallengeSet {
           return hasCore ? { correct: true, feedback: "Combinação correta: NaCl 0.9% + KCl 19.1%, sem Furosemida." } : { correct: false, feedback: "Deixe NaCl 0.9% + KCl 19.1% selecionados após comparar com a Furosemida." };
         },
         options: [
-          "NaCl 0.9% + KCl 19.1% têm a melhor relação risco-benefício: repõem exatamente o que falta (Cl⁻ e K⁺) para o rim corrigir a alcalose, com risco de hipotensão bem menor do que a Furosemida traz para este paciente já hipovolêmico.",
           "A Furosemida isolada tem a melhor relação risco-benefício: reduz rapidamente a sobrecarga volêmica do paciente, e seus efeitos sobre K⁺ e Cl⁻ são clinicamente irrelevantes diante desse benefício hemodinâmico imediato.",
-          "As duas prescrições têm relação risco-benefício equivalente: tanto a reposição de Cl⁻/K⁺ quanto a Furosemida corrigem a alcalose pelo mesmo mecanismo renal, mudando apenas a velocidade com que o efeito aparece no painel.",
-          "NaCl 0.9% isolado, sem o KCl, já teria a melhor relação risco-benefício: evita o risco de arritmia por infusão de potássio, e a reposição de cloreto sozinha já é suficiente para corrigir toda a alcalose apresentada.",
+          "NaCl 0.9% + KCl 19.1% têm a melhor relação risco-benefício: repõem exatamente o que falta (Cl⁻ e K⁺) para o rim corrigir a alcalose, com risco de hipotensão bem menor do que a Furosemida traz para este paciente já hipovolêmico.",
+          "As duas prescrições têm relação risco-benefício equivalente: tanto a reposição de Cl⁻/K⁺ quanto a Furosemida corrigem a alcalose pelo mesmo mecanismo renal, mudando só a velocidade com que o efeito aparece no painel.",
+          "NaCl 0.9% isolado, sem o KCl, teria a melhor relação risco-benefício: evita o risco de arritmia por infusão de potássio, e a reposição de cloreto sozinha já é suficiente para corrigir a alcalose apresentada.",
         ],
-        correctIndex: 0,
+        correctIndex: 1,
         explanation: "NaCl 0.9% + KCl 19.1% repõem especificamente o Cl⁻ e o K⁺ que faltam para o rim excretar o excesso de HCO3⁻ e reverter o ciclo H⁺/K⁺ que perpetua a alcalose — e, no gráfico de risco, têm hipotensão bem menor do que a Furosemida, que além de não repor nada ainda causa mais perda de K⁺, Cl⁻, Ca²⁺ e Mg²⁺ e maior risco de hipotensão e hipocalcemia. A Furosemida reduz a 'sobrecarga' no gráfico de risco, mas isso não é um benefício aqui: este paciente está hipovolêmico pelos vômitos, não hipervolêmico — reduzir ainda mais o volume é prejudicial, não terapêutico. As duas prescrições NÃO agem pelo mesmo mecanismo: a reposição de Cl⁻/K⁺ permite a correção renal fisiológica, enquanto a Furosemida ativamente piora a hipocalemia e a hipocloremia. E o KCl é indispensável — sem ele, o ciclo H⁺/K⁺ continua perpetuando a alcalose mesmo com o Cl⁻ já corrigido.",
         reference: "Luke RG, Galla JH. NEJM 2012",
       },
@@ -2676,16 +2681,17 @@ export function getAcidoBaseChallenges(caseIndex?: number): ChallengeSet {
         options: [
           "Porque a hipocalemia aumenta a absorção intestinal da digoxina, elevando sua biodisponibilidade oral e fazendo com que uma dose habitual produza concentrações plasmáticas efetivamente mais altas do que o esperado.",
           "Porque a hipocalemia altera a estrutura molecular da digoxina circulante, convertendo-a em um metabólito mais tóxico que se acumula preferencialmente no tecido cardíaco em vez de ser eliminado pelos rins.",
-          "Porque a digoxina e o K⁺ competem pelo mesmo sítio de ligação na Na⁺/K⁺-ATPase cardíaca; com K⁺ baixo, sobram mais sítios livres para a digoxina se ligar, aumentando sua ação — e sua toxicidade — mesmo sem elevação do nível sérico do fármaco.",
           "Porque o K⁺ baixo reduz a filtração glomerular e, com isso, a eliminação renal da digoxina, fazendo o fármaco se acumular progressivamente no plasma ao longo dos dias de tratamento.",
+          "Porque a digoxina e o K⁺ competem pelo mesmo sítio de ligação na Na⁺/K⁺-ATPase cardíaca; com K⁺ baixo sobram mais sítios livres para a digoxina, aumentando sua ação e toxicidade mesmo sem elevação do nível sérico.",
         ],
-        correctIndex: 2,
+        correctIndex: 3,
         explanation: "Digoxina inibe a Na⁺/K⁺-ATPase → ↑Na⁺ intracelular → o trocador Na⁺/Ca²⁺ exporta Na⁺ e importa Ca²⁺ → ↑contratilidade. O K⁺ e a digoxina competem pelo MESMO sítio de ligação na bomba: K⁺ baixo = mais sítios livres = mais digoxina ligada = mais inibição = toxicidade (arritmias, náuseas, visão amarelada), mesmo com digoxinemia 'normal'. A hipocalemia não altera a absorção intestinal, não transforma a digoxina em outro metabólito, e não reduz a filtração glomerular (K⁺ baixo não é causa de disfunção renal aguda por si só).",
         reference: "Rang & Dale, Cap. 21",
       },
       {
         type: "adjust",
         question: "Primeiro, deixe apenas KCl 19.1% selecionado (K⁺ basal 2.6 mEq/L, Mg²⁺ basal 1.2 mg/dL) e anote o quanto o K⁺ sobe no painel após a simulação rodar. Depois, adicione também o MgSO4 50% e compare o novo valor de K⁺.\n\nQual alternativa descreve corretamente o que você observou no simulador, e por que isso acontece?",
+        context: "Onde fica cada coisa: o seletor de fármaco e o deslizador 'Dose' ficam no painel 'Intervenção farmacológica' (botão 'Simular 24 h'); os cartões de pH, HCO₃⁻, K⁺ e Cl⁻ ficam em 'Gasometria arterial após o tratamento' e 'Eletrólitos'; as barras de risco, no gráfico 'Risco de efeitos adversos (%)'.",
         targetParams: {},
         validator: (s) => {
           const drugs: string[] = s.drugs || [];
@@ -2695,12 +2701,12 @@ export function getAcidoBaseChallenges(caseIndex?: number): ChallengeSet {
           return (s.lastLab?.k ?? 0) > (s.baseLab?.k ?? 0) ? { correct: true, feedback: "K⁺ subindo de forma mais consistente com o Mg²⁺ já reposto." } : { correct: false, feedback: "Confira as doses — o K⁺ ainda não subiu." };
         },
         options: [
+          "Com KCl isolado o K⁺ mal sai do basal, pois a hipomagnesemia mantém o canal ROMK hiperativo e o rim elimina o K⁺ reposto; com o MgSO4 associado o K⁺ sobe bem mais, já que o Mg²⁺ é cofator que contém essa perda renal.",
           "Com KCl isolado, o K⁺ já sobe de forma satisfatória e praticamente idêntica à combinação com MgSO4, porque o potássio infundido é captado diretamente pelas células independentemente do nível de magnésio circulante no plasma.",
           "Com KCl isolado, o K⁺ sobe bem menos do que com o MgSO4 associado — mas isso ocorre porque o magnésio, e não o potássio infundido, é o principal responsável por elevar o K⁺ sérico, sendo o KCl pouco relevante neste quadro.",
-          "Com KCl isolado, o K⁺ mal sai do basal mesmo em 24h, porque a hipomagnesemia mantém o canal ROMK hiperativo e o rim continua eliminando o potássio reposto; ao adicionar o MgSO4, o K⁺ sobe de forma bem mais consistente, pois o Mg²⁺ é cofator necessário para conter essa perda renal.",
           "Com KCl isolado, o K⁺ sobe bem menos do que com o MgSO4 associado — mas isso ocorre porque a dose de KCl foi insuficiente, e qualquer aumento da dose de KCl isolado, sem magnésio, alcançaria o mesmo resultado da combinação.",
         ],
-        correctIndex: 2,
+        correctIndex: 0,
         explanation: "Mg²⁺ é cofator do canal ROMK no ducto coletor. Sem Mg²⁺ suficiente, o ROMK fica hiperativo e o rim continua perdendo K⁺ pela urina — por isso, no simulador, o KCl isolado (mesmo em dose máxima) eleva pouco o K⁺ sérico enquanto o Mg²⁺ continua baixo. Ao repor o MgSO4 junto, o ROMK volta a se comportar normalmente e o mesmo KCl passa a corrigir o K⁺ de forma muito mais eficaz. Não é que o magnésio 'suba o K⁺ diretamente' (ele não tem efeito direto sobre o K⁺ sérico) nem que 'bastaria aumentar a dose de KCl' (a perda renal contínua compensaria qualquer dose adicional enquanto o Mg²⁺ não for corrigido) — o mecanismo é especificamente a dependência do ROMK pelo magnésio. Regra clínica: se a hipocalemia não responde à reposição de K⁺, dosar e repor Mg²⁺ primeiro.",
         reference: "Huang CL, Kuo E. JASN 2007",
       },
@@ -2730,9 +2736,9 @@ export function getAcidoBaseChallenges(caseIndex?: number): ChallengeSet {
         type: "mcq",
         question: "Observe a alcalose metabólica basal (pH 7.48, HCO3 32) causada pela furosemida.\n\nComo a alcalose agrava a hipocalemia?",
         options: [
-          "A alcalose não tem relação direta com o potássio; a hipocalemia observada neste caso é explicada inteiramente pela perda urinária direta de K⁺ causada pela furosemida, sem qualquer shift transcelular envolvido.",
+          "A alcalose não tem relação direta com o potássio; a hipocalemia observada neste caso é explicada inteiramente pela perda urinária direta de K⁺ causada pela furosemida, sem shift transcelular envolvido.",
           "Na alcalose, o H⁺ sai da célula para tamponar o pH sanguíneo e o K⁺ entra na célula para manter a eletroneutralidade, reduzindo o K⁺ sérico — a cada 0.1 de aumento no pH, o K⁺ cai cerca de 0.3-0.5 mEq/L.",
-          "A alcalose aumenta seletivamente a excreção renal de sódio no túbulo distal, e o potássio é perdido secundariamente apenas como consequência da natriurese aumentada, sem participação de trocas transcelulares.",
+          "A alcalose aumenta seletivamente a excreção renal de sódio no túbulo distal, e o potássio é perdido em seguida como consequência da natriurese aumentada, sem participação de trocas transcelulares.",
           "A alcalose oxida quimicamente o potássio circulante em uma forma menos ativa biologicamente, fazendo com que o valor sérico medido subestime artificialmente a quantidade real de K⁺ disponível.",
         ],
         correctIndex: 1,
@@ -2749,9 +2755,9 @@ export function getAcidoBaseChallenges(caseIndex?: number): ChallengeSet {
           return (s.lastLab?.k ?? 0) > (s.baseLab?.k ?? 0) ? { correct: true, feedback: "K⁺ subindo com a Espironolactona — compare o risco de Hipotensão com o que a Furosemida trazia." } : { correct: false, feedback: "Confira a dose — o K⁺ ainda não subiu." };
         },
         options: [
-          "Ganharia proteção contra a hipocalemia (K⁺ sobe em vez de cair, reduzindo o risco de toxicidade digitálica) e menor risco de Hipotensão — mas arriscaria perder o controle da congestão, já que a Espironolactona decongestiona bem menos do que a Furosemida, podendo piorar os sintomas de insuficiência cardíaca.",
-          "Ganharia tudo sem perder nada: a Espironolactona controla a congestão volêmica tão bem quanto a Furosemida e ainda poupa potássio, sendo estritamente superior em qualquer dose para este paciente com insuficiência cardíaca e hipocalemia grave.",
-          "Perderia o controle da hipocalemia sem ganhar absolutamente nada em troca: a Espironolactona tem o mesmo efeito de queda sobre o K⁺ que a Furosemida, só que com uma ação diurética mais fraca sobre a congestão, tornando a troca desvantajosa em qualquer cenário.",
+          "Ganharia proteção contra a hipocalemia (o K⁺ sobe em vez de cair, reduzindo o risco de toxicidade digitálica) e menor risco de Hipotensão, mas arriscaria perder o controle da congestão, pois a Espironolactona remove bem menos volume que a Furosemida.",
+          "Ganharia tudo sem perder nada: a Espironolactona controla a congestão tão bem quanto a Furosemida e ainda poupa potássio, sendo a opção superior em todas as doses para este paciente com insuficiência cardíaca e hipocalemia grave.",
+          "Perderia o controle da hipocalemia sem ganhar nada em troca: a Espironolactona tem o mesmo efeito de queda sobre o K⁺ que a Furosemida, com ação diurética mais fraca sobre a congestão, e a troca seria desvantajosa neste cenário.",
           "Ganharia um melhor controle da congestão volêmica, já que a Espironolactona é mais potente que a Furosemida nesse aspecto, mas perderia a proteção sobre o K⁺, pois ela também causa perda urinária de potássio, apenas por um mecanismo diferente.",
         ],
         correctIndex: 0,
@@ -2761,13 +2767,14 @@ export function getAcidoBaseChallenges(caseIndex?: number): ChallengeSet {
       {
         type: "adjust",
         question: "Selecione Digoxina + MgSO4 50% juntos (sem KCl) e observe a barra de Toxicidade Digitálica no gráfico.\n\nEla cai do mesmo jeito que caiu quando você adicionou o KCl no desafio anterior?",
+        context: "Onde fica cada coisa: o seletor de fármaco e o deslizador 'Dose' ficam no painel 'Intervenção farmacológica' (botão 'Simular 24 h'); os cartões de pH, HCO₃⁻, K⁺ e Cl⁻ ficam em 'Gasometria arterial após o tratamento' e 'Eletrólitos'; as barras de risco, no gráfico 'Risco de efeitos adversos (%)'.",
         targetParams: {},
         validator: (s) => only(s, "Digoxina", "MgSO4 50%") ? { correct: true, feedback: "Configuração testada: Digoxina + MgSO4, sem KCl — compare a barra de Toxicidade Digitálica com a do desafio anterior." } : { correct: false, feedback: "Deixe apenas Digoxina + MgSO4 50% selecionados (sem KCl)." },
         options: [
-          "Não, permanece praticamente igual — porque o magnésio administrado por via intravenosa demora mais de 24 horas para atingir concentração plasmática suficiente para exercer qualquer efeito mensurável sobre a digoxina neste simulador.",
+          "Não, permanece praticamente igual — porque o magnésio administrado por via intravenosa demora mais de 24 horas para atingir concentração plasmática suficiente para exercer efeito mensurável sobre a digoxina neste simulador.",
           "Não, permanece praticamente igual — porque o Mg²⁺ não move o K⁺ sérico (a digoxina compete pelo sítio do K⁺ na Na⁺/K⁺-ATPase, não pelo do Mg²⁺); é especificamente a subida do K⁺, e não a do magnésio, que reduz essa competição.",
-          "Não, permanece praticamente igual — porque a dose de MgSO4 selecionado isoladamente é travada automaticamente no mínimo pelo simulador, insuficiente para qualquer efeito, diferente de quando é combinado com o KCl.",
-          "Não, permanece praticamente igual — porque o Mg²⁺ e a digoxina se ligam ao mesmo sítio da Na⁺/K⁺-ATPase, mas de forma competitivamente neutra entre si, cancelando qualquer variação no risco calculado.",
+          "Não, permanece praticamente igual — porque a dose de MgSO4 selecionado isoladamente é travada automaticamente no mínimo pelo simulador, insuficiente para produzir efeito, diferente de quando é combinado com o KCl.",
+          "Não, permanece praticamente igual — porque o Mg²⁺ e a digoxina se ligam ao mesmo sítio da Na⁺/K⁺-ATPase, mas de forma competitivamente neutra entre si, cancelando a variação no risco calculado.",
         ],
         correctIndex: 1,
         explanation: "A barra de Toxicidade Digitálica só cai quando o K⁺ sérico sobe, porque é especificamente por esse íon que a digoxina compete na Na⁺/K⁺-ATPase. O MgSO4 isolado não move o K⁺ (o Mg²⁺ atua em outra via, o canal ROMK renal, como vimos no desafio 2) — por isso essa barra permanece praticamente igual à observada com a Digoxina sozinha, seja qual for a dose de MgSO4 usada (o problema não é a dose, é a via de ação — teste em dose máxima e confirme que o resultado não muda). O MgSO4 tem ação rápida neste simulador (meia hora, como na farmacologia real — não leva 24h para agir), e ele não compete com a digoxina pela Na⁺/K⁺-ATPase (essa disputa é exclusiva do K⁺, como vimos no desafio anterior). O KCl, mesmo sem o Mg²⁺ corrigido, já consegue elevar um pouco o K⁺ e baixar essa barra. Na prática clínica, a hipomagnesemia TAMBÉM é fator de risco independente para toxicidade digitálica (por outros mecanismos, incluindo prolongamento do QT) — por isso repor os dois eletrólitos juntos, com cuidado, é a conduta recomendada.",
