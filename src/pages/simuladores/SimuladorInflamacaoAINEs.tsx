@@ -25,34 +25,40 @@ import { getInflamacaoAINEsChallenges } from "@/data/simulatorChallenges";
 const SLUG = "inflamacao-aines";
 
 // ─── Drug Database ──────────────────────────────────────────────────────────
+// Motor v2 (revisão dos desafios): a concentração (Cp) é normalizada pela dose de REFERÊNCIA diária de cada fármaco:
+// Cp média no equilíbrio = 100 × (dose diária ÷ dose diária de referência). Assim 100 = "exposição de referência" e a
+// dose diária máxima aparece como teto. A dose do deslizador é POR ADMINISTRAÇÃO; a dose diária = dose × 24 ÷ intervalo.
+// Corticoides: doses comparadas pelo equivalente em prednisona (pdEq); efeito genômico (não segue a Cp hora a hora).
 interface AntiInflamDrug {
-  name: string; class: string; category: string;
-  doseMin: number; doseMax: number; doseUnit: string;
+  name: string; class: string; category: "AINE" | "Corticoide" | "Tópico";
+  doseMin: number; doseMax: number; doseStep: number; doseUnit: string;
   intervalMin: number; intervalMax: number;
   bioavailability: number; tmax: number; halfLife: number;
-  potency: number; // anti-inflammatory potency 0-1
-  efficacyRefDose?: number; // dose at which clinical anti-inflammatory efficacy is expected
-  residualAntiInflamFloor?: number; // persistent biological effect beyond plasma half-life
-  cox1Selectivity: number; // 0 = COX-2 selective, 1 = COX-1 selective, 0.5 = non-selective
+  potency: number; // eficácia máxima relativa (AINEs/tópico); nos corticoides só entra na exposição sistêmica
+  refDaily: number; // dose diária (na unidade do fármaco; corticoide: mg de prednisona-equivalente) que define Cp = 100
+  maxDaily: number; // teto diário (AINEs/tópico); corticoides: limiar de "dose alta" em mg de prednisona-equivalente
+  pdEq?: number; // mg de prednisona equivalentes a 1 mg do fármaco
+  sysFactor?: number; // fração da exposição sistêmica (gel tópico ≈ 6%)
+  cox1Selectivity: number; // 0 = COX-2 seletivo, 1 = COX-1 seletivo
   pKa: number;
   sideEffects: { gi: number; cv: number; renal: number; bone: number; endocrine: number; immune: number };
   routes: string[];
 }
 
 const DRUGS: AntiInflamDrug[] = [
-  { name: "Ibuprofeno", class: "AINE não-seletivo", category: "AINE", doseMin: 200, doseMax: 2400, doseUnit: "mg", intervalMin: 6, intervalMax: 8, bioavailability: 0.9, tmax: 1.5, halfLife: 2, potency: 0.5, cox1Selectivity: 0.5, pKa: 4.4, sideEffects: { gi: 0.35, cv: 0.2, renal: 0.3, bone: 0, endocrine: 0, immune: 0 }, routes: ["VO"] },
-  { name: "Naproxeno", class: "AINE não-seletivo", category: "AINE", doseMin: 250, doseMax: 1500, doseUnit: "mg", intervalMin: 12, intervalMax: 12, bioavailability: 0.95, tmax: 2, halfLife: 14, potency: 0.55, cox1Selectivity: 0.6, pKa: 4.2, sideEffects: { gi: 0.4, cv: 0.1, renal: 0.25, bone: 0, endocrine: 0, immune: 0 }, routes: ["VO"] },
-  { name: "Diclofenaco", class: "AINE não-seletivo", category: "AINE", doseMin: 50, doseMax: 150, doseUnit: "mg", intervalMin: 8, intervalMax: 12, bioavailability: 0.55, tmax: 1, halfLife: 1.5, potency: 0.6, cox1Selectivity: 0.35, pKa: 4.0, sideEffects: { gi: 0.3, cv: 0.35, renal: 0.3, bone: 0, endocrine: 0, immune: 0 }, routes: ["VO", "Tópico"] },
-  { name: "Celecoxibe", class: "AINE COX-2 seletivo", category: "AINE", doseMin: 100, doseMax: 400, doseUnit: "mg", intervalMin: 12, intervalMax: 24, bioavailability: 0.4, tmax: 3, halfLife: 11, potency: 0.55, cox1Selectivity: 0.05, pKa: 11.1, sideEffects: { gi: 0.1, cv: 0.4, renal: 0.25, bone: 0, endocrine: 0, immune: 0 }, routes: ["VO"] },
-  { name: "Meloxicam", class: "AINE COX-2 preferencial", category: "AINE", doseMin: 7.5, doseMax: 15, doseUnit: "mg", intervalMin: 24, intervalMax: 24, bioavailability: 0.89, tmax: 5, halfLife: 20, potency: 0.5, cox1Selectivity: 0.15, pKa: 4.1, sideEffects: { gi: 0.15, cv: 0.3, renal: 0.2, bone: 0, endocrine: 0, immune: 0 }, routes: ["VO"] },
-  // Corticoides
-  { name: "Hidrocortisona", class: "Corticoide", category: "Corticoide", doseMin: 10, doseMax: 300, doseUnit: "mg", intervalMin: 6, intervalMax: 8, bioavailability: 0.95, tmax: 1, halfLife: 1.5, potency: 0.3, efficacyRefDose: 40, residualAntiInflamFloor: 0.12, cox1Selectivity: 0, pKa: 0, sideEffects: { gi: 0.1, cv: 0.15, renal: 0.1, bone: 0.3, endocrine: 0.5, immune: 0.4 }, routes: ["VO", "EV"] },
-  { name: "Prednisona", class: "Corticoide", category: "Corticoide", doseMin: 2.5, doseMax: 60, doseUnit: "mg", intervalMin: 12, intervalMax: 24, bioavailability: 0.8, tmax: 1.5, halfLife: 3.5, potency: 0.6, efficacyRefDose: 12.5, residualAntiInflamFloor: 0.3, cox1Selectivity: 0, pKa: 0, sideEffects: { gi: 0.15, cv: 0.25, renal: 0.1, bone: 0.5, endocrine: 0.6, immune: 0.5 }, routes: ["VO"] },
-  { name: "Prednisolona", class: "Corticoide", category: "Corticoide", doseMin: 2.5, doseMax: 60, doseUnit: "mg", intervalMin: 12, intervalMax: 24, bioavailability: 0.9, tmax: 1.5, halfLife: 3.5, potency: 0.6, efficacyRefDose: 12.5, residualAntiInflamFloor: 0.3, cox1Selectivity: 0, pKa: 0, sideEffects: { gi: 0.15, cv: 0.25, renal: 0.1, bone: 0.5, endocrine: 0.6, immune: 0.5 }, routes: ["VO"] },
-  { name: "Metilprednisolona", class: "Corticoide", category: "Corticoide", doseMin: 4, doseMax: 48, doseUnit: "mg", intervalMin: 12, intervalMax: 24, bioavailability: 0.85, tmax: 1.5, halfLife: 3, potency: 0.65, efficacyRefDose: 10, residualAntiInflamFloor: 0.32, cox1Selectivity: 0, pKa: 0, sideEffects: { gi: 0.12, cv: 0.2, renal: 0.1, bone: 0.45, endocrine: 0.55, immune: 0.45 }, routes: ["VO", "EV", "Intra-articular"] },
-  { name: "Dexametasona", class: "Corticoide", category: "Corticoide", doseMin: 0.5, doseMax: 16, doseUnit: "mg", intervalMin: 24, intervalMax: 24, bioavailability: 0.8, tmax: 1, halfLife: 36, potency: 0.9, efficacyRefDose: 1.5, residualAntiInflamFloor: 0.45, cox1Selectivity: 0, pKa: 0, sideEffects: { gi: 0.15, cv: 0.3, renal: 0.1, bone: 0.7, endocrine: 0.8, immune: 0.65 }, routes: ["VO", "EV"] },
-  // Tópico
-  { name: "Diclofenaco gel", class: "AINE tópico", category: "Tópico", doseMin: 1, doseMax: 4, doseUnit: "aplicações", intervalMin: 8, intervalMax: 12, bioavailability: 0.06, tmax: 10, halfLife: 1.5, potency: 0.3, cox1Selectivity: 0.35, pKa: 4.0, sideEffects: { gi: 0.02, cv: 0.02, renal: 0.02, bone: 0, endocrine: 0, immune: 0 }, routes: ["Tópico"] },
+  { name: "Ibuprofeno", class: "AINE não-seletivo", category: "AINE", doseMin: 200, doseMax: 800, doseStep: 100, doseUnit: "mg", intervalMin: 6, intervalMax: 8, bioavailability: 0.9, tmax: 1.5, halfLife: 2, potency: 0.5, refDaily: 2400, maxDaily: 3200, cox1Selectivity: 0.5, pKa: 4.4, sideEffects: { gi: 0.35, cv: 0.2, renal: 0.3, bone: 0, endocrine: 0, immune: 0 }, routes: ["VO"] },
+  { name: "Naproxeno", class: "AINE não-seletivo", category: "AINE", doseMin: 250, doseMax: 750, doseStep: 250, doseUnit: "mg", intervalMin: 12, intervalMax: 12, bioavailability: 0.95, tmax: 2, halfLife: 14, potency: 0.55, refDaily: 1000, maxDaily: 1500, cox1Selectivity: 0.6, pKa: 4.2, sideEffects: { gi: 0.4, cv: 0.1, renal: 0.25, bone: 0, endocrine: 0, immune: 0 }, routes: ["VO"] },
+  { name: "Diclofenaco", class: "AINE não-seletivo", category: "AINE", doseMin: 25, doseMax: 75, doseStep: 25, doseUnit: "mg", intervalMin: 8, intervalMax: 12, bioavailability: 0.55, tmax: 1, halfLife: 1.5, potency: 0.6, refDaily: 150, maxDaily: 150, cox1Selectivity: 0.35, pKa: 4.0, sideEffects: { gi: 0.3, cv: 0.35, renal: 0.3, bone: 0, endocrine: 0, immune: 0 }, routes: ["VO"] },
+  { name: "Celecoxibe", class: "AINE COX-2 seletivo", category: "AINE", doseMin: 100, doseMax: 400, doseStep: 100, doseUnit: "mg", intervalMin: 12, intervalMax: 24, bioavailability: 0.4, tmax: 3, halfLife: 11, potency: 0.55, refDaily: 200, maxDaily: 400, cox1Selectivity: 0.05, pKa: 11.1, sideEffects: { gi: 0.1, cv: 0.4, renal: 0.25, bone: 0, endocrine: 0, immune: 0 }, routes: ["VO"] },
+  { name: "Meloxicam", class: "AINE COX-2 preferencial", category: "AINE", doseMin: 7.5, doseMax: 15, doseStep: 7.5, doseUnit: "mg", intervalMin: 24, intervalMax: 24, bioavailability: 0.89, tmax: 5, halfLife: 20, potency: 0.5, refDaily: 15, maxDaily: 15, cox1Selectivity: 0.15, pKa: 4.1, sideEffects: { gi: 0.15, cv: 0.3, renal: 0.2, bone: 0, endocrine: 0, immune: 0 }, routes: ["VO"] },
+  // Corticoides (refDaily 10 e maxDaily 20 em mg de prednisona-equivalente por dia)
+  { name: "Hidrocortisona", class: "Corticoide", category: "Corticoide", doseMin: 10, doseMax: 300, doseStep: 5, doseUnit: "mg", intervalMin: 6, intervalMax: 8, bioavailability: 0.95, tmax: 1, halfLife: 1.5, potency: 0.3, refDaily: 10, maxDaily: 20, pdEq: 0.25, cox1Selectivity: 0, pKa: 0, sideEffects: { gi: 0.1, cv: 0.15, renal: 0.1, bone: 0.3, endocrine: 0.5, immune: 0.4 }, routes: ["VO", "EV"] },
+  { name: "Prednisona", class: "Corticoide", category: "Corticoide", doseMin: 1, doseMax: 60, doseStep: 0.5, doseUnit: "mg", intervalMin: 12, intervalMax: 24, bioavailability: 0.8, tmax: 1.5, halfLife: 3.5, potency: 0.6, refDaily: 10, maxDaily: 20, pdEq: 1, cox1Selectivity: 0, pKa: 0, sideEffects: { gi: 0.15, cv: 0.25, renal: 0.1, bone: 0.5, endocrine: 0.6, immune: 0.5 }, routes: ["VO"] },
+  { name: "Prednisolona", class: "Corticoide", category: "Corticoide", doseMin: 1, doseMax: 60, doseStep: 0.5, doseUnit: "mg", intervalMin: 12, intervalMax: 24, bioavailability: 0.9, tmax: 1.5, halfLife: 3.5, potency: 0.6, refDaily: 10, maxDaily: 20, pdEq: 1, cox1Selectivity: 0, pKa: 0, sideEffects: { gi: 0.15, cv: 0.25, renal: 0.1, bone: 0.5, endocrine: 0.6, immune: 0.5 }, routes: ["VO"] },
+  { name: "Metilprednisolona", class: "Corticoide", category: "Corticoide", doseMin: 4, doseMax: 48, doseStep: 2, doseUnit: "mg", intervalMin: 12, intervalMax: 24, bioavailability: 0.85, tmax: 1.5, halfLife: 3, potency: 0.65, refDaily: 10, maxDaily: 20, pdEq: 1.25, cox1Selectivity: 0, pKa: 0, sideEffects: { gi: 0.12, cv: 0.2, renal: 0.1, bone: 0.45, endocrine: 0.55, immune: 0.45 }, routes: ["VO", "EV", "Intra-articular"] },
+  { name: "Dexametasona", class: "Corticoide", category: "Corticoide", doseMin: 0.5, doseMax: 16, doseStep: 0.25, doseUnit: "mg", intervalMin: 24, intervalMax: 24, bioavailability: 0.8, tmax: 1, halfLife: 36, potency: 0.9, refDaily: 10, maxDaily: 20, pdEq: 6.67, cox1Selectivity: 0, pKa: 0, sideEffects: { gi: 0.15, cv: 0.3, renal: 0.1, bone: 0.55, endocrine: 0.65, immune: 0.5 }, routes: ["VO", "EV"] },
+  // Tópico (dose em gramas de gel 1% por aplicação; efeito local, absorção sistêmica ~6%)
+  { name: "Diclofenaco gel", class: "AINE tópico", category: "Tópico", doseMin: 1, doseMax: 4, doseStep: 1, doseUnit: "g de gel", intervalMin: 6, intervalMax: 12, bioavailability: 0.06, tmax: 10, halfLife: 1.5, potency: 0.45, refDaily: 16, maxDaily: 16, sysFactor: 0.06, cox1Selectivity: 0.35, pKa: 4.0, sideEffects: { gi: 0.3, cv: 0.35, renal: 0.3, bone: 0, endocrine: 0, immune: 0 }, routes: ["Tópico"] },
 ];
 
 // ─── Case Type ──────────────────────────────────────────────────────────────
@@ -67,6 +73,21 @@ interface InflamCase {
   gastroprotection: boolean;
   clinicalTip: string;
   references: string[];
+  // ── Campos opcionais do motor v2 (casos antigos e por IA não precisam deles) ──
+  /** Prescrição em curso ao abrir o caso (fármaco, dose por administração, intervalo em h). */
+  current?: { drug: string; dose: number; interval: number };
+  /** Multiplicadores de risco vindos de medicamentos em uso (ex.: BRA + diurético, ISRS). */
+  interactions?: { gi?: number; renal?: number; pa?: number; label?: string };
+  /** TFG basal do paciente (mL/min); padrão 90. */
+  baseTfg?: number;
+  /** Tempo de uso do corticoide ao abrir o caso (meses); padrão 1. */
+  monthsOfUse?: number;
+  /** Duração da rigidez matinal sem tratamento (min): mostra o cartão "Rigidez matinal" e o seletor de horário. */
+  morningStiffnessMin?: number;
+  /** Fração da atividade da AR já controlada pelo DMARD (0-1): mostra o interruptor de DMARD. */
+  dmardControl?: number;
+  /** IBP já em uso pelo paciente: o interruptor de gastroproteção abre ligado. */
+  ibpEmUso?: boolean;
 }
 
 const BUILT_IN_CASES: InflamCase[] = [
@@ -75,11 +96,13 @@ const BUILT_IN_CASES: InflamCase[] = [
     difficulty: "Médio",
     patient: { name: "Roberto Torres", age: 60, weight: 85, sex: "M", comorbidities: ["HAS", "Dislipidemia", "Úlcera péptica prévia"] },
     condition: "osteoartrite",
-    scenario: "Paciente 60 anos com dor no joelho direito há 6 meses, piora com atividade física e escadas. Crepitação palpável, sem sinais inflamatórios intensos. EVA 6/10. HAS controlada com losartana e HCTZ. História de úlcera péptica há 3 anos (erradicou H. pylori). Paracetamol 1g 8/8h por 4 semanas sem melhora satisfatória. O aluno deve selecionar AINE considerando: risco GI (úlcera prévia → IBP obrigatório ou COX-2 seletivo), risco CV (HAS → naproxeno é o de menor risco CV), pKa ácido acumula na sinóvia inflamada, meia-vida curta pode ser insuficiente.",
+    scenario: "Paciente de 60 anos com dor no joelho direito há 6 meses, que piora com atividade física e escadas. Crepitação palpável, sem sinais inflamatórios intensos. EVA 6/10. Em uso de losartana e hidroclorotiazida (PA controlada). Úlcera péptica há 3 anos, com H. pylori erradicado. Paracetamol 1 g 8/8 h por 4 semanas, sem melhora satisfatória. TFG estimada ≈ 78 mL/min.",
     initialEVA: 6,
     expectedDrug: "Naproxeno",
     gastroprotection: true,
-    clinicalTip: "Na OA com risco GI, o naproxeno + IBP é uma boa opção por ter o menor risco cardiovascular entre os AINEs e boa eficácia. A seletividade COX-2 (celecoxibe) reduz o risco GI, mas aumenta o risco CV. AINEs com pKa baixo (4.0-4.5) acumulam-se no líquido sinovial inflamado (pH mais ácido), o que é desejável. A meia-vida do naproxeno (14h) permite 12/12h, melhorando a adesão.",
+    interactions: { renal: 1.5, pa: 1.3, label: "Losartana + hidroclorotiazida: o AINE reduz o efeito anti-hipertensivo e soma risco renal ('triple whammy')" },
+    baseTfg: 78,
+    clinicalTip: "Na OA com risco GI, o naproxeno + IBP é uma boa opção por ter o menor risco cardiovascular entre os AINEs e boa eficácia. A seletividade COX-2 (celecoxibe) reduz o risco GI, mas aumenta o risco CV. AINEs com pKa baixo (4.0-4.5) acumulam-se no líquido sinovial inflamado (pH mais ácido), o que é desejável. A meia-vida do naproxeno (14 h) permite 12/12 h, melhorando a adesão. Em quem usa BRA + diurético, qualquer AINE soma risco de lesão renal e antagoniza o anti-hipertensivo: usar a menor dose eficaz pelo menor tempo.",
     references: ["Aula 8 – Uso de AINE na Osteoartrite", "McGettigan P, Henry D. PLoS Med 2011", "NICE OA Guidelines 2022"],
   },
   {
@@ -87,11 +110,14 @@ const BUILT_IN_CASES: InflamCase[] = [
     difficulty: "Difícil",
     patient: { name: "Sônia Lima", age: 67, weight: 72, sex: "F", comorbidities: ["HAS", "Osteopenia", "Depressão", "DRGE"] },
     condition: "osteoartrite",
-    scenario: "Mulher 67 anos, dor no joelho esquerdo (OA grau III de Kellgren-Lawrence). Em uso de metoprolol 50mg 12/12h, citalopram 20mg/dia, omeprazol 20mg/dia, cálcio + vitamina D. Paracetamol 4g/dia por 2 meses com melhora parcial insuficiente. O aluno deve considerar: interação AINE + metoprolol (redução do efeito anti-hipertensivo por retenção de Na⁺), risco renal em idosa, critérios de pKa para acúmulo sinovial, opção tópica como alternativa mais segura (diclofenaco gel com baixa absorção sistêmica ~6%).",
+    scenario: "Mulher de 67 anos, dor no joelho esquerdo (OA grau III de Kellgren-Lawrence), EVA 5/10. Em uso de metoprolol 50 mg 12/12 h, citalopram 20 mg/dia, omeprazol 20 mg/dia e cálcio + vitamina D. Paracetamol 4 g/dia por 2 meses, com melhora parcial insuficiente. TFG estimada ≈ 68 mL/min.",
     initialEVA: 5,
     expectedDrug: "Diclofenaco gel",
-    gastroprotection: false,
-    clinicalTip: "Em idosos polimedicados com OA, a via tópica (diclofenaco gel) é primeira linha segundo guidelines OARSI/EULAR: eficácia local comparável com absorção sistêmica de apenas 6%, minimizando riscos GI, CV e renais. Interação AINEs + β-bloqueadores e IECAs/BRA: retenção hidrossalina antagoniza o efeito anti-hipertensivo. O pKa do diclofenaco (4.0) é ideal para acúmulo em tecido inflamado.",
+    gastroprotection: true,
+    ibpEmUso: true,
+    interactions: { gi: 1.5, renal: 1.2, pa: 1.3, label: "Citalopram (ISRS) + AINE oral: mais sangramento GI; metoprolol: o AINE reduz o efeito anti-hipertensivo" },
+    baseTfg: 68,
+    clinicalTip: "Em idosos polimedicados com OA, a via tópica (diclofenaco gel) é primeira linha segundo guidelines OARSI/EULAR: eficácia local comparável com absorção sistêmica de apenas 6%, minimizando riscos GI, CV e renais. Interação AINEs + β-bloqueadores e IECAs/BRA: retenção hidrossalina antagoniza o efeito anti-hipertensivo. ISRS + AINE oral soma risco de sangramento mesmo com IBP. O pKa do diclofenaco (4.0) é ideal para acúmulo em tecido inflamado.",
     references: ["Aula 8 – Uso de AINE na Osteoartrite", "OARSI Guidelines 2019", "EULAR OA Recommendations"],
   },
   {
@@ -99,201 +125,245 @@ const BUILT_IN_CASES: InflamCase[] = [
     difficulty: "Médio",
     patient: { name: "Tereza Wolff", age: 42, weight: 65, sex: "F", comorbidities: ["Olhos secos (Sjögren secundário)"] },
     condition: "artrite-reumatoide",
-    scenario: "Mulher 42 anos com rigidez matinal >1h, edema simétrico em MCF e IFP bilaterais, punhos e MTF. Fator reumatoide e anti-CCP positivos. DAS28 = 5.2 (alta atividade). Iniciou metotrexato 15mg/semana há 2 semanas, mas efeito pleno demora 8-12 semanas. O aluno deve introduzir prednisona como ponte terapêutica ('bridge therapy'), ajustar dose e horário considerando o ciclo circadiano do cortisol — administrar à noite (22h) para que o pico plasmático coincida com o pico da IL-6 matinal, reduzindo a rigidez matinal.",
+    scenario: "Mulher de 42 anos com rigidez matinal de 90 minutos, edema simétrico em MCF e IFP bilaterais, punhos e MTF. Fator reumatoide e anti-CCP positivos. DAS28 = 5,2. EVA 7/10. Iniciou metotrexato 15 mg/semana há 2 semanas (efeito pleno só em 8 a 12 semanas). Sem outros medicamentos em uso.",
     initialEVA: 7,
     expectedDrug: "Prednisona",
     gastroprotection: false,
-    clinicalTip: "Na AR ativa, a prednisona 7,5-10mg/dia é usada como 'bridge therapy' enquanto o DMARD (metotrexato) atinge efeito pleno (8-12 semanas). A cronoterapia é fundamental: administrar à noite (22h) para que o pico plasmático coincida com o pico matinal de IL-6, reduzindo significativamente a rigidez matinal. Dose ≤7,5mg/dia tem menor risco de EA dose-dependentes. O corticoide bloqueia a fosfolipase A₂ via lipocortina, inibindo toda a cascata do ácido araquidônico (COX + LOX).",
+    monthsOfUse: 0.1,
+    morningStiffnessMin: 90,
+    dmardControl: 0,
+    clinicalTip: "Na AR ativa, a prednisona 7,5-10 mg/dia é usada como 'bridge therapy' enquanto o DMARD (metotrexato) atinge efeito pleno (8-12 semanas). A cronoterapia é fundamental: administrar à noite (22 h) para que o pico plasmático coincida com o pico matinal de IL-6, reduzindo significativamente a rigidez matinal. Dose ≤7,5 mg/dia tem menor risco de EA dose-dependentes. O corticoide bloqueia a fosfolipase A₂ via lipocortina, inibindo toda a cascata do ácido araquidônico (COX + LOX).",
     references: ["Aula 9 – Tratamento da AR com Corticoide", "EULAR RA Guidelines 2022", "Buttgereit F et al. Ann Rheum Dis 2013"],
   },
   {
     title: "Caso 4: EA do Corticoide — Dose vs. Tempo-Dependentes",
     difficulty: "Difícil",
-    patient: { name: "Wilson Mendes", age: 55, weight: 90, sex: "M", comorbidities: ["AR há 5 anos", "HAS descompensada", "Insônia", "Ganho ponderal"] },
+    patient: { name: "Wilson Mendes", age: 55, weight: 90, sex: "M", comorbidities: ["AR há 5 anos", "HAS", "Osteopenia", "Insônia", "Ganho ponderal"] },
     condition: "artrite-reumatoide",
-    scenario: "Paciente em uso de prednisona 10mg/dia VO há 1 ano para AR. PA 155/95 mmHg (estava controlada), ganho de 8kg, insônia, fácies cushingoide. Glicemia de jejum 112 mg/dL (pré-diabetes). DEXA: T-score -2.1 em coluna lombar (osteopenia). O aluno deve identificar: EA dose-dependentes (HAS por retenção de Na⁺, hiperglicemia, ganho ponderal, insônia, redistribuição gordura) vs EA tempo-dependentes (osteoporose, supressão adrenal, catarata, imunossupressão). Planejar redução para ≤5mg/dia e suplementação de Ca²⁺/Vit D.",
+    scenario: "Paciente em uso de prednisona 10 mg/dia VO há 12 meses para AR (EVA 4/10, articulações controladas). PA 155/95 mmHg (estava controlada), ganho de 8 kg, insônia, fácies cushingoide. Glicemia de jejum 112 mg/dL. DEXA: T-score -2,1 em coluna lombar.",
     initialEVA: 4,
     expectedDrug: "Prednisona",
     gastroprotection: false,
-    clinicalTip: "Os EA dos corticoides se dividem em DOSE-dependentes (reversíveis com redução: HAS, hiperglicemia, insônia, psicose, miopatia proximal, redistribuição de gordura) e TEMPO-dependentes (instalação lenta, potencialmente irreversíveis: osteoporose, supressão adrenal, catarata, glaucoma, atrofia cutânea). A dose limiar para EA significativos é >7,5mg/dia de prednisona. Suplementação com Ca²⁺ 1200mg + Vit D 800UI/dia é obrigatória em uso crônico.",
+    current: { drug: "Prednisona", dose: 10, interval: 24 },
+    monthsOfUse: 12,
+    dmardControl: 0.4,
+    clinicalTip: "Os EA dos corticoides se dividem em DOSE-dependentes (reversíveis com redução: HAS, hiperglicemia, insônia, psicose, miopatia proximal, redistribuição de gordura) e TEMPO-dependentes (instalação lenta, potencialmente irreversíveis: osteoporose, supressão adrenal, catarata, glaucoma, atrofia cutânea). A dose limiar para EA significativos é >7,5 mg/dia de prednisona. Suplementação com Ca²⁺ 1200 mg + Vit D 800 UI/dia é obrigatória em uso crônico.",
     references: ["Aula 10 – Efeitos Adversos dos Corticoides", "Da Silva et al. Ann Rheum Dis 2006", "ACR Glucocorticoid Guidelines"],
   },
   {
     title: "Caso 5: Desmame de Corticoide e Síndrome de Abstinência",
     difficulty: "Difícil",
-    patient: { name: "Wilson Mendes (continuação)", age: 55, weight: 90, sex: "M", comorbidities: ["AR há 5 anos", "Prednisona 10mg/dia há 1 ano", "Supressão adrenal provável"] },
+    patient: { name: "Wilson Mendes (continuação)", age: 55, weight: 90, sex: "M", comorbidities: ["AR há 5 anos", "HAS", "Osteopenia", "Prednisona 10mg/dia há 1 ano"] },
     condition: "desmame-corticoide",
-    scenario: "Continuação do caso anterior: após controle da AR com metotrexato + leflunomida, decidiu-se desmamar o corticoide. O aluno deve planejar: redução gradual de 1-2,5mg a cada 2-4 semanas até dose fisiológica (5mg prednisona ≈ 20mg cortisol endógeno). Abaixo de 5mg, redução ainda mais lenta (0,5-1mg/mês). Monitorar sinais de insuficiência adrenal: fadiga, hipotensão ortostática, náusea, mialgia. Diferenciar reativação da AR (dor articular + sinais inflamatórios) vs síndrome de abstinência esteroide (mialgia difusa, fadiga, SEM inflamação articular).",
+    scenario: "Continuação do caso anterior: após controle da AR com metotrexato + leflunomida (DAS28 em remissão), decidiu-se retirar o corticoide. Em uso de prednisona 10 mg/dia há 12 meses. EVA 3/10, sem edema articular, PCR normal.",
     initialEVA: 3,
     expectedDrug: "Prednisona",
     gastroprotection: false,
-    clinicalTip: "O eixo HPA é suprimido após uso de prednisona >5mg/dia por >3 semanas. A recuperação adrenal pode levar 6-12 meses. Desmame: ↓1-2,5mg a cada 2-4 semanas até 5mg/dia, depois ↓0,5-1mg a cada 4 semanas. Síndrome de abstinência (fadiga, mialgia, artralgia SEM inflamação) ≠ reativação da doença (edema articular, rigidez matinal, ↑PCR). Em situações de estresse (cirurgia, infecção), administrar dose de estresse (hidrocortisona 100mg EV).",
+    current: { drug: "Prednisona", dose: 10, interval: 24 },
+    monthsOfUse: 12,
+    dmardControl: 0.7,
+    clinicalTip: "O eixo HPA é suprimido após uso de prednisona >5 mg/dia por >3 semanas. A recuperação adrenal pode levar 6-12 meses. Desmame: ↓1-2,5 mg a cada 2-4 semanas até 5 mg/dia, depois ↓0,5-1 mg a cada 4 semanas. Síndrome de abstinência (fadiga, mialgia, artralgia SEM inflamação) ≠ reativação da doença (edema articular, rigidez matinal, ↑PCR). Em situações de estresse (cirurgia, infecção), administrar dose de estresse (hidrocortisona 100 mg EV).",
     references: ["Aula 10 – Efeitos Adversos dos Corticoides", "Prete A et al. Lancet 2021", "Hopkins RL, Leinung MC. Endocr Pract 2005"],
   },
 ];
 
 // ─── Simulation Engine ──────────────────────────────────────────────────────
-function getEfficacyDoseFraction(drug: AntiInflamDrug, dose: number) {
-  const referenceDose = drug.efficacyRefDose ?? drug.doseMax;
-  const maxFraction = drug.category === "Corticoide" ? 1.2 : 1.0;
-  return Math.min(dose / referenceDose, maxFraction);
+interface SimInputs {
+  drug: AntiInflamDrug; dose: number; interval: number; route: string; gastroprotection: boolean;
+  comorbidities: { has: boolean; drc: boolean; ulcer: boolean; osteoporosis: boolean; diabetes: boolean };
+  condition: string; initialEVA: number;
+  interactions?: InflamCase["interactions"]; baseTfg?: number;
+  months?: number; horario?: "08h" | "22h"; morningStiffnessMin?: number;
+  dmardControl?: number; dmardOn?: boolean;
+  /** Dose diária atual (mg de prednisona-equivalente) quando a EVA inicial já reflete o esquema em curso. */
+  currentPdEq?: number;
 }
 
-function getResidualCorticoidActivity(drug: AntiInflamDrug, efficacyDoseFraction: number) {
-  if (drug.category !== "Corticoide") return 0;
-  return Math.min((drug.residualAntiInflamFloor ?? 0) * Math.min(efficacyDoseFraction, 1.1), 0.5);
-}
-
-function computeSimulation(
-  drug: AntiInflamDrug, dose: number, interval: number, route: string,
-  gastroprotection: boolean, comorbidities: { has: boolean; drc: boolean; ulcer: boolean; osteoporosis: boolean; diabetes: boolean },
-  condition: string, initialEVA: number
-) {
+function computeSimulation(inp: SimInputs) {
+  const { drug, dose, interval, route, gastroprotection, comorbidities, condition } = inp;
   const hours = Array.from({ length: 73 }, (_, i) => i);
-  const doseFraction = dose / drug.doseMax;
-  const efficacyDoseFraction = getEfficacyDoseFraction(drug, dose);
+  const isCort = drug.category === "Corticoide";
+  const isTopical = drug.category === "Tópico";
   const isIntraArticular = route === "Intra-articular";
+  const sys = drug.sysFactor ?? 1;
+  const inter = inp.interactions ?? {};
+  const months = inp.months ?? 1;
+  const dmardControl = inp.dmardControl ?? 0;
+  const dmardOn = inp.dmardOn ?? true;
 
-  // Anti-inflammatory effectiveness depends on condition.
-  // In RA, NSAIDs are markedly less effective (autoimmune cascade beyond COX) and corticosteroids are amplified.
-  const conditionMultiplier = condition === "artrite-reumatoide" && drug.category === "AINE" ? 0.25
-    : condition === "artrite-reumatoide" && drug.category === "Corticoide" ? 1.4
-    : condition === "desmame-corticoide" ? 0.6
-    : 1.0;
+  // Doses diárias
+  const dailyDose = dose * 24 / interval;
+  const pdEqDaily = isCort ? dailyDose * (drug.pdEq ?? 1) : 0; // mg de prednisona/dia
+  const doseUnits = isCort ? pdEqDaily : dailyDose; // unidade de comparação com refDaily
+  const exposure = isCort ? Math.min(pdEqDaily / 20, 1.2) : dailyDose / drug.maxDaily; // 1 = teto diário (AINE) ou 20 mg pred (cort.)
 
-  const effectivePotency = drug.potency * efficacyDoseFraction * conditionMultiplier;
-  const residualCorticoidActivity = getResidualCorticoidActivity(drug, efficacyDoseFraction);
+  // Atividade da doença no início da simulação (DMARD reduz a inflamação basal e a dor)
+  const dmardActive = dmardControl > 0 && dmardOn;
+  const baseInflammation = dmardControl > 0 ? 100 * (1 - (dmardActive ? dmardControl : 0)) : 100;
+  // O DMARD ativo já controla parte da doença: sobra menos atividade para o corticoide reduzir
+  const steroidScale = 1 - 0.6 * (dmardActive ? dmardControl : 0);
 
-  // ── Dose-dependent dissociation: analgesic vs anti-inflammatory thresholds ──
-  // Low doses achieve analgesia (cpRatio ~0.3 sufficient) but NOT anti-inflammation (needs cpRatio ~0.7)
-  const analyticThreshold = 0.3;  // cpRatio above which analgesic effect is near-maximal
-  const antiInflamThreshold = 0.7; // cpRatio above which anti-inflammatory effect kicks in fully
+  // Multiplicador de condição
+  const conditionMultiplier = isCort
+    ? (condition === "osteoartrite" ? (isIntraArticular ? 0.8 : 0.5) : 1.0)
+    : condition === "artrite-reumatoide" ? 0.25 : condition === "desmame-corticoide" ? 0.4 : 1.0;
+
+  // Cinética: Cp média no equilíbrio = 100 × (dose diária de referência / dose diária)
+  const k = 0.693 / drug.halfLife;
+  const ka = 1 / drug.tmax;
+  const area = drug.bioavailability * (1 / k - 1 / (k + ka));
+  const doseForCp = isCort ? dose * (drug.pdEq ?? 1) : dose;
+  const gain = (doseForCp * 100 * 24) / (drug.refDaily * area);
+
+  // Corticoide: efeito genômico saturável, equivalente em prednisona (ED50 = 8 mg/dia)
+  const corticoidEffect = isCort ? Math.min((pdEqDaily / (pdEqDaily + 8)) * conditionMultiplier, 0.95) * steroidScale : 0;
+  // EVA sem o fármaco: se a EVA do caso já vale para o esquema em curso, desfaz o efeito dele (com o DMARD ativo)
+  let evaBase = inp.initialEVA;
+  if (inp.currentPdEq && isCort) {
+    const eCur = Math.min((inp.currentPdEq / (inp.currentPdEq + 8)) * conditionMultiplier, 0.95) * (1 - 0.6 * dmardControl);
+    evaBase = Math.min(10, inp.initialEVA / (1 - 0.85 * eCur));
+  }
+  if (dmardControl > 0 && !dmardActive) evaBase = Math.min(10, evaBase + 4 * dmardControl);
+  const timeFactor = 1 - Math.exp(-months / 6); // acúmulo dos efeitos tempo-dependentes
+  const doseFloor = Math.min(pdEqDaily / 5, 1);
+  // Abstinência: abaixo de 5 mg/dia de prednisona-equivalente (dose fisiológica), proporcional à supressão do eixo
+  const withdrawal = isCort ? timeFactor * Math.max(0, (5 - pdEqDaily) / 5) : 0;
 
   const evaData: { hour: number; eva: number; cp: number; inflammation: number; toxicLimit: number; therapeuticMin: number; therapeuticMax: number }[] = [];
+  const capLine = Math.round((drug.maxDaily / drug.refDaily) * 100);
 
   for (const h of hours) {
     let cp = 0;
-    const nDoses = Math.floor(h / interval) + 1;
-    for (let d = 0; d < nDoses; d++) {
-      const tSinceDose = h - d * interval;
-      if (tSinceDose < 0) continue;
-      const absorption = drug.bioavailability * (1 - Math.exp(-tSinceDose / drug.tmax));
-      const elimination = Math.exp(-0.693 * tSinceDose / drug.halfLife);
-      cp += absorption * elimination;
-    }
-    cp = cp * doseFraction * 100;
-
-    // cpRatio scaled so therapeutic doses (>=30% of doseMax) reach effective range
-    // For topical drugs, use local tissue effect (independent of systemic Cp)
-    const isTopical = drug.category === "Tópico";
-    const cpRatio = isTopical
-      ? Math.min(doseFraction * 1.2, 1.2) // local effect proportional to applications
-      : Math.min(cp / 40, 1.2);
-
-    // Analgesic effect: kicks in early at lower concentrations
-    const analgesicEffect = effectivePotency * Math.min(cpRatio / analyticThreshold, 1);
-    const eva = Math.max(0, initialEVA - initialEVA * analgesicEffect * 0.9);
-
-    // Anti-inflammatory effect: requires higher concentrations but still dose-responsive
-    let antiInflamEffect: number;
-    if (drug.category === "Corticoide") {
-      // Corticoids retain genomic anti-inflammatory activity beyond plasma t½, especially relevant in RA bridge therapy.
-      const corticoidExposure = Math.max(Math.min(cpRatio / 0.4, 1), residualCorticoidActivity);
-      antiInflamEffect = effectivePotency * corticoidExposure;
-    } else if (isTopical) {
-      // Tópico: efeito local progressivo, sem threshold sistêmico
-      antiInflamEffect = effectivePotency * Math.min(cpRatio / 0.4, 1);
+    if (isTopical) {
+      // exposição sistêmica do gel (mg absorvidos/dia = g/dia × 10 mg/g × 6%), na mesma escala do diclofenaco oral (Cp 100 = 150 mg/dia × 55% de biodisponibilidade)
+      cp = ((dailyDose * 10 * drug.bioavailability) / (150 * 0.55)) * 100 * (1 - Math.exp(-h / 12));
     } else {
-      // AINEs: progressive dose-dependent effect (no hard threshold that zeroes out lower doses)
-      const antiInflamRatio = Math.min(cpRatio / antiInflamThreshold, 1);
-      antiInflamEffect = effectivePotency * antiInflamRatio;
+      const nDoses = Math.floor(h / interval) + 1;
+      for (let d = 0; d < nDoses; d++) {
+        const t = h - d * interval;
+        if (t < 0) continue;
+        cp += drug.bioavailability * (1 - Math.exp(-t / drug.tmax)) * Math.exp(-k * t) * gain;
+      }
     }
-    const inflammation = Math.max(0, 100 - antiInflamEffect * 100 * 0.85);
+
+    let eva: number;
+    let inflammation: number;
+    if (isCort) {
+      const ramp = 1 - Math.exp(-h / 12);
+      eva = evaBase * (1 - 0.85 * corticoidEffect * ramp) + 3 * withdrawal * (1 - Math.exp(-h / 24));
+      inflammation = baseInflammation * (1 - 0.85 * corticoidEffect * ramp);
+    } else {
+      // AINEs: analgesia satura em exposição menor; a ação anti-inflamatória exige exposição maior (limiares distintos)
+      const x = isTopical ? (dailyDose / drug.refDaily) * (1 - Math.exp(-h / 12)) : cp / 100;
+      const analgesic = Math.min(1.1, (1.3 * x) / (x + 0.3));
+      const antiInflam = Math.min(1.1, (1.6 * x * x) / (x * x + 0.6));
+      eva = evaBase * (1 - 0.9 * drug.potency * conditionMultiplier * analgesic);
+      inflammation = baseInflammation * (1 - 0.85 * drug.potency * conditionMultiplier * antiInflam);
+    }
 
     evaData.push({
       hour: h,
-      eva: Math.round(eva * 10) / 10,
+      eva: Math.round(Math.min(10, Math.max(0, eva)) * 10) / 10,
       cp: Math.round(cp * 10) / 10,
-      inflammation: Math.round(inflammation * 10) / 10,
-      toxicLimit: 120,
-      therapeuticMin: 30,
-      therapeuticMax: 100,
+      inflammation: Math.round(Math.max(0, inflammation) * 10) / 10,
+      toxicLimit: capLine,
+      therapeuticMin: 50,
+      therapeuticMax: capLine,
     });
   }
 
-  // Side effects adjusted by comorbidities, gastroprotection, route and corticoid potency × t½ exposure.
-  // Intra-articular route drastically reduces all systemic side effects (concentrated local action).
+  // ── Efeitos adversos ──
   const routeSystemicFactor = isIntraArticular ? 0.15 : 1.0;
-  const doseRatio = doseFraction;
-  const se = { ...drug.sideEffects };
-  // Corticoid systemic burden scales with potency × halfLife (longer-acting = more HPA suppression).
-  // Reference exposure: prednisone (potency 0.6 × t½ 3.5h = 2.1). Dexamethasone (0.9 × 36 = 32.4) ≈ 5x.
-  const corticoidExposureMultiplier = drug.category === "Corticoide"
-    ? Math.min(0.7 + (drug.potency * drug.halfLife) / 6, 3.0)
-    : 1.0;
+  const se = drug.sideEffects;
+  const corticoidExposureMultiplier = isCort ? Math.min(0.7 + (drug.potency * drug.halfLife) / 6, 1.6) : 1.0;
 
-  let giRisk = se.gi * doseRatio * 100 * routeSystemicFactor;
-  if (gastroprotection && drug.category === "AINE") giRisk *= 0.35; // IBP reduces GI risk by ~65%
+  let giRisk: number, cvRisk: number, renalRisk: number, boneRisk = 0, hpaRisk = 0, immuneRisk = 0;
+  if (isCort) {
+    giRisk = se.gi * exposure * 100 * routeSystemicFactor;
+    cvRisk = se.cv * exposure * 100 * routeSystemicFactor;
+    renalRisk = se.renal * exposure * 100 * routeSystemicFactor;
+    // tempo-dependentes: dependem sobretudo do tempo de uso (e de a dose ser > 0), pouco da dose
+    boneRisk = se.bone * corticoidExposureMultiplier * (0.2 * exposure + 0.8 * timeFactor * doseFloor) * 100 * routeSystemicFactor;
+    hpaRisk = se.endocrine * corticoidExposureMultiplier * (0.1 * exposure + 0.9 * timeFactor * doseFloor) * 100 * routeSystemicFactor;
+    immuneRisk = se.immune * corticoidExposureMultiplier * (0.35 * exposure + 0.65 * timeFactor * doseFloor) * 100 * routeSystemicFactor;
+  } else {
+    giRisk = se.gi * exposure * 100 * sys;
+    cvRisk = se.cv * exposure * 100 * sys;
+    renalRisk = se.renal * exposure * 100 * sys;
+  }
+  if (gastroprotection && !isCort) giRisk *= 0.35; // IBP reduz o risco GI em ~65%
   if (comorbidities.ulcer) giRisk *= 1.8;
-  let cvRisk = se.cv * doseRatio * 100 * routeSystemicFactor;
+  if (!isCort && inter.gi) giRisk *= inter.gi;
   if (comorbidities.has) cvRisk *= 1.6;
-  let renalRisk = se.renal * doseRatio * 100 * routeSystemicFactor;
   if (comorbidities.drc) renalRisk *= 2.5;
-  // Bone risk (osteoporosis) is predominantly TIME-dependent for corticoids: a large baseline
-  // floor accumulates with chronic use and only partially scales with dose. This ensures even
-  // low doses (e.g. Prednisona 5mg) maintain elevated bone risk, while higher doses add modestly.
-  const boneTimeDependentFloor = drug.category === "Corticoide" ? 0.65 : 0;
-  const boneDoseFactor = boneTimeDependentFloor + (1 - boneTimeDependentFloor) * doseRatio;
-  let boneRisk = se.bone * boneDoseFactor * 100 * corticoidExposureMultiplier * routeSystemicFactor;
+  if (!isCort && inter.renal) renalRisk *= inter.renal;
   if (comorbidities.osteoporosis) boneRisk *= 1.8;
-  // Endocrine (HPA suppression) and Immune effects are predominantly TIME-dependent for corticoids:
-  // after chronic use the HPA axis stays suppressed even when the dose is lowered (residual atrophy).
-  // A high floor (~70%) ensures that reducing Prednisona 5mg → 2,5mg keeps Endócrino/Imune bars
-  // elevated — this is the visual hallmark of corticoid WITHDRAWAL syndrome (vs disease relapse).
-  const endoTimeDependentFloor = drug.category === "Corticoide" ? 0.7 : 0;
-  const endoDoseFactor = endoTimeDependentFloor + (1 - endoTimeDependentFloor) * doseRatio;
-  let endoRisk = se.endocrine * endoDoseFactor * 100 * corticoidExposureMultiplier * routeSystemicFactor;
-  if (comorbidities.diabetes) endoRisk *= 1.5;
-  const immuneTimeDependentFloor = drug.category === "Corticoide" ? 0.65 : 0;
-  const immuneDoseFactor = immuneTimeDependentFloor + (1 - immuneTimeDependentFloor) * doseRatio;
-  const immuneRisk = se.immune * immuneDoseFactor * 100 * corticoidExposureMultiplier * routeSystemicFactor;
 
   const sideEffectData = [
     { name: "GI", risco: Math.round(Math.min(giRisk, 100)) },
     { name: "CV", risco: Math.round(Math.min(cvRisk, 100)) },
     { name: "Renal", risco: Math.round(Math.min(renalRisk, 100)) },
     { name: "Ósseo", risco: Math.round(Math.min(boneRisk, 100)) },
-    { name: "Endócrino", risco: Math.round(Math.min(endoRisk, 100)) },
+    { name: "Eixo HPA", risco: Math.round(Math.min(hpaRisk, 100)) },
     { name: "Imune", risco: Math.round(Math.min(immuneRisk, 100)) },
+    { name: "Abstinência", risco: Math.round(Math.min(withdrawal * 100, 100)) },
   ];
 
-  // Vital signs — PA more responsive with HAS + AINE
-  const lastEVA = evaData[evaData.length - 1]?.eva ?? initialEVA;
-  // Mineralocorticoid activity varies: Hidrocortisona (1.0) > Prednisona (0.8) > Metilprednisolona (0.5) > Dexametasona (0)
-  const mineralocorticoidActivity: Record<string, number> = {
-    "Hidrocortisona": 1.0, "Prednisona": 0.8, "Prednisolona": 0.8,
-    "Metilprednisolona": 0.5, "Dexametasona": 0.0,
-  };
+  // ── Sinais vitais ──
+  const lastEVA = evaData[evaData.length - 1]?.eva ?? inp.initialEVA;
+  const meanEVA = Math.round((evaData.slice(48).reduce((s, x) => s + x.eva, 0) / 25) * 10) / 10;
+  const mineralocorticoidActivity: Record<string, number> = { "Hidrocortisona": 1.0, "Prednisona": 0.8, "Prednisolona": 0.8, "Metilprednisolona": 0.5, "Dexametasona": 0.0 };
   const mcFactor = mineralocorticoidActivity[drug.name] ?? 0.5;
-  const corticoidEfficacy = getEfficacyDoseFraction(drug, dose);
-  const paAineBoost = drug.category === "AINE" ? doseRatio * 18 : 0;
-  // Corticoid PA boost: baseline + mineralocorticoid retention (Na/H2O), scales with efficacy
-  const paCorticoidBoost = drug.category === "Corticoide"
-    ? (8 + mcFactor * 18) * Math.min(corticoidEfficacy, 1.2) * routeSystemicFactor
-    : 0;
+  const corticoidEfficacy = Math.min(pdEqDaily / 12.5, 1.2);
+  const paAineBoost = !isCort ? exposure * 18 * sys * (inter.pa ?? 1) : 0;
+  const paCorticoidBoost = isCort ? (8 + mcFactor * 18) * corticoidEfficacy * routeSystemicFactor : 0;
   const paHasBoost = comorbidities.has ? 15 : 0;
-  // HAS amplifies the corticoid Na+ retention effect further
-  const paHasCorticoidSynergy = drug.category === "Corticoide" && comorbidities.has ? mcFactor * 8 : 0;
+  const paHasCorticoidSynergy = isCort && comorbidities.has ? mcFactor * 8 * corticoidEfficacy : 0;
+  const baseTfg = inp.baseTfg ?? 90;
   const vitals = {
     pas: Math.round(120 + paAineBoost + paCorticoidBoost + paHasBoost + paHasCorticoidSynergy),
-    pad: Math.round(80 + (drug.category === "AINE" ? doseRatio * 8 : 0) + (drug.category === "Corticoide" ? mcFactor * 8 * Math.min(corticoidEfficacy, 1.2) : 0) + (comorbidities.has ? 5 : 0)),
+    pad: Math.round(80 + (!isCort ? exposure * 8 * sys * (inter.pa ?? 1) : mcFactor * 8 * corticoidEfficacy * routeSystemicFactor) + (comorbidities.has ? 5 : 0)),
     fc: Math.round(72 + (lastEVA / 10) * 10),
-    tfg: Math.round(Math.max(25, 90 - (drug.category === "AINE" ? doseRatio * 35 : 0) - (comorbidities.drc ? 30 : 0))),
-    glicemia: Math.round(95 + (drug.category === "Corticoide" ? doseRatio * 45 : 0) + (comorbidities.diabetes ? 25 : 0)),
+    tfg: Math.round(Math.max(25, baseTfg - (!isCort ? exposure * 25 * sys * (inter.renal ?? 1) : 0) - (comorbidities.drc ? 30 : 0))),
+    glicemia: Math.round(95 + (isCort ? 45 * Math.min(pdEqDaily / 30, 1) * routeSystemicFactor : 0) + (comorbidities.diabetes ? 25 : 0)),
   };
 
-  return { evaData, sideEffectData, vitals, finalEVA: lastEVA };
+  // ── Rigidez matinal (opcional): a dose noturna alcança o pico de IL-6 da madrugada ──
+  let stiffness: number | undefined;
+  if (inp.morningStiffnessMin) {
+    const timing = isCort ? (interval === 24 ? (inp.horario === "22h" ? 1.0 : 0.6) : 0.8) : 0.5;
+    const effect = isCort ? corticoidEffect : drug.potency * conditionMultiplier * Math.min(1.1, (1.6 * (doseUnits / drug.refDaily) ** 2) / ((doseUnits / drug.refDaily) ** 2 + 0.6));
+    stiffness = Math.round(inp.morningStiffnessMin * (1 - 0.85 * effect * timing));
+  }
+
+  const cpMean48 = Math.round((evaData.slice(48).reduce((s, x) => s + x.cp, 0) / 25) * 10) / 10;
+  const cpTrough48 = Math.min(...evaData.slice(48).map(x => x.cp));
+  return {
+    evaData, sideEffectData, vitals, finalEVA: lastEVA, meanEVA, dailyDose, pdEqDaily, stiffness, cpMean48, cpTrough48,
+    finalInflammation: evaData[evaData.length - 1]?.inflammation ?? 100, withdrawal: Math.round(withdrawal * 100),
+  };
 }
+
+function normalizeCase(c: any): InflamCase {
+  return {
+    id: c.id, title: c.title, difficulty: c.difficulty, isAI: c.isAI,
+    patient: c.patient ?? { name: "Paciente", age: 50, weight: 70, sex: "M", comorbidities: [] },
+    condition: c.condition ?? "osteoartrite",
+    scenario: c.scenario ?? "",
+    initialEVA: c.initialEVA ?? 6,
+    expectedDrug: c.expectedDrug ?? "",
+    gastroprotection: c.gastroprotection ?? false,
+    clinicalTip: c.clinicalTip ?? "",
+    references: c.references ?? [],
+    current: c.current, interactions: c.interactions, baseTfg: c.baseTfg, monthsOfUse: c.monthsOfUse,
+    morningStiffnessMin: c.morningStiffnessMin, dmardControl: c.dmardControl, ibpEmUso: c.ibpEmUso,
+  };
+}
+
+const MONTH_OPTIONS = [
+  { v: 0.1, l: "Início (poucos dias)" }, { v: 0.5, l: "2 semanas" }, { v: 1, l: "1 mês" },
+  { v: 3, l: "3 meses" }, { v: 6, l: "6 meses" }, { v: 12, l: "12 meses" }, { v: 24, l: "24 meses" },
+];
 
 export default function SimuladorInflamacaoAINEs() {
   const navigate = useNavigate();
@@ -317,6 +387,9 @@ export default function SimuladorInflamacaoAINEs() {
   const [interval, setInterval_] = useState(8);
   const [route, setRoute] = useState<string>("VO");
   const [gastroprotection, setGastroprotection] = useState(false);
+  const [months, setMonths] = useState(1);
+  const [horario, setHorario] = useState<"08h" | "22h">("08h");
+  const [dmardOn, setDmardOn] = useState(true);
   const [comorbidities, setComorbidities] = useState({ has: false, drc: false, ulcer: false, osteoporosis: false, diabetes: false });
   const [running, setRunning] = useState(false);
   const [animStep, setAnimStep] = useState(0);
@@ -336,27 +409,22 @@ export default function SimuladorInflamacaoAINEs() {
   useEffect(() => {
     if (virtualRoomCase) {
       const cd = virtualRoomCase as any;
-      setActiveCase({
-        id: virtualRoomCase.id, title: virtualRoomCase.title, difficulty: virtualRoomCase.difficulty, isAI: virtualRoomCase.isAI,
-        patient: cd.patient ?? { name: "Paciente", age: 50, weight: 70, sex: "M", comorbidities: [] },
-        condition: cd.condition ?? "osteoartrite",
-        scenario: cd.scenario ?? "",
-        initialEVA: cd.initialEVA ?? 6,
-        expectedDrug: cd.expectedDrug ?? "",
-        gastroprotection: cd.gastroprotection ?? false,
-        clinicalTip: cd.clinicalTip ?? "",
-        references: cd.references ?? [],
-      });
+      setActiveCase(normalizeCase({ ...cd, id: virtualRoomCase.id, title: virtualRoomCase.title, difficulty: virtualRoomCase.difficulty, isAI: virtualRoomCase.isAI }));
     }
   }, [virtualRoomCase]);
 
   const resetToInitial = useCallback(() => {
     if (!activeCase) return;
-    setSelectedDrugIdx(0);
-    setDose(DRUGS[0].doseMin);
-    setInterval_(DRUGS[0].intervalMin);
-    setRoute(DRUGS[0].routes[0]);
-    setGastroprotection(false);
+    const curIdx = activeCase.current ? DRUGS.findIndex(d => d.name === activeCase.current!.drug) : -1;
+    const startIdx = curIdx >= 0 ? curIdx : 0;
+    setSelectedDrugIdx(startIdx);
+    setDose(curIdx >= 0 ? activeCase.current!.dose : DRUGS[startIdx].doseMin);
+    setInterval_(curIdx >= 0 ? activeCase.current!.interval : DRUGS[startIdx].intervalMin);
+    setRoute(DRUGS[startIdx].routes[0]);
+    setGastroprotection(!!activeCase.ibpEmUso);
+    setMonths(activeCase.monthsOfUse ?? 1);
+    setHorario("08h");
+    setDmardOn(true);
     const patientComorbidities = activeCase.patient.comorbidities.map(c => c.toLowerCase());
     setComorbidities({
       has: patientComorbidities.some(c => c.includes("has") || c.includes("hipertens")),
@@ -375,17 +443,24 @@ export default function SimuladorInflamacaoAINEs() {
 
   useEffect(() => {
     if (selectedDrugIdx >= 0) {
-      setDose(Math.max(drug.doseMin, Math.min(dose, drug.doseMax)));
+      const clamped = Math.max(drug.doseMin, Math.min(dose, drug.doseMax));
+      setDose(Math.min(drug.doseMax, drug.doseMin + Math.round((clamped - drug.doseMin) / drug.doseStep) * drug.doseStep));
       setInterval_(Math.max(drug.intervalMin, Math.min(interval, drug.intervalMax)));
       // Reset route to first available when drug changes
       if (!drug.routes.includes(route)) setRoute(drug.routes[0]);
     }
   }, [selectedDrugIdx]);
 
-  const simulation = useMemo(() =>
-    computeSimulation(drug, dose, interval, route, gastroprotection, comorbidities, activeCase?.condition ?? "osteoartrite", activeCase?.initialEVA ?? 6),
-    [drug, dose, interval, route, gastroprotection, comorbidities, activeCase?.condition, activeCase?.initialEVA]
-  );
+  const simulation = useMemo(() => {
+    const cur = activeCase?.current ? DRUGS.find(d => d.name === activeCase.current!.drug) : undefined;
+    const currentPdEq = cur && activeCase?.current ? activeCase.current.dose * 24 / activeCase.current.interval * (cur.pdEq ?? 0) : undefined;
+    return computeSimulation({
+      drug, dose, interval, route, gastroprotection, comorbidities,
+      condition: activeCase?.condition ?? "osteoartrite", initialEVA: activeCase?.initialEVA ?? 6,
+      interactions: activeCase?.interactions, baseTfg: activeCase?.baseTfg, months, horario,
+      morningStiffnessMin: activeCase?.morningStiffnessMin, dmardControl: activeCase?.dmardControl, dmardOn, currentPdEq,
+    });
+  }, [drug, dose, interval, route, gastroprotection, comorbidities, activeCase, months, horario, dmardOn]);
 
   const displayedEvaData = useMemo(() =>
     running ? simulation.evaData.slice(0, animStep + 1) : simulation.evaData,
@@ -404,19 +479,20 @@ export default function SimuladorInflamacaoAINEs() {
   const handleFinish = useCallback(() => {
     if (!activeCase || submitted) return 0;
     const drugOk = drug.name === activeCase.expectedDrug;
-    const gastropOk = activeCase.gastroprotection === gastroprotection;
-    const evaReduced = simulation.finalEVA <= activeCase.initialEVA * 0.5;
+    // A gastroproteção só é avaliada quando o fármaco escolhido é um AINE oral
+    const gastropOk = drug.category !== "AINE" || activeCase.gastroprotection === gastroprotection;
+    const evaReduced = simulation.meanEVA <= 4;
     const s = (drugOk ? 40 : 0) + (gastropOk ? 30 : 0) + (evaReduced ? 30 : 0);
     setLastScore(s);
     const decisions: SimDecision[] = [
       { label: "AINE selecionado", userChoice: drug.name, idealChoice: activeCase.expectedDrug, correct: drugOk, category: "Seleção" },
-      { label: "Gastroproteção", userChoice: gastroprotection ? "Sim" : "Não", idealChoice: activeCase.gastroprotection ? "Sim" : "Não", correct: gastropOk, category: "Segurança", explanation: !gastropOk ? "Avalie fatores de risco GI para decidir gastroproteção" : undefined },
-      { label: "Dose", userChoice: `${dose} ${drug.doseUnit}`, idealChoice: `${drug.doseMin}-${drug.doseMax} ${drug.doseUnit}`, correct: true, category: "Posologia" },
-      { label: "Redução da EVA", userChoice: `EVA final: ${simulation.finalEVA.toFixed(1)}`, idealChoice: `EVA ≤ ${(activeCase.initialEVA * 0.5).toFixed(1)}`, correct: evaReduced, category: "Desfecho clínico" },
+      { label: "Gastroproteção", userChoice: drug.category !== "AINE" ? "Não se aplica" : gastroprotection ? "Sim" : "Não", idealChoice: activeCase.gastroprotection ? "Sim" : "Não", correct: gastropOk, category: "Segurança", explanation: !gastropOk ? "Avalie fatores de risco GI para decidir gastroproteção" : undefined },
+      { label: "Dose", userChoice: `${dose} ${drug.doseUnit} a cada ${interval} h (${simulation.dailyDose} ${drug.doseUnit}/dia)`, idealChoice: drug.category === "Corticoide" ? "Menor dose eficaz pelo menor tempo" : `Até ${drug.maxDaily} ${drug.doseUnit}/dia`, correct: drug.category === "Corticoide" || simulation.dailyDose <= drug.maxDaily, category: "Posologia" },
+      { label: "Controle da dor", userChoice: `EVA média 48-72 h: ${simulation.meanEVA.toFixed(1)}`, idealChoice: "EVA média ≤ 4", correct: evaReduced, category: "Desfecho clínico" },
     ];
     submitResults({ score: s, actions: buildSimulatorDecisions("inflamacao-aines", decisions) });
     return s;
-  }, [activeCase, drug, dose, interval, gastroprotection, simulation.finalEVA, submitted, submitResults]);
+  }, [activeCase, drug, dose, interval, gastroprotection, simulation.meanEVA, simulation.dailyDose, submitted, submitResults]);
 
   useEffect(() => {
     if (challengeCompleted && !submitted && activeCase) {
@@ -433,14 +509,7 @@ export default function SimuladorInflamacaoAINEs() {
     }
   }, [isVirtualRoom, submitted, navigate]);
 
-  const loadAICase = (c: any) => setActiveCase({
-    id: c.id, title: c.title, difficulty: c.difficulty, isAI: true,
-    patient: c.patient ?? { name: "Paciente", age: 50, weight: 70, sex: "M", comorbidities: [] },
-    condition: c.condition ?? "osteoartrite", scenario: c.scenario ?? "",
-    initialEVA: c.initialEVA ?? 6, expectedDrug: c.expectedDrug ?? "",
-    gastroprotection: c.gastroprotection ?? false, clinicalTip: c.clinicalTip ?? "",
-    references: c.references ?? [],
-  });
+  const loadAICase = (c: any) => setActiveCase(normalizeCase({ ...c, isAI: true }));
 
   if (isVirtualRoom && !activeCase) return <div className="flex min-h-[50vh] items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
 
@@ -468,7 +537,8 @@ export default function SimuladorInflamacaoAINEs() {
     { name: "FC", icon: <Heart />, value: simulation.vitals.fc, unit: "bpm", alert: false },
     { name: "TFG", icon: <Droplets />, value: simulation.vitals.tfg, unit: "mL/min", alert: simulation.vitals.tfg < 60 },
     { name: "Glicemia", icon: <Flame />, value: simulation.vitals.glicemia, unit: "mg/dL", alert: simulation.vitals.glicemia > 126 },
-    { name: "COX-1/COX-2", icon: <FlaskConical />, value: drug.category === "AINE" ? `${Math.round(drug.cox1Selectivity * 100)}/${Math.round((1 - drug.cox1Selectivity) * 100)}` : "N/A", note: "Seletividade" },
+    { name: "COX-1/COX-2", icon: <FlaskConical />, value: drug.category !== "Corticoide" ? `${Math.round(drug.cox1Selectivity * 100)}/${Math.round((1 - drug.cox1Selectivity) * 100)}` : "N/A", note: "Seletividade" },
+    ...(simulation.stiffness !== undefined ? [{ name: "Rigidez matinal", icon: <Activity />, value: simulation.stiffness, unit: "min", alert: simulation.stiffness > 60 }] : []),
   ];
 
   return (
@@ -492,6 +562,7 @@ export default function SimuladorInflamacaoAINEs() {
           scenario={activeCase.scenario}
           extra={<>
             {activeCase.patient.comorbidities.length > 0 && <p className="text-xs"><span className="text-muted-foreground">Comorbidades:</span> {activeCase.patient.comorbidities.join(", ")}</p>}
+            {activeCase.interactions?.label && <p className="text-xs"><span className="text-muted-foreground">Interação a considerar:</span> {activeCase.interactions.label}</p>}
             <p className="text-xs"><span className="text-muted-foreground">EVA inicial:</span> <span className="font-mono font-semibold text-status-crit">{activeCase.initialEVA}/10</span></p>
           </>}
         />
@@ -501,7 +572,7 @@ export default function SimuladorInflamacaoAINEs() {
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 2xl:grid-cols-5">{vitalTiles.map(v => <VitalTile key={v.name} {...v} />)}</div>
         </ShellPanel>
 
-        <ShellPanel title="Dor (EVA) e inflamação em 72 h">
+        <ShellPanel title="Dor (EVA) e inflamação (% do basal) em 72 h" aside={<span className="text-[11px] text-muted-foreground">EVA média 48–72 h: <b className="font-mono">{simulation.meanEVA}</b> · Inflamação em 72 h: <b className="font-mono">{simulation.finalInflammation}%</b></span>}>
           <ResponsiveContainer width="100%" height={220}>
             <LineChart data={displayedEvaData}>
               <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
@@ -518,16 +589,16 @@ export default function SimuladorInflamacaoAINEs() {
           </ResponsiveContainer>
         </ShellPanel>
 
-        <ShellPanel title={`Concentração plasmática · ${drug.name}`}>
+        <ShellPanel title={`Concentração plasmática · ${drug.name}`} aside={<span className="text-[11px] text-muted-foreground">Cp média 48–72 h: <b className="font-mono">{simulation.cpMean48}</b></span>}>
           <ResponsiveContainer width="100%" height={230}>
             <LineChart data={displayedEvaData}>
               <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
               <XAxis dataKey="hour" label={{ value: "Tempo (h)", position: "insideBottom", offset: -5 }} stroke="hsl(var(--muted-foreground))" />
-              <YAxis label={{ value: "Cp (u.a.)", angle: -90, position: "insideLeft" }} stroke="hsl(var(--muted-foreground))" />
+              <YAxis label={{ value: "Cp (100 = dose de referência)", angle: -90, position: "insideLeft", style: { fontSize: 10 } }} stroke="hsl(var(--muted-foreground))" />
               <Tooltip {...tooltipProps} />
               <Legend />
-              <ReferenceArea y1={30} y2={100} fill="hsl(var(--status-ok))" fillOpacity={0.08} label={{ value: "Faixa terapêutica", fill: "hsl(var(--status-ok))", fontSize: 10 }} />
-              <ReferenceLine y={120} stroke="hsl(var(--status-crit))" strokeDasharray="5 5" label={{ value: "Toxicidade", fill: "hsl(var(--status-crit))", fontSize: 10 }} />
+              <ReferenceArea y1={50} y2={simulation.evaData[0].toxicLimit} fill="hsl(var(--status-ok))" fillOpacity={0.08} label={{ value: "Faixa eficaz (Cp média)", fill: "hsl(var(--status-ok))", fontSize: 10 }} />
+              <ReferenceLine y={simulation.evaData[0].toxicLimit} stroke="hsl(var(--status-crit))" strokeDasharray="5 5" label={{ value: drug.category === "Corticoide" ? "Dose alta (20 mg pred./dia)" : "Teto da dose diária", fill: "hsl(var(--status-crit))", fontSize: 10 }} />
               <Line type="monotone" dataKey="cp" name="Cp" stroke="hsl(var(--primary))" dot={false} strokeWidth={2} />
             </LineChart>
           </ResponsiveContainer>
@@ -569,16 +640,20 @@ export default function SimuladorInflamacaoAINEs() {
                 <SelectContent>{DRUGS.map((d, i) => <SelectItem key={i} value={String(i)}>{d.name} ({d.class})</SelectItem>)}</SelectContent>
               </Select>
               <p className="text-[11px] text-muted-foreground">
-                {drug.category === "AINE" ? `COX-1: ${Math.round(drug.cox1Selectivity * 100)}% · pKa: ${drug.pKa} · t½: ${drug.halfLife} h` :
-                  drug.category === "Corticoide" ? `Potência: ${drug.potency} · t½: ${drug.halfLife} h` :
-                    `Tópico · Absorção sistêmica: ${Math.round(drug.bioavailability * 100)}%`}
+                {drug.category === "AINE" ? `COX-1: ${Math.round(drug.cox1Selectivity * 100)}% · pKa: ${drug.pKa} · t½: ${drug.halfLife} h · biodisponibilidade ${Math.round(drug.bioavailability * 100)}% · máx. ${drug.maxDaily} mg/dia` :
+                  drug.category === "Corticoide" ? `Equivale a ${drug.pdEq} mg de prednisona por mg · t½ plasmática: ${drug.halfLife} h` :
+                    `Gel 1% (10 mg de diclofenaco por g) · absorção sistêmica: ${Math.round(drug.bioavailability * 100)}% · biodisponibilidade oral de referência: 55% · máx. ${drug.maxDaily} g de gel/dia`}
                 {" · Via: "}{drug.routes.join(", ")}
               </p>
             </div>
             <div className="space-y-2">
               <div className="flex justify-between text-xs"><span className="text-muted-foreground">Dose</span><span className="font-mono font-semibold text-primary">{dose} {drug.doseUnit}</span></div>
-              <Slider value={[dose]} onValueChange={([v]) => setDose(v)} min={drug.doseMin} max={drug.doseMax} step={drug.doseMax <= 5 ? 0.25 : drug.doseMax <= 20 ? 0.25 : drug.doseMax <= 60 ? 1 : drug.doseMax <= 100 ? 2.5 : drug.doseMax <= 300 ? 5 : drug.doseMax <= 500 ? 25 : 50} />
-              <div className="flex justify-between text-[10px] text-muted-foreground"><span>{drug.doseMin}</span><span>{drug.doseMax} {drug.doseUnit}</span></div>
+              <Slider value={[dose]} onValueChange={([v]) => setDose(v)} min={drug.doseMin} max={drug.doseMax} step={drug.doseStep} />
+              <div className="flex justify-between text-[10px] text-muted-foreground"><span>{drug.doseMin}</span><span>{drug.doseMax} {drug.doseUnit} por administração</span></div>
+              <p className={`text-[11px] ${drug.category !== "Corticoide" && simulation.dailyDose > drug.maxDaily ? "font-semibold text-status-crit" : "text-muted-foreground"}`}>
+                Dose diária: <span className="font-mono font-semibold">{simulation.dailyDose} {drug.doseUnit}</span>
+                {drug.category === "Corticoide" ? <> · equivalente a <span className="font-mono font-semibold">{Math.round(simulation.pdEqDaily * 10) / 10} mg de prednisona/dia</span></> : <> (máx. {drug.maxDaily}{simulation.dailyDose > drug.maxDaily ? " — acima do máximo!" : ""})</>}
+              </p>
             </div>
             <div className="space-y-2">
               <div className="flex justify-between text-xs"><span className="text-muted-foreground">Intervalo</span><span className="font-mono font-semibold text-primary">{interval} h</span></div>
@@ -596,6 +671,27 @@ export default function SimuladorInflamacaoAINEs() {
             )}
             {drug.category === "AINE" && (
               <label className="flex cursor-pointer items-center justify-between gap-3 text-sm">Gastroproteção (IBP)<Switch checked={gastroprotection} onCheckedChange={setGastroprotection} /></label>
+            )}
+            {drug.category === "Corticoide" && (
+              <div className="space-y-1">
+                <label className="text-xs text-muted-foreground">Tempo de uso do corticoide</label>
+                <Select value={String(months)} onValueChange={v => setMonths(Number(v))}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>{MONTH_OPTIONS.map(o => <SelectItem key={o.v} value={String(o.v)}>{o.l}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+            )}
+            {drug.category === "Corticoide" && activeCase.morningStiffnessMin && (
+              <div className="space-y-1">
+                <label className="text-xs text-muted-foreground">Horário da dose</label>
+                <Select value={horario} onValueChange={v => setHorario(v as "08h" | "22h")}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent><SelectItem value="08h">08h (manhã)</SelectItem><SelectItem value="22h">22h (à noite)</SelectItem></SelectContent>
+                </Select>
+              </div>
+            )}
+            {!!activeCase.dmardControl && (
+              <label className="flex cursor-pointer items-center justify-between gap-3 text-sm">DMARD em uso (metotrexato)<Switch checked={dmardOn} onCheckedChange={setDmardOn} /></label>
             )}
             <div className="space-y-2.5 border-t border-border pt-3">
               <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Comorbidades do paciente</p>
@@ -619,7 +715,13 @@ export default function SimuladorInflamacaoAINEs() {
       challenge={
         <SimulatorChallengeMode
           challengeSet={getInflamacaoAINEsChallenges(activeCaseIndex)}
-          simulatorState={{ drug: drug.name, drugClass: drug.class, drugCategory: drug.category, dose, interval, gastroprotection, comorbidities, condition: activeCase.condition, finalEVA: simulation.finalEVA, vitals: simulation.vitals, cox1: drug.cox1Selectivity, pKa: drug.pKa, halfLife: drug.halfLife, sideEffectData: simulation.sideEffectData, inflammation: simulation.evaData[simulation.evaData.length - 1]?.inflammation ?? 100 }}
+          simulatorState={{
+            drug: drug.name, drugClass: drug.class, drugCategory: drug.category, dose, interval, route, dailyDose: simulation.dailyDose, pdEqDaily: simulation.pdEqDaily,
+            gastroprotection, comorbidities, condition: activeCase.condition, months, horario, dmardOn,
+            finalEVA: simulation.finalEVA, meanEVA: simulation.meanEVA, vitals: simulation.vitals, cox1: drug.cox1Selectivity, pKa: drug.pKa, halfLife: drug.halfLife,
+            sideEffectData: simulation.sideEffectData, risks: Object.fromEntries(simulation.sideEffectData.map(e => [e.name, e.risco])),
+            inflammation: simulation.finalInflammation, cpMean: simulation.cpMean48, cpTrough: simulation.cpTrough48, stiffness: simulation.stiffness, withdrawal: simulation.withdrawal,
+          }}
           onResetForChallenge={resetToInitial}
           onComplete={() => setChallengeCompleted(true)}
         />

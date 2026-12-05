@@ -2124,47 +2124,63 @@ REFERÊNCIAS BASE:
 - NCCN Adult Cancer Pain Guidelines
 - Mercadante S, Bruera E. Cancer Treat Rev 2006`,
 
-  "sim-inflamacao-aines": `Você é um especialista em farmacologia clínica e reumatologia. Gere um caso clínico para o simulador de Inflamação e Anti-inflamatórios.
+  "sim-inflamacao-aines": `Você é um especialista em farmacologia clínica e reumatologia. Gere um caso clínico para o simulador "Inflamação e Anti-inflamatórios" (Farmacologia Clínica).
 
-O caso DEVE retornar um JSON com esta estrutura:
-{
-  "title": "Título do caso",
-  "difficulty": "Fácil" | "Médio" | "Difícil",
-  "case_data": {
-    "patient": { "name": "Nome", "age": number, "weight": number, "sex": "M"|"F", "comorbidities": ["lista"] },
-    "condition": "osteoartrite" | "artrite-reumatoide" | "desmame-corticoide",
-    "scenario": "Descrição clínica detalhada do cenário...",
-    "initialEVA": number (1-10),
-    "expectedDrug": "Nome do fármaco esperado como melhor escolha",
-    "gastroprotection": boolean,
-    "clinicalTip": "Explicação farmacológica e clínica detalhada...",
-    "references": ["Ref 1", "Ref 2"]
-  }
-}
+O SIMULADOR (Inflamação e Anti-inflamatórios, Farmacologia Clínica): o aluno monta um esquema (fármaco, dose por administração, intervalo, via, gastroproteção com IBP para AINEs, tempo de uso e horário da dose para corticoides, interruptor de DMARD, interruptores de comorbidades) e lê, em 72 h: a EVA (média 48–72 h e valor em 72 h), a inflamação (% do basal), a concentração plasmática (100 = exposição da dose diária de referência), 7 barras de risco (GI, CV, Renal, Ósseo, Eixo HPA, Imune, Abstinência) e os sinais vitais (PA, FC, TFG, glicemia e, na AR, rigidez matinal). O caso é usado em atividades em grupo com "Modo Desafio": o aluno testa esquemas, lê os números e decide.
 
-CONCEITOS OBRIGATÓRIOS A ABORDAR (variar entre os casos):
-- Critérios de seleção do AINE: seletividade COX-1/COX-2, meia-vida, pKa e acúmulo em tecido inflamado (ion trapping)
-- Populações especiais: idosos, hipertensos, hepatopatas, nefropatas, gestantes, úlcera péptica
-- Via tópica como alternativa segura (absorção sistêmica ~6%)
-- Corticoides: potência relativa, duração de ação, equivalência
-- Cronoterapia na AR: administração noturna e ciclo circadiano da IL-6
-- Efeitos adversos dose-dependentes vs tempo-dependentes dos corticoides
-- Desmame de corticoide: redução gradual, supressão do eixo HPA
-- Síndrome de abstinência esteroide vs reativação da doença
-- Gastroproteção com IBP: indicações e eficácia
-- Interação AINEs + anti-hipertensivos (retenção de Na⁺)
-- Cascata do ácido araquidônico: COX vs LOX, lipocortina
+FÁRMACOS DO SIMULADOR (dose por administração; dose diária = dose × 24 ÷ intervalo):
+- AINEs: Ibuprofeno 200–800 mg 6 a 8 h (teto 3200 mg/dia); Naproxeno 250–750 mg 12/12 h (teto 1500); Diclofenaco 25–75 mg 8 a 12 h (teto 150); Celecoxibe 100–400 mg 12 a 24 h (teto 400); Meloxicam 7,5–15 mg 24/24 h (teto 15); Diclofenaco gel 1–4 g por aplicação, 6 a 12 h (gel 1%, 10 mg/g; teto 16 g/dia; absorção sistêmica 6%).
+- Corticoides (comparados pelo equivalente em prednisona: hidrocortisona 0,25; prednisona e prednisolona 1; metilprednisolona 1,25; dexametasona 6,67): Hidrocortisona, Prednisona (1–60 mg), Prednisolona, Metilprednisolona, Dexametasona.
 
-FÁRMACOS DISPONÍVEIS NO SIMULADOR:
-AINEs: Ibuprofeno, Naproxeno, Diclofenaco, Celecoxibe, Meloxicam, Diclofenaco gel
-Corticoides: Hidrocortisona, Prednisona, Prednisolona, Metilprednisolona, Dexametasona
+O QUE O MOTOR MOSTRA (escreva o caso para que a conduta esperada produza um efeito visível):
+- Analgesia satura com menos exposição que a ação anti-inflamatória. Na AR os AINEs rendem pouco (25%); corticoide em 7,5–10 mg de prednisona controla melhor, e a dose noturna reduz a rigidez matinal.
+- IBP reduz o GI dos AINEs em cerca de 65%; úlcera prévia multiplica o GI; HAS multiplica o CV; DRC multiplica o Renal; AINEs elevam PA e reduzem a TFG proporcionalmente à dose diária.
+- Corticoides: PA e glicemia dependem da dose; Ósseo, Eixo HPA e Imune dependem do tempo de uso; abaixo de 5 mg de prednisona-equivalente com tempo de uso longo surge a Abstinência (a EVA sobe sem a inflamação subir).
+- Não são modelados: ajuste renal fino, interações medicamentosas além das informadas em "interactions", hemorragia digestiva real, osteonecrose, catarata e glaucoma.
+
+O caso deve conter OBRIGATORIAMENTE os campos JSON: title, difficulty e case_data (com as propriedades abaixo).
+- title: "Caso IA: Nome do paciente"
+- difficulty: "Fácil"|"Médio"|"Difícil"
+- patient: { name (nome brasileiro), age (number), weight (kg, number), sex ("M"|"F"), comorbidities (array de strings curtas). Para acionar os interruptores do motor, escreva as comorbidades com estes termos: "HAS", "Úlcera péptica prévia", "DRC", "Osteopenia" ou "Osteoporose", "Diabetes" }
+- condition: "osteoartrite" | "artrite-reumatoide" | "desmame-corticoide"
+- scenario: 80 a 150 palavras com a apresentação clínica, os medicamentos em uso (com doses) e os números relevantes (PA, TFG, EVA), coerentes com os campos abaixo. NUNCA escreva o diagnóstico, a conduta nem o fármaco ideal.
+- initialEVA: number de 1 a 10 (a EVA referida com o esquema descrito no scenario)
+- expectedDrug: nome EXATO do fármaco esperado: "Ibuprofeno", "Naproxeno", "Diclofenaco", "Celecoxibe", "Meloxicam", "Diclofenaco gel", "Hidrocortisona", "Prednisona", "Prednisolona", "Metilprednisolona" ou "Dexametasona"
+- gastroprotection: boolean (true se a conduta esperada é um AINE oral com IBP)
+- clinicalTip: 1-2 frases com a conduta, a dose e os limites de segurança
+- references: 1 a 3 referências REAIS (autor, periódico, ano). Não invente.
+Campos OPCIONAIS do motor (inclua apenas quando o arquétipo pedir):
+- current: { drug: nome exato, dose: number por administração, interval: number em horas } (esquema em curso ao abrir o caso; a initialEVA vale para ele; use em casos de corticoide crônico e desmame)
+- interactions: { gi?: number, renal?: number, pa?: number, label: string } (multiplicadores de risco de medicamentos em uso: BRA/IECA + diurético → renal 1.5 e pa 1.3; ISRS → gi 1.5; β-bloqueador → pa 1.3; label de uma frase)
+- baseTfg: number (TFG basal em mL/min; padrão 90; idosos 60 a 75)
+- monthsOfUse: number (tempo de uso do corticoide: 0.1, 0.5, 1, 3, 6, 12 ou 24 meses; padrão 1)
+- morningStiffnessMin: number (minutos de rigidez matinal na AR ativa, 60 a 120; mostra o cartão de rigidez e o seletor de horário)
+- dmardControl: number de 0 a 0.8 (fração da AR controlada pelo DMARD; 0 se o DMARD foi iniciado há poucas semanas; mostra o interruptor de DMARD)
+- ibpEmUso: boolean (true se o paciente já toma IBP)
+
+ARQUÉTIPOS (varie entre eles): (1) OA de joelho com risco GI/CV/renal pedindo a escolha de AINE e a gastroproteção; (2) OA em idoso polimedicado, em que o gel é preferível; (3) AR ativa iniciando ponte com corticoide (dose e horário); (4) corticoide crônico com efeitos adversos dose- e tempo-dependentes; (5) desmame de corticoide com síndrome de abstinência (inflamação baixa, EVA sobe).
+
+REGRAS DE COERÊNCIA:
+- Os valores citados no scenario devem ser os mesmos dos campos do JSON.
+- condition "desmame-corticoide": use current com um corticoide, monthsOfUse ≥ 6 e dmardControl ≥ 0.5; initialEVA baixo (2 a 4).
+- AR com corticoide: expectedDrug de corticoide e gastroprotection false. OA com AINE oral de risco GI: gastroprotection true.
+- Não inclua campo "challenges" nem "validator": os desafios do Modo Desafio são fornecidos pelo sistema.
+
+5 casos nativos: OA de joelho com úlcera e HAS (Roberto), OA em idosa polimedicada (Sônia), AR inicial com ponte de corticoide (Tereza), efeitos adversos do corticoide crônico (Wilson) e desmame com síndrome de abstinência (Wilson). Casos gerados por IA seguem o mesmo formato e usam o conjunto genérico de desafios.
+
+MODO DESAFIO (padrão da plataforma):
+- 6 desafios por caso, todos de ajuste: o aluno testa esquemas um de cada vez, lê a EVA média 48–72 h, a inflamação, a Cp, as barras de risco e os sinais vitais, e só então responde em grupo
+- Enunciado com os números do caso, o comando exato do que testar (fármaco, dose e intervalo), o que comparar e "discutam em grupo"; campo context com "onde fica cada coisa" (card Prescrição, Dor e inflamação, Concentração plasmática, Risco de efeitos adversos, Sinais vitais)
+- Tipos de desafio: dissociação analgesia × inflamação; escolha do AINE com critério explícito (CV ≤ 12 e GI ≤ 20 com IBP); meia-vida e vales; triple whammy (AINE + BRA + diurético); gel × oral e cálculo da exposição sistêmica; AINE × corticoide na AR; dose e horário do corticoide (cronoterapia); equivalência entre corticoides; dose-dependente × tempo-dependente; desmame e abstinência × reativação; revisão de prescrição em 4 itens
+- Alternativas: 4, comprimento parecido (±10%), correta em posições variadas, mesmo fato observado em todas, sem absolutos (sempre/nunca/apenas), um erro definido por distrator
 
 REFERÊNCIAS BASE:
 - Aulas 7-10 (OA, AINEs, AR com corticoides, EA dos corticoides)
-- OARSI Guidelines 2019
+- OARSI Guidelines 2019; NICE – Osteoarthritis 2022
 - EULAR RA Recommendations 2022
 - McGettigan P, Henry D. PLoS Med 2011
-- Da Silva et al. Ann Rheum Dis 2006`,
+- Da Silva JAP et al. Ann Rheum Dis 2006
+- Prete A, Bancos I. Lancet 2021`,
 
   "sim-infeccoes-antibioticos": `Você é um especialista em infectologia clínica e farmacologia antimicrobiana. Gere um caso clínico ORIGINAL para o simulador "Infecções e Antibioticoterapia".
 
