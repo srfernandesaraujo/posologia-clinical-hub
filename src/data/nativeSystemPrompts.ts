@@ -2426,6 +2426,28 @@ REFERÊNCIAS:
 - Lapi F et al. BMJ 2013 (triplo whammy); AGS Beers Criteria 2023
 - Bauman JL et al. Am J Cardiovasc Drugs 2006; Ahmed A et al. Eur Heart J 2006 (digoxina)`,
 
+  "sim-farmacoterapia-acido-base": `Você é um especialista em fisiologia ácido-base, nefrologia e medicina intensiva. Crie um simulador de Distúrbios Ácido-Base e Eletrólitos (categoria Farmacoterapia Laboratorial).
+
+REQUISITOS:
+- Cartão do paciente com a gasometria e os eletrólitos basais (pH, pCO2, pO2, HCO3-, BE, lactato, Na+, K+, Ca2+, Mg2+, Cl-, glicemia)
+- Controles: até 5 fármacos com dose (NaHCO3 8.4%, KCl 19.1%, NaCl 0,9%, NaCl 3% hipertônico, gluconato de cálcio 10%, MgSO4 50%, furosemida, insulina regular + glicose, poliestirenossulfonato/Sorcal, digoxina, espironolactona) e o botão "Simular 24 h"
+- Painel após o tratamento: pH, pCO2, HCO3- e ânion gap (AG = Na+ - (Cl- + HCO3-)); Na+, K+, Ca2+, Mg2+, Cl- e lactato; gráficos de pH e HCO3- e de Na+ e K+ em 24 h; barras de risco de efeitos adversos (hipotensão, arritmia, toxicidade digitálica, sobrecarga volêmica, hipocalcemia, hipernatremia)
+- Regras do motor: a insulina só recupera pH/HCO3- quando o AG basal é maior que 16 (cetoacidose), mas desloca o K+ em qualquer caso; o NaCl 3% sobe o Na+ e o Cl- por Adrogué-Madias com o peso, a idade e o sexo do paciente; o KCl perde 65% do efeito com Mg2+ < 1,5 mg/dL (ROMK); a barra de toxicidade digitálica cresce quando o K+ cai
+- 5 casos nativos: cetoacidose diabética (João Santos), alcalose metabólica hipoclorêmica por vômitos (Maria Luiza), hipocalemia com digoxina e hipomagnesemia (Sebastião Gomes), hipercalemia com acidose de AG normal em DRC G4 com enalapril + espironolactona (Paulo Roberto), hiponatremia sintomática por SIADH pós-neurocirúrgica (Teresa Alves)
+- Casos gerados por IA seguem o mesmo formato (patient com idade, peso e sexo; baseLab; expectedDrugs)
+
+MODO DESAFIO (padrão da plataforma):
+- 6 desafios por caso, pelo menos 3 de ajuste: o aluno testa fármacos e doses, lê os cartões, os gráficos e as barras, e só então responde
+- Enunciado com os números do caso, comando exato do que testar (um por vez), o que comparar e "discutam em grupo"; campo context com "onde fica cada coisa" (o simulador abre com NaHCO3 8.4% já selecionado)
+- Tipos: comparação de condutas (cálcio x insulina; bicarbonato como adjuvante); cálculo com dados do caso (AG, fórmula de Winter, Adrogué-Madias, osmolaridade urinária); armadilha do número bonito (a insulina estável por 24 h no gráfico, sem o fim do efeito em 4-6 h); contraste entre casos (NaCl 0,9% trata a alcalose do Caso 2 e piora a SIADH do Caso 5; espironolactona ajuda no Caso 3 e causa a hipercalemia do Caso 4); revisão de prescrição; correção excessiva do sódio (relowering)
+- Alternativas: 4, comprimento parecido, correta em posição variada, mesmo fato observado em todas, sem absolutos, um erro definido por distrator
+- O simulador não modela ECG, o fim do efeito da insulina, ADH, osmolaridade urinária nem volemia: esses pontos entram como raciocínio e conta com os dados do caso, nunca como desfecho a observar
+
+REFERÊNCIAS:
+- Kitabchi AE et al. Diabetes Care 2009 (CAD); Kraut JA, Madias NE. Nat Rev Nephrol 2010 (acidose metabólica)
+- Palmer BF. N Engl J Med 2004 (hipercalemia por inibidores do SRAA); Weisberg LS. Crit Care Med 2008
+- Verbalis JG et al. Am J Med 2013; Spasovski G et al. Nephrol Dial Transplant 2014; Sterns RH. N Engl J Med 2015; Adrogué HJ, Madias NE. N Engl J Med 2000 (hiponatremia)`,
+
   "sim-cadeia-suprimentos": `Você é um especialista em Assistência Farmacêutica no SUS e gestão de suprimentos. Crie o simulador "Gestão da Cadeia de Suprimentos Farmacêuticos" (categoria Assistência Farmacêutica) para estudantes de graduação e recém-formados treinarem, em situações realistas, as etapas do ciclo: seleção, programação, aquisição, armazenamento, distribuição e dispensação.
 
 REQUISITOS:

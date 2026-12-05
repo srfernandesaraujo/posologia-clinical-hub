@@ -117,7 +117,7 @@ const BUILT_IN_CASES: ABCase[] = [
     title: "Caso 5: Teresa Alves",
     difficulty: "Médio",
     patient: { name: "Teresa Alves", age: 68, weight: 55, sex: "F", specialGroup: ["Pós-op neuro"] },
-    scenario: "Mulher 68 anos, 3º dia pós-operatório de ressecção de meningioma. Sonolenta, confusa, convulsão tônico-clônica. A gasometria arterial e os eletrólitos revelam os seguintes resultados: pH 7,38, pCO2 38 mmHg, HCO3 23 mEq/L, Na 118 mEq/L, osmolaridade sérica 255 mOsm/kg, osmolaridade urinária >300 mOsm/kg.",
+    scenario: "Mulher 68 anos, 3º dia pós-operatório de ressecção de meningioma. Sonolenta, confusa, convulsão tônico-clônica. A gasometria arterial e os eletrólitos revelam os seguintes resultados: pH 7,38, pCO2 38 mmHg, HCO3 23 mEq/L, Na 118 mEq/L, osmolaridade sérica 255 mOsm/kg. Osmolaridade urinária 650 mOsm/kg e Na urinário 85 mEq/L. Ao exame: PA 130x80 mmHg, FC 76 bpm, mucosas úmidas, sem edema.",
     baseLab: { pH: 7.38, pCO2: 38, pO2: 94, hco3: 23, be: -1, lactato: 0.8, na: 118, k: 3.8, ca: 9.0, mg: 1.9, cl: 85, glicemia: 100 },
     expectedDrugs: ["NaCl 3% (hipertônico)"],
     clinicalTip: "Hiponatremia grave (<120 + sintomas neurológicos) = emergência. Na SIADH: euvolêmica, osmolaridade urinária >100, Na urinário >40. Tratamento: NaCl 3% — bolus 100 mL em 10 min (pode repetir 2x se convulsão). REGRA DE OURO: não corrigir >8-10 mEq/L em 24h (risco de mielinólise pontina osmótica). Fórmula de Adrogue-Madias: ΔNa = (Na infusão - Na paciente) / (ACT + 1).",
@@ -126,7 +126,25 @@ const BUILT_IN_CASES: ABCase[] = [
 ];
 
 // ─── Engine ──────────────────────────────────────────────────────────
-function computeSimulation(drugs: ABDrug[], doses: number[], baseLab: ABCase["baseLab"], hours: number = 24) {
+// Água corporal total (fração do peso) para Adrogué-Madias: homem adulto 0,6;
+// mulher adulta e homem idoso 0,5; mulher idosa 0,45.
+function tbwFraction(age: number, sex: string): number {
+  const female = String(sex).toUpperCase().startsWith("F");
+  const elderly = age >= 65;
+  if (female) return elderly ? 0.45 : 0.5;
+  return elderly ? 0.5 : 0.6;
+}
+
+// patient é OPCIONAL: sem ele (casos antigos/de IA sem peso) o NaCl 3% mantém o efeito fixo.
+// Com ele, Na⁺ e Cl⁻ subidos pelo NaCl 3% seguem Adrogué-Madias:
+//   Δ por litro = (513 − valor basal) / (ACT + 1), proporcional ao volume infundido.
+// Assim o número do painel bate com a conta que o aluno faz com os dados do caso.
+function computeSimulation(drugs: ABDrug[], doses: number[], baseLab: ABCase["baseLab"], hours: number = 24, patient?: { weight: number; age: number; sex: string }) {
+  const agBase = baseLab.na - (baseLab.cl + baseLab.hco3);
+  // A insulina só "recupera" HCO₃⁻/pH/lactato quando há ânions de cetoácido a metabolizar
+  // (AG alto, ex.: cetoacidose). Em acidose hiperclorêmica (AG normal) ela só desloca K⁺.
+  const insulinCorrectsAcid = agBase > 16;
+  const tbw = patient ? patient.weight * tbwFraction(patient.age, patient.sex) : 0;
   const timeline = Array.from({ length: hours + 1 }, (_, i) => i);
 
   const labTrend: { hour: number; pH: number; hco3: number; pCO2: number; na: number; k: number; ca: number; mg: number; cl: number; lactato: number }[] = [];
@@ -161,15 +179,19 @@ function computeSimulation(drugs: ABDrug[], doses: number[], baseLab: ABCase["ba
       const doseFrac = 0.65 + Math.min(1, Math.max(0, (doses[i] - d.doseMin) / range)) * 0.35;
       const progress = Math.min(1, Math.max(0, (h - d.hoursToEffect) / Math.max(1, 4)));
       if (h >= d.hoursToEffect) {
-        pH += d.effects.pH * doseFrac * progress;
-        hco3 += d.effects.hco3 * doseFrac * progress;
+        const isInsulin = d.name === "Insulina Regular + Glicose";
+        const acidGate = isInsulin && !insulinCorrectsAcid ? 0 : 1;
+        const hyperSaline = d.name === "NaCl 3% (hipertônico)" && tbw > 0;
+        const volL = doses[i] / 1000;
+        pH += d.effects.pH * doseFrac * progress * acidGate;
+        hco3 += d.effects.hco3 * doseFrac * progress * acidGate;
         pCO2 += d.effects.pCO2 * doseFrac * progress;
-        na += d.effects.na * doseFrac * progress;
+        na += hyperSaline ? volL * (513 - baseLab.na) / (tbw + 1) * progress : d.effects.na * doseFrac * progress;
         const kEffect = (d.name === "KCl 19.1%" && mgLow) ? d.effects.k * 0.35 : d.effects.k;
         k += kEffect * doseFrac * progress;
         ca += d.effects.ca * doseFrac * progress;
-        cl += d.effects.cl * doseFrac * progress;
-        lactato += d.effects.lactato * doseFrac * progress;
+        cl += hyperSaline ? volL * (513 - baseLab.cl) / (tbw + 1) * progress : d.effects.cl * doseFrac * progress;
+        lactato += d.effects.lactato * doseFrac * progress * acidGate;
       }
     });
 
@@ -321,8 +343,8 @@ export default function SimuladorAcidoBase() {
   }, [activeCase]);
 
   const simulation = useMemo(() =>
-    computeSimulation(selectedDrugs, drugDoses, activeCase?.baseLab ?? BUILT_IN_CASES[0].baseLab),
-    [selectedDrugs, drugDoses, activeCase?.baseLab]
+    computeSimulation(selectedDrugs, drugDoses, activeCase?.baseLab ?? BUILT_IN_CASES[0].baseLab, 24, activeCase?.patient),
+    [selectedDrugs, drugDoses, activeCase?.baseLab, activeCase?.patient]
   );
 
   const displayTrend = useMemo(() => running ? simulation.labTrend.slice(0, animStep + 1) : simulation.labTrend, [running, animStep, simulation.labTrend]);

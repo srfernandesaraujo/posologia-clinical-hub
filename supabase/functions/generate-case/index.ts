@@ -827,6 +827,32 @@ ARQUÉTIPOS (varie entre eles): (1) vancomicina em DRC G3 (ajuste por AUC); (2) 
 
 COERÊNCIA OBRIGATÓRIA: scenario, baseLab, expectedDrugs, flags, recuperacao e digoxinemia precisam concordar entre si; o caso precisa permitir pelo menos uma decisão em que os números do simulador sustentem a conduta correta e desmintam uma conduta tentadora.`,
 
+  "farmacoterapia-acido-base": `Gere um caso clínico COMPLETO para o Simulador de Distúrbios Ácido-Base e Eletrólitos (Farmacoterapia Laboratorial).
+O simulador mostra a gasometria e os eletrólitos basais, deixa o aluno escolher até 5 fármacos e doses, e projeta 24 h de pH, HCO3-, pCO2, Na+, K+, Ca2+, Mg2+, Cl-, lactato, o ânion gap (AG) e barras de risco de efeitos adversos. O caso é usado em atividades em grupo com "Modo Desafio": o aluno testa fármacos e doses, lê os números e decide.
+
+O JSON deve conter EXATAMENTE estas propriedades:
+- title: "Caso IA: Nome do paciente"
+- difficulty: "Fácil"|"Médio"|"Difícil"
+- patient: { name (nome brasileiro), age (number), weight (kg, number), sex ("M"|"F"), specialGroup (array curto de comorbidades, ex.: "DM1", "DRC G4", "HAS", "Insuficiência Cardíaca Congestiva", "Pós-op neuro") }
+- scenario: apresentação em 2-4 frases com idade, comorbidades, medicamentos em uso (com dose), sintomas e os valores de gasometria e eletrólitos IGUAIS aos de baseLab. NUNCA escreva o diagnóstico, a causa provável nem a conduta: apenas achados e valores (inclua osmolaridades, Na+ urinário e exame de volemia quando o caso for de sódio).
+- baseLab: { pH, pCO2 (mmHg), pO2 (mmHg), hco3 (mEq/L), be, lactato (mmol/L), na (mEq/L), k (mEq/L), ca (mg/dL), mg (mg/dL), cl (mEq/L), glicemia (mg/dL) }. Os números precisam ser fisiologicamente coerentes (Henderson-Hasselbalch; o AG = na - (cl + hco3) deve bater com o tipo de acidose).
+- expectedDrugs: 1 a 3 nomes EXATOS da lista do simulador: "NaHCO3 8.4%", "KCl 19.1%", "NaCl 0.9%", "NaCl 3% (hipertônico)", "Gluconato de Cálcio 10%", "MgSO4 50%", "Furosemida", "Insulina Regular + Glicose", "Poliestirenossulfonato (Sorcal)", "Digoxina", "Espironolactona". Não invente outros.
+- clinicalTip: 1-2 frases com a conduta e os limites de segurança (por exemplo, velocidade de correção do Na+).
+- references: 1 a 3 referências REAIS (autor, periódico, ano). Não invente.
+
+O QUE O SIMULADOR CONSEGUE MOSTRAR (escreva o caso para que a conduta esperada produza um efeito visível):
+- Insulina Regular + Glicose: desloca o K+ para dentro da célula (queda de 0,6 a 1,0 mEq/L) em qualquer caso; só recupera pH e HCO3- quando o AG basal for maior que 16 (cetoacidose). Em acidose hiperclorêmica (AG normal) ela NÃO corrige o HCO3-.
+- NaHCO3 8.4%: sobe HCO3- e pH, derruba pouco o K+ (0,2 a 0,3), aumenta Na+ e as barras de sobrecarga volêmica e hipernatremia.
+- NaCl 3% (hipertônico): o Na+ sobe por Adrogué-Madias com o peso e a idade do paciente (água corporal total = peso × 0,6 homem adulto, 0,5 mulher adulta ou homem idoso, 0,45 mulher idosa): variação por litro = (513 - Na) / (ACT + 1), proporcional ao volume (cerca de 1,5 mEq/L por 100 mL numa mulher idosa de 55 kg). O Cl- sobe junto. O simulador NÃO modela a urina nem o ADH: o NaCl 0,9% aparece subindo um pouco o Na+ mesmo na SIADH; o aluno resolve a osmolaridade urinária pela conta.
+- Gluconato de Cálcio 10%: sobe o Ca2+ e NÃO baixa o K+ (o efeito é na membrana do miocárdio, que o simulador não mostra).
+- Poliestirenossulfonato (Sorcal): baixa o K+ devagar (início em ~2 h) e sobe discretamente o Na+. Espironolactona: sobe o K+; não modela o efeito sobre o pH.
+- Furosemida: baixa Na+, K+, Cl-, Mg2+ e Ca2+ e sobe discretamente o HCO3-. KCl: sobe o K+ (efeito reduzido a 35% se o Mg2+ estiver abaixo de 1,5 mg/dL); MgSO4: sobe o Mg2+. Digoxina: não mexe em eletrólitos, mas a barra "Toxicidade Digitálica" cresce quanto menor o K+.
+- O simulador NÃO modela ECG, fim do efeito da insulina (4-6 h), ADH, osmolaridade urinária, volemia nem glicemia: não construa a pergunta em torno disso como desfecho a observar.
+
+ARQUÉTIPOS (varie entre eles): (1) cetoacidose diabética (AG alto; NaCl 0,9% + insulina); (2) alcalose metabólica hipoclorêmica por vômitos (NaCl 0,9% + KCl); (3) hipocalemia com digoxina e hipomagnesemia (KCl + MgSO4); (4) hipercalemia com acidose de AG normal em DRC com IECA + espironolactona (cálcio + insulina + remoção); (5) hiponatremia sintomática por SIADH (NaCl 3% em bolus; 0,9% piora).
+
+COERÊNCIA OBRIGATÓRIA: scenario, baseLab (inclusive o AG), expectedDrugs e clinicalTip precisam concordar entre si; o caso precisa permitir pelo menos uma decisão em que os números do simulador sustentem a conduta correta e desmintam uma conduta tentadora.`,
+
   "farmacoterapia-infeccao-lab": `Gere um caso clínico COMPLETO para o Simulador de Sinais Laboratoriais de Infecção (Farmacoterapia Laboratorial).
 O simulador projeta, para 48 h depois da conduta escolhida pelo aluno (fármaco + dose, ou "Sem antimicrobiano (observação)"), leucócitos, neutrófilos, PCR, PCT, lactato e temperatura, mostra a cobertura do fármaco para o provável agente e riscos de efeitos adversos. O caso é usado em atividades em grupo com "Modo Desafio": o aluno testa condutas, lê os números e decide.
 

@@ -2774,201 +2774,235 @@ export function getAcidoBaseChallenges(caseIndex?: number): ChallengeSet {
         reference: "Rang & Dale, Cap. 21",
       },
     ],
-    // Caso 4: Hipercalemia com Arritmia
+    // Caso 4: Hipercalemia com Arritmia (Paulo Roberto, 62a, 90 kg, DRC G4 TFG 22, enalapril + espironolactona — K 7,2, pH 7,28, pCO2 32, HCO3 15, Na 134, Cl 108, ECG com T apiculada e QRS largo)
+    // Números verificados no motor (24 h, fármaco único; o simulador abre com NaHCO3 8.4% selecionado):
+    //  AG basal = 134 − (108 + 15) = 11; Winter = 1,5×15 + 8 = 30,5 (28,5–32,5) vs pCO2 32.
+    //  Cálcio (qualquer dose): Ca²⁺ 8,2 → 9,2 (min) / 9,7 (max), K⁺ 7,2 inalterado.
+    //  Insulina 5 UI: K 6,6 | 10 UI: 6,4 | 20 UI: 6,2; pH/HCO₃⁻ NÃO mudam (AG basal ≤ 16, só a CAD recupera HCO₃⁻).
+    //  Cálcio + Insulina 5 UI: K 6,6, Ca²⁺ 9,2. K por hora (insulina 20 UI): 7,2 7,1 6,8 6,6 6,3 6,2…; Sorcal 60 g: 7,2 7,2 7,2 7,0 6,8 6,6 6,4.
+    //  NaHCO3 100 mL: K 7,0, pH 7,39, HCO₃⁻ 20,8, Na 136,9, barras Sobrecarga 14 / Hipernatremia 14 / Hipocalcemia 11. + Insulina 10 UI: K 6,2.
+    //  Espironolactona 25 mg: K 7,5 (7,6 com 100 mg); pH/HCO₃⁻ não modelados.
+    //  Cálcio + Insulina 20 UI + Sorcal 60 g: K 5,4; Insulina 20 UI + Sorcal 30 g: K 5,6.
     [
       {
         type: "adjust",
-        question: "Selecione Gluconato de Cálcio 10% como único fármaco (K⁺ basal 7.2, pH 7.28, HCO3 15, ECG com ondas T apiculadas).\n\nO Ca²⁺ vai subir no painel, mas o K⁺ NÃO vai cair. Então, por que é o PRIMEIRO fármaco a ser administrado?",
-        targetParams: {},
-        validator: (s) => only(s, "Gluconato de Cálcio 10%") ? { correct: true, feedback: "Observe: Ca²⁺ sobe, K⁺ permanece praticamente igual." } : { correct: false, feedback: "Deixe apenas Gluconato de Cálcio 10% na prescrição." },
-        options: [
-          "Porque o cálcio desloca fisicamente o potássio dos canais iônicos cardíacos, ocupando seu lugar na membrana e impedindo sua ação despolarizante sem alterar a concentração sérica de K⁺.",
-          "Porque o cálcio reduz a permeabilidade da membrana celular ao potássio, retardando temporariamente a saída de K⁺ das células danificadas e limitando novos aumentos do K⁺ sérico, embora não corrija o valor já elevado.",
-          "Porque o cálcio estabiliza a membrana cardíaca, elevando o potencial limiar e reduzindo a excitabilidade miocárdica — protegendo contra arritmia fatal enquanto as outras medidas, que de fato reduzem o K⁺, ainda não fizeram efeito.",
-          "Porque o cálcio compete com o potássio pela ligação a proteínas plasmáticas, deixando temporariamente mais K⁺ na forma ligada e inativa, sem reduzir a concentração total medida na gasometria.",
-        ],
-        correctIndex: 2,
-        explanation: "O Ca²⁺ ANTAGONIZA o efeito do K⁺ elevado na membrana miocárdica: eleva o potencial limiar, restaurando a diferença entre o potencial de repouso e o limiar de disparo, e assim reduz a excitabilidade cardíaca — sem alterar a concentração sérica de K⁺. Efeito em 1-3 minutos, duração 30-60 minutos: 'compra tempo' enquanto insulina+glicose, NaHCO3 e Sorcal efetivamente baixam o K⁺. O cálcio não desloca fisicamente o K⁺ dos canais iônicos, não reduz a permeabilidade da membrana ao K⁺, e não altera a fração ligada a proteínas plasmáticas — seu mecanismo é puramente elétrico, sobre o potencial de membrana.",
-        reference: "Palmer BF. NEJM 2004",
-      },
-      {
-        type: "adjust",
-        question: "Mantenha o Gluconato de Cálcio e adicione Insulina Regular + Glicose. Observe o K⁺ cair no painel.\n\nQual o mecanismo pelo qual a insulina reduz o K⁺ sérico?",
+        context: "Onde fica cada coisa: o painel 'Intervenção farmacológica' tem o seletor do fármaco, o deslizador 'Dose' e o botão 'Simular 24 h'; '+ Adicionar fármaco' inclui outro e o ✕ remove. O simulador abre com NaHCO3 8.4% já selecionado: troque-o pelo fármaco pedido. O resultado aparece no painel 'Gasometria arterial após o tratamento' (cartões K⁺ e Ca²⁺ em 'Eletrólitos') e no gráfico 'Eletrólitos: Na⁺ e K⁺'. Os dados basais ficam em 'Gasometria e eletrólitos iniciais'.",
+        question: "Paulo Roberto (K⁺ 7,2 mEq/L, ondas T apiculadas e QRS alargado) chega à emergência. Um residente propõe: 'o gluconato de cálcio não baixa o potássio, então começo pela insulina, que baixa; o cálcio entra depois se o ECG não melhorar'.\n\nTeste, um por vez e com a dose mínima: (1) apenas Gluconato de Cálcio 10%; (2) apenas Insulina Regular + Glicose. Compare os cartões K⁺ e Ca²⁺ nos dois testes. Por fim, deixe os dois fármacos juntos e clique em Simular 24 h.\n\nDiscutam em grupo: o que cada fármaco muda no painel e qual é a conduta para os primeiros minutos?",
         targetParams: {},
         validator: (s) => {
           const drugs: string[] = s.drugs || [];
-          if (!drugs.includes("Insulina Regular + Glicose")) return { correct: false, feedback: "Adicione Insulina Regular + Glicose à prescrição." };
-          return (s.lastLab?.k ?? 99) < (s.baseLab?.k ?? 0) ? { correct: true, feedback: "K⁺ caindo — shift transcelular." } : { correct: false, feedback: "O K⁺ ainda não caiu." };
+          if (!drugs.includes("Gluconato de Cálcio 10%") || !drugs.includes("Insulina Regular + Glicose")) return { correct: false, feedback: "Deixe Gluconato de Cálcio 10% e Insulina Regular + Glicose juntos na prescrição (remova o NaHCO3 8.4% que o simulador traz de início, se quiser)." };
+          if (!((s.lastLab?.ca ?? 0) > (s.baseLab?.ca ?? 99))) return { correct: false, feedback: "O Ca²⁺ não subiu: confira se o Gluconato de Cálcio está com dose e simulação rodada." };
+          return (s.lastLab?.k ?? 99) < (s.baseLab?.k ?? 0) ? { correct: true, feedback: "Ca²⁺ sobe com o cálcio e o K⁺ cai só por causa da insulina." } : { correct: false, feedback: "O K⁺ ainda não caiu: confira a insulina." };
         },
         options: [
-          "A insulina ativa a Na⁺/K⁺-ATPase nas células musculares e hepáticas, bombeando K⁺ do plasma para dentro da célula (shift transcelular); a glicose é administrada junto para prevenir hipoglicemia, não para mover o potássio.",
-          "A insulina aumenta a excreção renal de potássio ao estimular diretamente os canais ROMK no ducto coletor, sendo essa perda urinária acelerada — e não um deslocamento celular — a causa da queda observada.",
-          "A insulina se liga ao potássio circulante formando um complexo hormônio-íon que é rapidamente captado e degradado pelo fígado, retirando o K⁺ da circulação sem envolver transporte de membrana.",
-          "A insulina bloqueia diretamente os canais de potássio da membrana cardíaca, impedindo sua contribuição para o K⁺ sérico total medido na gasometria, sem afetar o potássio de outros tecidos.",
-        ],
-        correctIndex: 0,
-        explanation: "Insulina ativa a Na⁺/K⁺-ATPase, principalmente em músculo esquelético e fígado, bombeando K⁺ do plasma para o interior da célula (shift transcelular verdadeiro). Efeito: ↓K⁺ em 0.5-1.2 mEq/L em 15-30 min, com duração de 4-6h. A glicose (25g) é administrada apenas para prevenir hipoglicemia, não participa do transporte de K⁺. A insulina não age nos canais ROMK renais para aumentar excreção neste intervalo de tempo, não forma complexo com o K⁺ circulante, e não age bloqueando canais cardíacos de potássio — seu alvo é a bomba Na⁺/K⁺-ATPase. Dose usual: 10 UI regular + 25g glicose (50 mL G50%); monitorar glicemia a cada 30 min (risco de hipoglicemia em 10-75% dos pacientes).",
-        reference: "AHA ACLS Guidelines",
-      },
-      {
-        type: "adjust",
-        question: "Este paciente já toma enalapril (IECA) em casa, associado à espironolactona, para a insuficiência cardíaca — apenas a Espironolactona está disponível neste simulador. Selecione-a isoladamente, teste a dose mínima e depois a máxima, e observe o que acontece com o K⁺ no painel mesmo ele já estando elevado (basal 7.2).\n\nO enalapril reduz a aldosterona pela via da angiotensina II; a espironolactona bloqueia diretamente o receptor de aldosterona nas mesmas células do ducto coletor. Considerando o que você observou no simulador e esse ponto em comum entre os dois fármacos, qual alternativa descreve corretamente as consequências de mantê-los juntos sobre o K⁺ E sobre o pH deste paciente?",
-        context: "A aldosterona normalmente estimula, nas mesmas células do ducto coletor, tanto a secreção de K⁺ quanto a de H⁺.",
-        targetParams: {},
-        validator: (s) => {
-          if (!only(s, "Espironolactona")) return { correct: false, feedback: "Deixe apenas Espironolactona selecionada e teste a dose mínima e depois a máxima." };
-          return (s.lastLab?.k ?? 0) > (s.baseLab?.k ?? 0) ? { correct: true, feedback: "K⁺ subindo ainda mais — mesmo já estando elevado no basal." } : { correct: false, feedback: "Confira a dose — o K⁺ ainda não subiu." };
-        },
-        options: [
-          "A associação piora a hipercalemia de forma somada, já que as duas vias convergem sobre a mesma aldosterona — mas a secreção de H⁺ pelo ducto coletor depende de um transportador independente dela, de modo que o pH sanguíneo deste paciente não é afetado por essa associação.",
-          "A associação piora a hipercalemia de forma somada, pois as duas vias convergem para reduzir a mesma atividade da aldosterona no ducto coletor; essa mesma via também reduz a secreção de H⁺ pelas células intercaladas, favorecendo uma acidose metabólica hipercalêmica — e não apenas um problema isolado de potássio.",
-          "Como as duas vias agem em pontos diferentes da produção e da ação da aldosterona (síntese versus receptor), seus efeitos sobre o K⁺ tendem a se cancelar parcialmente, resultando em pouca alteração líquida; ainda assim, a redução da secreção de H⁺ nas células intercaladas favorece uma acidose metabólica leve.",
-          "A associação piora a hipercalemia de forma somada, e o próprio excesso de K⁺ desencadeia troca transcelular de H⁺ para dentro da célula, produzindo uma alcalose metabólica concomitante — o oposto do padrão ácido-base geralmente associado à hipercalemia por bloqueio da aldosterona.",
-        ],
-        correctIndex: 1,
-        explanation: "A aldosterona age sobre as células principais do ducto coletor (reabsorvendo Na⁺ via ENaC, o que gera o potencial luminal negativo que impulsiona a secreção de K⁺) e, pela mesma via elétrica, favorece a secreção de H⁺ pelas células intercaladas adjacentes. O enalapril reduz a síntese de aldosterona (via angiotensina II) e a espironolactona bloqueia seu receptor — dois pontos diferentes da mesma via, cujos efeitos se SOMAM (não se cancelam) tanto sobre o K⁺ quanto sobre o H⁺. O resultado é hipercalemia associada a uma acidose metabólica hiperclorêmica com AG normal: a acidose tubular renal tipo 4 (hipoaldosteronismo/resistência à aldosterona). A secreção de H⁺ não é independente da aldosterona (opção 1 erra por isso), o excesso de K⁺ não desencadeia uma alcalose por troca transcelular — é o hipoaldosteronismo, e não o K⁺ em si, que impede a secreção renal de H⁺ (opção 4 inverte o distúrbio) —, e efeitos que convergem sobre o mesmo ponto final da via não se cancelam por atuarem em etapas diferentes dela (opção 3 erra a lógica da soma). Monitorar K⁺ e gasometria em 1-2 semanas após início de qualquer um desses fármacos, e com mais atenção ainda quando usados juntos.",
-        reference: "DeFronzo RA. Kidney Int 1980",
-      },
-      {
-        type: "mcq",
-        question: "O ECG do paciente evolui ao longo da hipercalemia não tratada.\n\nQual é a sequência correta de alterações eletrocardiográficas à medida que o K⁺ sérico sobe progressivamente?",
-        options: [
-          "Primeiro surgem ondas T apiculadas; com a progressão, a onda P se achata e o intervalo PR se alarga; em seguida o QRS se alarga; e por fim o QRS se funde à onda T num padrão sinusoidal, anunciando fibrilação ventricular ou assistolia.",
-          "O QRS se alarga primeiro, seguido do achatamento da onda P, depois surgem as ondas T apiculadas e, por último, o padrão sinusoidal — ou seja, as alterações ventriculares precedem as atriais e as de repolarização.",
-          "A onda P desaparece primeiro, seguida diretamente pelo padrão sinusoidal; as ondas T apiculadas e o alargamento do QRS são achados tardios e raros, aparecendo apenas em hipercalemias extremas.",
-          "As alterações começam pela bradicardia sinusal isolada, evoluem para fibrilação atrial e só depois progridem para as alterações de onda T e QRS descritas na hipercalemia clássica.",
-        ],
-        correctIndex: 0,
-        explanation: "Progressão eletrocardiográfica da hipercalemia: K⁺ 5.5-6.5 → ondas T apiculadas (simétricas, em tenda); K⁺ 6.5-7.5 → achatamento da onda P + prolongamento do PR; K⁺ 7.5-8.0 → alargamento do QRS; K⁺ >8.0 → fusão QRS-T em padrão sinusoidal → fibrilação ventricular/assistolia. A cada estágio o risco de morte súbita aumenta. ATENÇÃO: a progressão nem sempre é ordenada — pode haver FV súbita sem passar por todos os estágios. Indicação absoluta de tratamento: qualquer alteração de ECG associada a K⁺ >6.0.",
-        reference: "Guyton & Hall, Cap. 10",
-      },
-      {
-        type: "adjust",
-        question: "Deixe apenas Poliestirenossulfonato (Sorcal) na prescrição e observe o K⁺ cair.\n\nQual a diferença entre as medidas de SHIFT (insulina, bicarbonato, beta-2 agonista) e REMOÇÃO (Sorcal, diálise)?",
-        targetParams: {},
-        validator: (s) => {
-          if (!only(s, "Poliestirenossulfonato (Sorcal)")) return { correct: false, feedback: "Deixe apenas Poliestirenossulfonato (Sorcal) na prescrição." };
-          return (s.lastLab?.k ?? 99) < (s.baseLab?.k ?? 0) ? { correct: true, feedback: "K⁺ caindo por remoção corporal, não só shift." } : { correct: false, feedback: "O K⁺ ainda não caiu." };
-        },
-        options: [
-          "Não há diferença relevante entre as duas categorias: tanto o shift quanto a remoção eliminam potássio do corpo de forma definitiva, apenas com velocidades de ação diferentes entre os fármacos disponíveis.",
-          "O Sorcal age mais rapidamente do que a insulina, tornando desnecessária a combinação das duas estratégias numa emergência hipercalêmica — bastaria administrar o Sorcal isoladamente e aguardar seu efeito.",
-          "O shift apenas redistribui o K⁺ para dentro da célula (efeito temporário, o K⁺ corporal total não muda); a remoção efetivamente elimina K⁺ do organismo — Sorcal pelo trato gastrointestinal, diálise pela via extracorpórea.",
-          "A diálise, assim como a insulina e o bicarbonato, apenas redistribui o potássio entre os compartimentos intra e extracelular, sem removê-lo efetivamente do organismo em nenhuma das três estratégias.",
+          "Insulina primeiro e cálcio só se o ECG não melhorar: o cálcio não baixa o K⁺ (7,2 permanece) e a insulina o leva a 6,6 em 15–30 min; o fármaco que corrige o número deve vir antes, e o cálcio (efeito em 1–3 min, 30–60 min de duração) fica como reforço.",
+          "Cálcio sozinho até o ECG normalizar: ele não baixa o K⁺ (7,2 permanece), mas protege a membrana até o K⁺ se corrigir; a insulina (K⁺ 6,6, início em 15–30 min) só entra se o K⁺ sérico voltar a subir, e o cálcio (1–3 min, 30–60 min) já basta.",
+          "Cálcio e insulina juntos, já: o cálcio não baixa o K⁺ (7,2 permanece), mas estabiliza a membrana em 1–3 min por 30–60 min; a insulina leva o K⁺ a 6,6 em 15–30 min, e o cálcio cobre esse intervalo até a remoção do K⁺ começar a agir.",
+          "Cálcio e insulina juntos: o cálcio não baixa o K⁺ (7,2 permanece), mas estabiliza a membrana em 1–3 min por 4–6 h; a insulina leva o K⁺ a 6,6 em 15–30 min, então uma única dose de cálcio cobre o período inteiro até o K⁺ ser controlado, sem repetir.",
         ],
         correctIndex: 2,
-        explanation: "Shift (temporário, redistribuição): insulina+glicose (15-30 min), NaHCO3 se houver acidose, beta-2 agonista nebulizado (15 min) — nenhum altera o K⁺ corporal total. Remoção (definitiva, eliminação): Sorcal (2-6h, troca K⁺ por Na⁺ no trato GI), diálise (a mais rápida e eficaz). Na emergência: primeiro estabilizar a membrana (Ca²⁺) + shift para ganhar tempo → depois remoção para resolver definitivamente. O Sorcal é mais lento que a insulina, não mais rápido, e a diálise remove K⁺ de fato — não apenas redistribui.",
-        reference: "AHA ACLS Guidelines",
+        explanation: "No painel, o Gluconato de Cálcio sobe o Ca²⁺ (8,2 → 9,2 com a dose mínima) e deixa o K⁺ em 7,2; a Insulina Regular + Glicose leva o K⁺ a 6,6 (5 UI) sem mexer no Ca²⁺. O cálcio não corrige o potássio, ele antagoniza o efeito do K⁺ sobre a membrana (eleva o limiar de disparo): início em 1–3 min, duração de 30–60 min. A insulina desloca o K⁺ para dentro da célula (Na⁺/K⁺-ATPase) em 15–30 min, por 4–6 h. Com T apiculada e QRS largo, o miocárdio já está em risco: esperar a insulina agir deixa o paciente desprotegido nesses minutos, e como o cálcio dura só 30–60 min a insulina precisa começar junto para que o K⁺ já esteja menor quando a proteção acabar (repetir o cálcio se o ECG não melhorar). Cálcio sozinho trata o ECG, não o potássio; e a duração de 4–6 h é a da insulina, não a do cálcio. Depois vêm a remoção (Sorcal, diálise) e a revisão dos fármacos que causaram o quadro.",
+        reference: "Weisberg LS. Management of severe hyperkalemia. Crit Care Med 2008;36:3246-51",
+      },
+      {
+        type: "adjust",
+        context: "Onde fica cada coisa: o seletor de fármaco e o deslizador 'Dose' ficam no painel 'Intervenção farmacológica'; '+ Adicionar fármaco' inclui outro. Resultado: cartões pH, HCO₃⁻ e K⁺ no painel 'Gasometria arterial após o tratamento' e as barras 'Sobrecarga volêmica' e 'Hipernatremia' no gráfico 'Risco de efeitos adversos (%)'. Dose de NaHCO3 8.4% em mL EV; de insulina em UI.",
+        question: "Paulo Roberto tem pH 7,28, HCO₃⁻ 15 e ânion gap 11 (134 − 108 − 15). A residente quer usar o bicarbonato como medida principal para baixar o K⁺: 'a acidose é o que empurra o potássio para fora da célula'.\n\nTeste, um por vez: (1) apenas NaHCO3 8.4% com 100 mL; (2) apenas Insulina Regular + Glicose com 10 UI. Compare K⁺, pH e HCO₃⁻ e, no gráfico de efeitos adversos, as barras Sobrecarga volêmica e Hipernatremia. Por fim, deixe os dois juntos (NaHCO3 8.4% 100 mL + Insulina 10 UI) e clique em Simular 24 h.\n\nDiscutam em grupo: qual o papel do bicarbonato neste paciente?",
+        targetParams: {},
+        validator: (s) => {
+          const drugs: string[] = s.drugs || [];
+          if (!drugs.includes("NaHCO3 8.4%") || !drugs.includes("Insulina Regular + Glicose")) return { correct: false, feedback: "Deixe NaHCO3 8.4% e Insulina Regular + Glicose juntos na prescrição." };
+          if ((findDose(s, "NaHCO3 8.4%") ?? 0) < 100) return { correct: false, feedback: "Use NaHCO3 8.4% com pelo menos 100 mL." };
+          if (!((s.lastLab?.hco3 ?? 0) > (s.baseLab?.hco3 ?? 99) + 3)) return { correct: false, feedback: "O HCO₃⁻ ainda não subiu: confira a dose do bicarbonato." };
+          return (s.lastLab?.k ?? 99) < (s.baseLab?.k ?? 0) - 0.5 ? { correct: true, feedback: "pH e HCO₃⁻ sobem com o bicarbonato; quem baixa o K⁺ é sobretudo a insulina." } : { correct: false, feedback: "O K⁺ ainda não caiu o bastante: confira a insulina." };
+        },
+        options: [
+          "Adjuvante, não substituto: baixa pouco o K⁺ (7,2 → 7,0; a insulina sozinha leva a 6,4), mas corrige a acidose (pH 7,28 → 7,39; HCO₃⁻ 15 → 20,8), útil com AG 11; na DRC G4 pesam o Na⁺ e o volume (Sobrecarga 14%, Hipernatremia 14%), e deve correr em via separada da do cálcio.",
+          "Medida principal: como a acidose empurra o K⁺ para fora da célula, corrigir o pH (7,28 → 7,39; HCO₃⁻ 15 → 20,8) trata a causa, e a queda menor do K⁺ (7,0, contra 6,4 da insulina) é compensada pelo ganho de HCO₃⁻; o Na⁺ e o volume infundidos (Sobrecarga 14%) pesam pouco.",
+          "Dispensável: baixa menos o K⁺ do que a insulina (7,0, contra 6,4), então não há razão para usá-lo; o pH 7,28 e o HCO₃⁻ 15 não precisam de tratamento agora (pH 7,39 e HCO₃⁻ 20,8 com o fármaco) e se corrigem quando o K⁺ normalizar, evitando Na⁺ e volume (Sobrecarga 14%).",
+          "Adjuvante: baixa pouco o K⁺ (7,2 → 7,0, contra 6,4 da insulina) e corrige a acidose (pH 7,39; HCO₃⁻ 20,8); para ganhar tempo, pode correr na mesma via do cálcio, pois a Sobrecarga (14%) e a Hipernatremia (14%) são baixas e a mistura dos dois não traz risco.",
+        ],
+        correctIndex: 0,
+        explanation: "Números do simulador: NaHCO3 8.4% 100 mL leva o K⁺ de 7,2 a 7,0 (queda de 0,2), o pH a 7,39 e o HCO₃⁻ a 20,8; a insulina de 10 UI leva o K⁺ a 6,4 sem alterar pH nem HCO₃⁻ (Paulo não tem cetoacidose: AG 11, e o simulador só deixa a insulina 'recuperar' bicarbonato quando há ânions de cetoácido). Juntos, K⁺ 6,2. O bicarbonato é adjuvante: o efeito sobre o K⁺ é pequeno e lento, mas aqui há acidose real (pH 7,28, HCO₃⁻ 15) e ele a corrige. O preço aparece nas barras: Na⁺ 134 → 136,9, Sobrecarga volêmica 14% e Hipernatremia 14% (e Hipocalcemia 11%) numa DRC G4, que pouco excreta Na⁺ e água. Não vale tratá-lo como 'causa': não substitui insulina nem remoção. Não se mistura bicarbonato com cálcio na mesma via, porque precipitam (carbonato de cálcio): use vias separadas ou lave a linha entre as infusões.",
+        reference: "Palmer BF. Managing hyperkalemia caused by inhibitors of the renin-angiotensin-aldosterone system. N Engl J Med 2004;351:585-92",
+      },
+      {
+        type: "adjust",
+        context: "Onde fica cada coisa: a Espironolactona está no seletor do painel 'Intervenção farmacológica' (classe 'Diurético poupador de potássio'); o deslizador 'Dose' vai de 25 a 100 mg. Veja K⁺, Na⁺ e Cl⁻ nos cartões de 'Eletrólitos'. O simulador não modela o efeito da espironolactona sobre o pH: a acidose você interpreta pelos dados basais, em 'Gasometria e eletrólitos iniciais'.",
+        question: "Paulo Roberto toma enalapril e espironolactona (só a espironolactona existe no simulador). O enalapril reduz a síntese de aldosterona; a espironolactona bloqueia o receptor dela, nas mesmas células do ducto coletor.\n\nDeixe apenas Espironolactona, simule com 25 mg e depois com 100 mg e veja o K⁺ (basal 7,2). Em seguida, calcule o ânion gap basal (Na⁺ − Cl⁻ − HCO₃⁻ = 134 − 108 − 15) e note o Cl⁻ de 108 com HCO₃⁻ de 15. Deixe a espironolactona selecionada.\n\nDiscutam em grupo: o que o painel mostra, como interpretar a acidose deste paciente e o que fazer com esses dois fármacos?",
+        targetParams: {},
+        validator: (s) => {
+          if (!only(s, "Espironolactona")) return { correct: false, feedback: "Deixe apenas Espironolactona na prescrição (remova o NaHCO3 8.4% inicial) e teste 25 mg e 100 mg." };
+          return (s.lastLab?.k ?? 0) > (s.baseLab?.k ?? 0) ? { correct: true, feedback: "K⁺ subindo ainda mais, mesmo já estando em 7,2." } : { correct: false, feedback: "O K⁺ ainda não subiu: simule a espironolactona." };
+        },
+        options: [
+          "Os dois se somam e o K⁺ sobe (7,2 → 7,5 com 25 mg); como o AG é 11, a acidose é hiperclorêmica por perda renal de HCO₃⁻ no túbulo proximal (acidose tubular tipo 2), que não depende da aldosterona; a conduta é manter o enalapril e suspender a espironolactona.",
+          "Os dois se somam e o K⁺ sobe (7,2 → 7,5 com 25 mg); com AG 11, a acidose vem da retenção de ácidos orgânicos pela uremia da DRC G4 e não dos fármacos; a conduta é manter ambos, por nefroproteção, e monitorar o K⁺ a cada 3 meses, sem outra mudança.",
+          "Os dois atuam em pontos diferentes (síntese × receptor) e seus efeitos se anulam em parte, por isso o K⁺ sobe pouco com a espironolactona (7,2 → 7,5 com 25 mg); com AG 11, a acidose é hiperclorêmica e leve; a conduta é manter ambos e acompanhar o K⁺ em 1–2 semanas.",
+          "Os dois bloqueiam a mesma via da aldosterona e se somam: o K⁺ sobe (7,2 → 7,5 com 25 mg) e a secreção de H⁺ no ducto coletor cai, o que explica a acidose hiperclorêmica com AG 11 (acidose tubular tipo 4); a conduta é suspender a espironolactona e reavaliar o enalapril.",
+        ],
+        correctIndex: 3,
+        explanation: "No painel, a espironolactona leva o K⁺ de 7,2 a 7,5 (25 mg) e a 7,6 (100 mg): mesmo com o K⁺ já em 7,2, o fármaco o empurra mais. O AG basal é 134 − (108 + 15) = 11, normal, com Cl⁻ 108 alto e HCO₃⁻ 15 baixo: acidose metabólica hiperclorêmica. A aldosterona, nas células principais, reabsorve Na⁺ (ENaC) e gera o potencial luminal negativo que empurra a secreção de K⁺, e pelo mesmo gradiente favorece a secreção de H⁺ nas células intercaladas. Enalapril (menos aldosterona) e espironolactona (receptor bloqueado) são dois pontos da mesma via, então se SOMAM: hipercalemia com acidose tubular renal tipo 4. Acidose tubular tipo 2 é perda proximal de HCO₃⁻ e cursa com K⁺ baixo; a uremia da DRC G4 costuma elevar o AG, que aqui é normal; efeitos em etapas diferentes da mesma via não se cancelam. Em TFG 22, a associação IECA + antagonista de aldosterona é de alto risco: suspender a espironolactona, reavaliar o IECA e monitorar K⁺ e creatinina.",
+        reference: "Palmer BF. Managing hyperkalemia caused by inhibitors of the renin-angiotensin-aldosterone system. N Engl J Med 2004;351:585-92",
       },
       {
         type: "mcq",
-        question: "O paciente tem DRC G4 (TFG 22). Por que pacientes renais crônicos são mais vulneráveis à hipercalemia?\n\nConsidere os mecanismos renais de excreção de K⁺.",
+        context: "Dados basais no cartão 'Gasometria e eletrólitos iniciais': pH 7,28; pCO₂ 32 mmHg; HCO₃⁻ 15 mEq/L; Na⁺ 134; Cl⁻ 108. Ânion gap = Na⁺ − (Cl⁻ + HCO₃⁻). Fórmula de Winter: pCO₂ esperada = 1,5 × HCO₃⁻ + 8 (± 2).",
+        question: "Antes de qualquer fármaco, classifique o distúrbio de Paulo Roberto. Calcule o ânion gap e a pCO₂ esperada pela fórmula de Winter e compare com a pCO₂ medida (32 mmHg).\n\nDiscutam em grupo: o que o resultado indica sobre o tipo de acidose, a compensação respiratória e a provável causa?",
         options: [
-          "Porque o rim é o principal órgão de excreção de K⁺ (cerca de 90% pela via renal); na DRC avançada, a TFG reduzida diminui a carga filtrada e a perda de néfrons reduz a secreção tubular de potássio.",
-          "Porque a DRC aumenta a absorção intestinal de potássio ao alterar a permeabilidade da mucosa colônica, fazendo com que uma proporção maior do K⁺ da dieta seja absorvida do que em indivíduos com função renal normal.",
-          "Porque a uremia da DRC causa destruição celular contínua em múltiplos tecidos, liberando progressivamente o potássio intracelular armazenado para a circulação, independentemente da função excretora renal.",
-          "Porque a DRC reduz a atividade da Na⁺/K⁺-ATPase em todos os tecidos do corpo, incluindo músculo e fígado, impedindo que o potássio seja armazenado dentro das células mesmo com função renal preservada.",
+          "AG = 11 (normal) e pCO₂ esperada de 28,5 a 32,5: acidose metabólica com AG normal por perda digestiva de HCO₃⁻ (diarreia), com compensação respiratória adequada; a hipercalemia seria um achado coincidente, sem relação com a causa da acidose.",
+          "AG = 11 (normal) e pCO₂ esperada de 28,5 a 32,5: acidose metabólica hiperclorêmica com compensação respiratória adequada (distúrbio simples), compatível com hipoaldosteronismo e DRC, e não com o acúmulo de ácidos orgânicos.",
+          "AG = 11 (normal) e pCO₂ esperada de 28,5 a 32,5: compensação adequada, e a causa é o acúmulo de ácidos orgânicos da uremia (acidose de AG elevado), típico de DRC G4; a hipercalemia decorre da própria uremia e não dos fármacos em uso.",
+          "AG = 11 (normal) e pCO₂ esperada de 28,5 a 32,5: a pCO₂ de 32 fica no limite superior, o que indica compensação respiratória insuficiente e acidose respiratória associada, mais compatível com fadiga ventilatória do que com causa renal.",
+        ],
+        correctIndex: 1,
+        explanation: "AG = 134 − (108 + 15) = 11 (normal, 8–12): acidose metabólica de AG normal, hiperclorêmica (Cl⁻ 108). Winter: 1,5 × 15 + 8 = 30,5, faixa de 28,5 a 32,5; a pCO₂ medida (32) está dentro dela, então a compensação respiratória é adequada e o distúrbio é simples, sem componente respiratório. A combinação acidose hiperclorêmica + hipercalemia em paciente com DRC e bloqueio do eixo renina-angiotensina-aldosterona aponta para hipoaldosteronismo/resistência à aldosterona (acidose tubular tipo 4), e não para diarreia (que cursa com K⁺ baixo) nem para ácidos orgânicos (AG seria alto). O AG normal descarta a ideia de uremia acumulando ânions como causa principal aqui.",
+        reference: "Kraut JA, Madias NE. Metabolic acidosis: pathophysiology, diagnosis and management. Nat Rev Nephrol 2010;6:274-85",
+      },
+      {
+        type: "adjust",
+        context: "Onde fica cada coisa: o painel 'Intervenção farmacológica' tem o seletor, o deslizador 'Dose' (insulina em UI, Sorcal em g) e '+ Adicionar fármaco'. O gráfico 'Eletrólitos: Na⁺ e K⁺' tem o eixo da hora embaixo e o do K⁺ à direita (passe o mouse para ler o valor de cada hora); o cartão K⁺ mostra o valor final em 24 h.",
+        question: "Cálcio e insulina já foram dados, mas o K⁺ de Paulo Roberto segue alto. Teste, um por vez: (1) apenas Insulina Regular + Glicose com 20 UI; (2) apenas Poliestirenossulfonato (Sorcal) com 60 g. Em cada teste, leia no gráfico o K⁺ nas horas 2 e 24. Depois monte Gluconato de Cálcio 10% + Insulina 20 UI + Sorcal 60 g e clique em Simular 24 h.\n\nDiscutam em grupo: o que as três leituras (hora 2, hora 24 e combinação) mostram e o que o gráfico não mostra?",
+        targetParams: {},
+        validator: (s) => {
+          const drugs: string[] = s.drugs || [];
+          if (!drugs.includes("Gluconato de Cálcio 10%") || !drugs.includes("Insulina Regular + Glicose") || !drugs.includes("Poliestirenossulfonato (Sorcal)")) return { correct: false, feedback: "Deixe Gluconato de Cálcio 10%, Insulina Regular + Glicose e Poliestirenossulfonato (Sorcal) juntos." };
+          return (s.lastLab?.k ?? 99) <= 5.5 ? { correct: true, feedback: "Combinação levou o K⁺ para ≤ 5,5." } : { correct: false, feedback: "Aumente as doses (insulina 20 UI e Sorcal 60 g) até o K⁺ chegar a 5,5 ou menos." };
+        },
+        options: [
+          "A insulina resolve sozinha: leva o K⁺ a 6,2 (20 UI) e o gráfico o mantém estável por 24 h, enquanto o Sorcal (6,4 em 24 h) acrescenta pouco; com a insulina em dose máxima, o Sorcal e a diálise podem ser dispensados nas horas seguintes.",
+          "O Sorcal pode substituir a insulina: chega a 6,4 em 24 h, perto dos 6,2 da insulina, e não causa hipoglicemia; a resina é a escolha mais segura na emergência, com o cálcio apenas para proteger o coração enquanto o K⁺ cai devagar.",
+          "Nenhuma medida isolada leva o K⁺ abaixo de 6,0 (6,2 com insulina, 6,4 com Sorcal); juntas chegam a 5,4. O gráfico mantém a insulina estável por não modelar o fim do efeito (4–6 h): quem sustenta o K⁺ baixo depois é a remoção (Sorcal, diálise).",
+          "As medidas se somam até 5,4, mas o Sorcal só faz diferença com função renal preservada; em DRC G4 (TFG 22) a resina é ineficaz, então a remoção depende de diálise desde o início e o Sorcal pode ser omitido do esquema de 6,2 com insulina.",
+        ],
+        correctIndex: 2,
+        explanation: "No painel (20 UI de insulina; 60 g de Sorcal): insulina reduz o K⁺ rápido (7,1 na hora 1; 6,8 na hora 2; 6,3 na hora 4) e estabiliza em 6,2; Sorcal fica em 7,2 na hora 2 (início em ~2 h) e só chega a 6,4 perto da hora 6. Isolados, nenhum alcança K⁺ < 6,0; Cálcio + Insulina 20 UI + Sorcal 60 g chega a 5,4 (com 30 g de Sorcal, 5,6). O 'número bonito' é a linha da insulina plana em 6,2: o simulador não modela o fim do efeito dela (4–6 h), então na vida real o K⁺ volta a subir se nada remover o potássio do corpo. Shift (insulina, bicarbonato) é temporário; remoção (Sorcal pelo trato digestivo, diálise, diurético de alça quando há diurese) é o que mantém o K⁺ baixo. Em DRC G4 o cólon assume parte da excreção, então o Sorcal faz sentido; a diálise fica para K⁺ refratário ou paciente sem diurese.",
+        reference: "Weisberg LS. Management of severe hyperkalemia. Crit Care Med 2008;36:3246-51",
+      },
+      {
+        type: "mcq",
+        question: "Com Cálcio + Insulina 20 UI + Sorcal 60 g, o K⁺ de Paulo Roberto foi a 5,4 no painel. Ele tem DRC G4 (TFG 22), HAS e usa enalapril + espironolactona, associação que elevou o K⁺ a 7,2. No Caso 3, a espironolactona foi uma opção para segurar o K⁺ de Sebastião (2,6).\n\nDiscutam em grupo: o que decidir sobre os dois fármacos de uso domiciliar de Paulo na alta?",
+        options: [
+          "Suspender a espironolactona e reavaliar o enalapril: com TFG 22, a associação é a causa precipitante do K⁺ 7,2; o mesmo fármaco que ajudava Sebastião (K⁺ 2,6) é perigoso aqui; reintroduzir o IECA só com K⁺ < 5,0, dieta pobre em K⁺ e K⁺ e creatinina em 1–2 semanas.",
+          "Manter os dois e acrescentar Sorcal diário: um K⁺ de 5,4 é aceitável na DRC G4, e a associação protege rim e coração; basta controlar K⁺ e creatinina em 3 meses, pois o K⁺ de 7,2 foi um episódio isolado, sem relação com os fármacos, e a dieta não precisa mudar.",
+          "Suspender o enalapril e manter a espironolactona: como ela age direto no receptor do ducto coletor, é mais previsível que o IECA, e o K⁺ de 7,2 veio da inibição da síntese de aldosterona; trocar a dieta por uma pobre em K⁺ e controlar K⁺ e creatinina em 1–2 semanas.",
+          "Suspender os dois e não reintroduzir nenhum bloqueador do SRAA: a DRC G4 contraindica essa classe, e o K⁺ de 7,2 mostra intolerância definitiva a ela; manter dieta pobre em K⁺ e controlar K⁺ e creatinina em 1–2 semanas, sem rediscutir o IECA depois.",
         ],
         correctIndex: 0,
-        explanation: "Excreção renal de K⁺: cerca de 90% ocorre no ducto coletor cortical, por secreção regulada pela aldosterona e pelo fluxo tubular. Na DRC: (1) menos néfrons funcionantes → menor capacidade secretória; (2) os néfrons remanescentes tentam compensar aumentando a secreção, e o cólon aumenta sua excreção (até 30% do total) — mas essa adaptação é facilmente sobrecarregada por IECA/BRA, espironolactona, AINEs e dieta rica em K⁺. A DRC não aumenta a absorção intestinal de K⁺, não causa destruição celular contínua por si só, e não reduz a Na⁺/K⁺-ATPase em tecidos periféricos — o problema é especificamente a excreção renal.",
-        reference: "Palmer BF. NEJM 2004",
+        explanation: "A associação IECA + antagonista de aldosterona com TFG 22 é a causa precipitante do K⁺ 7,2 (no simulador, a espironolactona sobe o K⁺ de 7,2 a 7,5 com 25 mg). A espironolactona é o fármaco de maior risco aqui e deve ser suspensa; o IECA tem benefício renal e cardiovascular e pode ser reavaliado: reintroduzido em dose menor só com K⁺ < 5,0, com dieta pobre em K⁺, evitar AINEs e suplementos de K⁺, considerar diurético de alça ou quelante de K⁺ para viabilizá-lo, e K⁺ e creatinina em 1–2 semanas. Contraste com o Caso 3: o K⁺ do Sebastião estava em 2,6 e a espironolactona era parte da solução; o mesmo fármaco é a causa em Paulo. O fármaco não é 'bom' ou 'ruim': depende do K⁺ e da TFG do paciente. Manter a associação e checar em 3 meses expõe a nova hipercalemia; manter a espironolactona e suspender o IECA troca o fármaco menos arriscado pelo mais arriscado; abandonar toda a classe sem reavaliar desperdiça benefício.",
+        reference: "KDIGO 2024 Clinical Practice Guideline for the Evaluation and Management of CKD. Kidney Int 2024;105(4S)",
       },
     ],
-    // Caso 5: Hiponatremia Dilucional (SIADH)
+    // Caso 5: Hiponatremia Dilucional (Teresa Alves, 68a, 55 kg, 3º PO de meningioma — Na 118, Cl 85, K 3,8, pH 7,38, osm sérica 255, osm urinária 650, Na urinário 85, euvolêmica, convulsão)
+    // Números verificados no motor (24 h). ACT = 0,45 × 55 = 24,75 L. NaCl 3% segue Adrogué-Madias: Δ por litro = (513 − Na)/(ACT + 1) = 15,3.
+    //  NaCl 3% 100 mL: Na 119,5 (+1,5), Cl 86,7, K 3,7, pH 7,38, AG 9,8 | barras Hipernatremia 25, Sobrecarga 22.
+    //  NaCl 3% 300 mL: Na 122,6 (+4,6), Cl 90,0, K 3,6, AG 9,6 | Hipernatremia 35, Sobrecarga 30. Na por hora (300 mL): 118 118,6 119,7 120,9 122 122,6.
+    //  NaCl 0,9% 1000 mL: Na 119,6, Cl 87,4 (o simulador NÃO modela a urina). Conta com Uosm 650: 308/650 = 0,47 L de urina; retém 0,53 L; Na ≈ 118×24,75/(24,75+0,53) = 115,5.
+    //  NaCl 3% 300 mL + Furosemida 20 mg: Na 120,7, K 3,1, Mg 1,7, Hipotensão 11%, Hipernatremia 42. Furosemida 20 mg sozinha: Na 116,1, K 3,3.
+    //  Faixa de ACT 0,6 (erro comum): 11,6 por litro → 3,5 em 300 mL.
     [
       {
         type: "adjust",
-        question: "Selecione NaCl 3% (hipertônico) como único fármaco (Na⁺ basal 118, Cl⁻ basal 85, pH basal 7.38 — normal) e observe o painel de eletrólitos: o Na⁺ sobe, mas o Cl⁻ sobe praticamente junto com ele.\n\nQual alternativa explica corretamente por que os dois íons sobem juntos, e qual o risco dessa combinação para o equilíbrio ácido-base do paciente, mesmo o pH partindo normal?",
-        context: "NaCl 3% contém Na⁺ e Cl⁻ em proporção quase 1:1 (cerca de 513 mEq/L de cada).",
+        context: "Onde fica cada coisa: o painel 'Intervenção farmacológica' tem o seletor do fármaco, o deslizador 'Dose' (NaCl 3% em mL EV) e o botão 'Simular 24 h'. O simulador abre com NaHCO3 8.4% já selecionado: troque-o por NaCl 3% (hipertônico). Veja Na⁺, Cl⁻ e K⁺ nos cartões de 'Eletrólitos', pH e AG em 'Gasometria arterial após o tratamento' e as barras 'Hipernatremia' e 'Sobrecarga volêmica' no gráfico 'Risco de efeitos adversos (%)'.",
+        question: "Teresa (Na⁺ 118 mEq/L, convulsão tônico-clônica) precisa de NaCl 3%. Uma colega propõe 300 mL de uma vez, 'para subir logo o sódio'. A meta da primeira etapa é subir 4–6 mEq/L, com limite de 8–10 mEq/L em 24 h.\n\nDeixe apenas NaCl 3% (hipertônico) e teste 100 mL e depois 300 mL. Compare Na⁺ e Cl⁻ e olhe pH e AG, e as barras Hipernatremia e Sobrecarga volêmica. Fique com 100 mL e clique em Simular 24 h.\n\nDiscutam em grupo: qual a conduta com o NaCl 3%?",
         targetParams: {},
         validator: (s) => {
-          if (!only(s, "NaCl 3% (hipertônico)")) return { correct: false, feedback: "Deixe apenas NaCl 3% (hipertônico) na prescrição." };
-          const naUp = (s.lastLab?.na ?? 0) > (s.baseLab?.na ?? 0);
-          const clUp = (s.lastLab?.cl ?? 0) > (s.baseLab?.cl ?? 0);
-          return (naUp && clUp) ? { correct: true, feedback: "Na⁺ e Cl⁻ subindo juntos no painel." } : { correct: false, feedback: "Confira a dose — Na⁺ e/ou Cl⁻ ainda não subiram." };
+          if (!only(s, "NaCl 3% (hipertônico)")) return { correct: false, feedback: "Deixe apenas NaCl 3% (hipertônico) na prescrição (remova o NaHCO3 8.4% inicial)." };
+          const dose = findDose(s, "NaCl 3% (hipertônico)") ?? 0;
+          if (dose < 100 || dose > 150) return { correct: false, feedback: "Fique com 100 mL (a dose de uma etapa do bolus) e simule." };
+          return (s.lastLab?.na ?? 0) > (s.baseLab?.na ?? 0) ? { correct: true, feedback: "Na⁺ subindo com a dose de uma etapa." } : { correct: false, feedback: "O Na⁺ ainda não subiu: simule." };
         },
         options: [
-          "O Na⁺ e o Cl⁻ sobem juntos porque a solução se dissocia em partes iguais desses dois íons ao ser infundida — mas, por serem eletricamente neutros entre si, essa dissociação não tem repercussão sobre o equilíbrio ácido-base, afetando apenas a osmolaridade plasmática.",
-          "O Na⁺ e o Cl⁻ sobem juntos porque a solução se dissocia em partes iguais desses dois íons ao ser infundida; o excesso de Cl⁻ compete com o HCO3⁻ pela reabsorção no túbulo renal, elevando secundariamente o HCO3⁻ plasmático e produzindo uma alcalose metabólica leve.",
-          "O Na⁺ e o Cl⁻ sobem juntos porque a solução se dissocia em partes iguais desses dois íons ao ser infundida; como esse Cl⁻ chega em quantidade desproporcional ao HCO3⁻ plasmático, repetir a infusão pode reduzir a diferença Na⁺-Cl⁻ (strong ion difference) e favorecer uma acidose metabólica hiperclorêmica, mesmo com o AG permanecendo normal.",
-          "O Na⁺ sobe pela infusão direta, mas o Cl⁻ sobe por um mecanismo renal independente — a hipernatremia transitória estimula a reabsorção tubular proximal de cloreto — via secundária que não guarda relação com qualquer risco de acidose metabólica associado ao soro hipertônico.",
+          "300 mL de uma vez: é a dose que leva o Na⁺ a 122,6 (+4,6), dentro da meta de 4–6, e a barra de Hipernatremia (35%) pesa pouco diante da convulsão, pois o limite de 8–10 mEq/L em 24 h não é atingido; reavaliar só no dia seguinte, sem fracionar a dose.",
+          "100 mL e reavaliar o Na⁺ só em 24 h: o Na⁺ de 119,5 (+1,5) está longe do limite de 8–10, então não há pressa; a convulsão tende a ceder com a correção lenta, e a barra de Hipernatremia (25%) fica menor do que com 300 mL (35%), sem novas doses.",
+          "100 mL em bolus, reavaliar sintomas e Na⁺ logo depois e repetir até 2 vezes se a convulsão persistir: cada 100 mL sobe cerca de 1,5 e 300 mL sobem 4,6 (122,6), na meta de 4–6; fracionar mantém Hipernatremia (25% → 35%) e Sobrecarga (22% → 30%) sob controle.",
+          "NaCl 3% em infusão contínua lenta, sem bolus: como 100 mL sobem só 1,5 (119,5), uma infusão lenta chegaria ao mesmo Na⁺ final com menos risco (Hipernatremia 25% contra 35%), e é preferível mesmo na convulsão, sem repetir doses nem reavaliar.",
         ],
         correctIndex: 2,
-        explanation: "NaCl 3% contém Na⁺ e Cl⁻ em proporção quase 1:1 (cerca de 513 mEq/L de cada) — por isso, ao infundir a solução, os dois íons sobem juntos no painel pela própria dissociação do sal, não por vias renais independentes. O ponto clinicamente relevante é que o plasma normal tem um Na⁺ bem maior que o Cl⁻ (a diferença de ânions fortes, ou strong ion difference); repor um Cl⁻ em quantidade proporcionalmente maior do que o HCO3⁻ disponível reduz essa diferença, e o resultado é uma acidose metabólica hiperclorêmica com AG normal — não uma alcalose (o Cl⁻ não compete com o HCO3⁻ para elevá-lo, faz o oposto) nem um efeito eletroneutro e irrelevante para o pH. O K⁺ também cai discretamente no painel deste simulador — um efeito dilucional pequeno, sem o mesmo peso clínico do par Na⁺/Cl⁻. Por isso a reposição de sódio na hiponatremia não é só uma questão da quantidade de Na⁺ infundida, mas também da carga de cloreto que vem junto.",
-        reference: "Kellum JA. Crit Care Med 2002",
+        explanation: "No painel, 100 mL de NaCl 3% levam o Na⁺ de 118 a 119,5 (+1,5) e 300 mL a 122,6 (+4,6); o Cl⁻ sobe de 85 a 86,7 e a 90,0 (ainda abaixo de 98: aqui ele corrige uma hipocloremia, não causa hipercloremia) e o pH (7,38) e o AG (≈ 9,6–9,8) não mudam. As barras vão de Hipernatremia 25% e Sobrecarga 22% (100 mL) a 35% e 30% (300 mL): mais volume, mais risco. Com convulsão, a meta é subir 4–6 mEq/L rápido, e isso se faz com 100 mL em bolus (10 min), reavaliando sintomas e Na⁺ a cada dose e repetindo até 2 vezes: 3 × 100 mL ≈ +4,6, na meta e longe do limite de 8–10 em 24 h. 300 mL de uma vez tira a chance de parar quando a convulsão cessar; esperar 24 h com a paciente convulsionando é subtratamento; a infusão contínua lenta é para hiponatremia crônica sem sintomas graves, e não para convulsão.",
+        reference: "Verbalis JG et al. Diagnosis, evaluation, and treatment of hyponatremia: expert panel recommendations. Am J Med 2013;126(10 Suppl 1):S1-42",
       },
       {
         type: "adjust",
-        question: "Com NaCl 3% selecionado, ajuste a dose e confira no painel a magnitude da subida do Na⁺ ao longo de 24h.\n\nQual o limite máximo seguro de correção de Na⁺ em 24h, e qual a complicação da correção excessivamente rápida?",
+        context: "Onde fica cada coisa: seletor de fármaco e deslizador 'Dose' no painel 'Intervenção farmacológica' (NaCl 0.9% em mL EV: 250 a 2000). Veja Na⁺ e Cl⁻ nos cartões de 'Eletrólitos'. O simulador NÃO modela a urina: a osmolaridade urinária (650 mOsm/kg) e a água corporal vêm dos dados do caso, no cartão da paciente.",
+        question: "No Caso 2 (Maria Luiza), o NaCl 0,9% foi o tratamento. Aqui o residente de Teresa pensa: 'o sódio está em 118; soro fisiológico é isotônico e seguro'.\n\nDeixe apenas NaCl 0.9% com 1000 mL, clique em Simular 24 h e leia Na⁺ e Cl⁻. Compare com o NaCl 3% (100 mL) do desafio anterior. Depois faça a conta com os dados do caso: 1 L de NaCl 0,9% tem 308 mOsm; a urina de Teresa tem 650 mOsm/kg. Quanta urina é preciso para excretar 308 mOsm, e quanta água livre sobra de 1 L? Com ACT = 0,45 × 55 = 24,75 L, estime Na⁺ ≈ 118 × 24,75 / (24,75 + água retida).\n\nDiscutam em grupo: o que o painel mostra e o que o cálculo mostra?",
         targetParams: {},
         validator: (s) => {
-          if (!only(s, "NaCl 3% (hipertônico)")) return { correct: false, feedback: "Deixe apenas NaCl 3% (hipertônico) na prescrição." };
-          const delta = (s.lastLab?.na ?? 0) - (s.baseLab?.na ?? 0);
-          return (delta > 0 && delta <= 10) ? { correct: true, feedback: `Correção de ${delta.toFixed(1)} mEq/L em 24h — dentro do limite seguro.` } : { correct: false, feedback: "Confira o painel após a simulação rodar." };
+          if (!only(s, "NaCl 0.9%")) return { correct: false, feedback: "Deixe apenas NaCl 0.9% na prescrição (remova o NaHCO3 8.4% inicial)." };
+          if ((findDose(s, "NaCl 0.9%") ?? 0) < 1000) return { correct: false, feedback: "Use NaCl 0.9% com 1000 mL (1 L) para a conta ficar direta." };
+          return (s.lastLab?.na ?? 0) > (s.baseLab?.na ?? 0) ? { correct: true, feedback: "O painel mostra o Na⁺ subindo um pouco; agora compare com a conta da urina." } : { correct: false, feedback: "Simule para ler o Na⁺." };
         },
         options: [
-          "Não há limite estabelecido — quanto mais rápida a correção do sódio, menor o risco neurológico, já que os sintomas agudos (convulsão, coma) só regridem por completo quando a natremia é normalizada o quanto antes.",
-          "O limite seguro é de aproximadamente 30 mEq/L em 24h, já que o cérebro se adapta rapidamente às mudanças osmóticas quando a hiponatremia é sintomática e de instalação aguda, como neste caso.",
-          "O limite seguro costuma ficar entre 8 e 10 mEq/L em 24h; ultrapassá-lo pode causar mielinólise pontina osmótica — desmielinização da ponte cerebral com quadriplegia e disartria, mas consciência preservada.",
-          "A correção rápida do sódio tem como única consequência relevante uma cefaleia transitória nas primeiras horas, sem risco neurológico permanente associado à velocidade de correção utilizada.",
+          "O painel sobe (118 → 119,6) porque não modela a urina; com 650 mOsm/kg, 1 L (308 mOsm) sai em cerca de 0,47 L de urina e retém cerca de 0,53 L de água livre, o que leva o Na⁺ a cerca de 115,5: o 0,9% piora a hiponatremia aqui, ao contrário do Caso 2.",
+          "O painel sobe (118 → 119,6) e o cálculo confirma: 1 L (308 mOsm) é excretado em cerca de 0,47 L de urina sem reter água livre, então o Na⁺ sobe cerca de 1,6 e o 0,9% é uma opção segura em Teresa, como foi no Caso 2, desde que o volume seja ajustado ao peso.",
+          "O painel sobe (118 → 119,6), mas o cálculo mostra queda do Na⁺ para cerca de 115,5 porque o 0,9% causa edema e sobrecarga de volume que diluem o sódio no plasma; é esse excesso de volume, e não o ADH, que piora a hiponatremia, e a restrição de volume o evitaria.",
+          "O painel sobe (118 → 119,6), mas o cálculo mostra queda do Na⁺ para cerca de 115,5 porque o excesso de Cl⁻ do 0,9% (154 mEq/L) provoca acidose hiperclorêmica que reduz o Na⁺ sérico; trocar por Ringer lactato resolveria, e o problema não depende da urina.",
         ],
-        correctIndex: 2,
-        explanation: "Regra de ouro: correção ≤8-10 mEq/L em 24h (≤6-8 se alto risco: alcoolismo, desnutrição, hipocalemia, Na <105). A mielinólise pontina osmótica (síndrome de desmielinização osmótica) ocorre por desidratação osmótica dos oligodendrócitos quando o Na⁺ sobe rápido demais; os sintomas costumam aparecer 2-6 dias após a correção, não imediatamente. Corrigir 'o quanto antes' não é mais seguro — mesmo em quadros sintomáticos agudos, o alvo é elevar o Na⁺ o suficiente para cessar os sintomas (4-6 mEq/L) e então desacelerar. Fórmula de Adrogue-Madias: ΔNa = (Na infusão − Na paciente) / (ACT + 1).",
-        reference: "Sterns RH. NEJM 2015",
+        correctIndex: 0,
+        explanation: "No painel, 1 L de NaCl 0,9% leva o Na⁺ a 119,6 e o Cl⁻ a 87,4, mas o simulador não modela o ADH nem a urina. Com os dados do caso: 308 mOsm ÷ 650 mOsm/kg ≈ 0,47 L de urina; sobram ≈ 0,53 L de água livre retida; Na⁺ ≈ 118 × 24,75 ÷ (24,75 + 0,53) ≈ 115,5. Quando a osmolaridade urinária (650) é maior que a da solução (308), o rim excreta o soluto em menos água do que a infundida e retém o resto: o 0,9% piora a hiponatremia na SIADH. No Caso 2 (hipovolemia, ADH apropriado, urina diluída ao repor volume) a lógica é outra: o NaCl 0,9% corrige o volume e a alcalose. Não é edema (a paciente é euvolêmica) nem acidose hiperclorêmica que baixam o Na⁺: é a água livre retida pelo ADH. Soro hipertônico (1026 mOsm/L) é o que garante perda líquida de água livre. Estimativa grosseira: assume que todo o soluto é excretado e ignora o K⁺.",
+        reference: "Sterns RH. Disorders of plasma sodium: causes, consequences, and correction. N Engl J Med 2015;372:55-65",
       },
       {
         type: "mcq",
-        question: "A paciente tem osmolaridade sérica 255 mOsm/kg (baixa) e urina 650 mOsm/kg (concentrada). Na urinário 85 mEq/L — dados não modelados neste simulador, apenas no enunciado do caso.\n\nPor que na SIADH a urina está inapropriadamente concentrada?",
+        context: "Dados do caso: Na⁺ 118; peso 55 kg, mulher de 68 anos (ACT = 0,45 × peso = 24,75 L); NaCl 3% tem 513 mEq/L de Na⁺. Adrogué-Madias: ΔNa por litro = (Na⁺ da solução − Na⁺ do paciente) / (ACT + 1).",
+        question: "Planejem a correção de Teresa: aplique Adrogué-Madias para 3 doses de 100 mL (300 mL no total) de NaCl 3% e calcule quanto o Na⁺ sobe e qual a margem que sobra até o limite de 8 mEq/L em 24 h.\n\nDiscutam em grupo: qual conclusão está correta?",
         options: [
-          "Porque o ADH está sendo secretado de forma independente da osmolaridade sérica, mantendo os canais de aquaporina-2 abertos no ducto coletor; o rim reabsorve água livre em excesso, diluindo o plasma mas concentrando a urina que resta.",
-          "Porque a SIADH causa desidratação severa por perda extrarrenal de volume, e é essa contração do volume circulante — não um efeito hormonal renal — que concentra secundariamente a urina remanescente.",
-          "Porque a SIADH reduz diretamente a taxa de filtração glomerular, diminuindo o volume de urina produzido e, por consequência matemática, aumentando a concentração de solutos na urina remanescente.",
-          "Porque o sódio urinário elevado satura os transportadores tubulares de reabsorção, forçando a água a ser retida passivamente junto ao excesso de sódio filtrado, concentrando a urina resultante.",
+          "ΔNa = (513 − 118)/(33 + 1) = 11,6 por litro, usando ACT de 0,6 × 55 = 33 L; 300 mL sobem 3,5 (Na⁺ 121,5), abaixo da meta de 4–6, e restam 4,5 mEq/L até o limite de 8, então é preciso mais NaCl 3% para atingir a meta na paciente.",
+          "ΔNa = (513 − 118)/(24,75 + 1) = 15,3 por litro; 300 mL sobem 4,6 (Na⁺ 122,6), dentro da meta de 4–6, e restam 3,4 mEq/L até o limite de 8 em 24 h (Na⁺ 126): é a margem para o resto do dia, inclusive para a diurese de água livre se o ADH cair.",
+          "ΔNa = (513 − 118)/(24,75 + 1) = 15,3 por litro, e esse valor vale para cada dose de 100 mL: três doses sobem 46 mEq/L, muito acima do limite de 8 em 24 h, então só uma dose de 100 mL pode ser dada, mesmo com a convulsão em curso, e as demais ficam suspensas.",
+          "ΔNa = (513 − 118)/(24,75 + 1) = 15,3 por litro; 300 mL sobem 4,6 (Na⁺ 122,6), mas como o objetivo é normalizar o sódio (135), a margem é de 12,4 mEq/L e a infusão deve continuar até 135 antes de suspender, inclusive dentro das primeiras 24 h.",
         ],
-        correctIndex: 0,
-        explanation: "SIADH: ADH elevado (secretado sem relação com a osmolaridade sérica) → aquaporina-2 inserida na membrana luminal do ducto coletor → reabsorção de água livre → urina concentrada (>100 mOsm/kg, geralmente >300) e plasma diluído. A SIADH classicamente cursa com EUvolemia (não desidratação) — a paciente não está hipovolêmica. Também não há redução direta da TFG nem um mecanismo de 'saturação' de transportadores pelo sódio urinário — o determinante é a ação do ADH sobre a aquaporina-2. Critérios diagnósticos: (1) hiponatremia hipotônica, (2) euvolemia, (3) osmolaridade urinária >100, (4) Na urinário >40, (5) excluir hipotireoidismo e insuficiência adrenal.",
-        reference: "Ellison DH, Berl T. NEJM 2007",
+        correctIndex: 1,
+        explanation: "ACT = 0,45 × 55 = 24,75 L (mulher idosa; usar 0,6 superestima a água e subestima o ganho: 3,5 em vez de 4,6). ΔNa/L = (513 − 118) / (24,75 + 1) = 15,3 mEq/L por litro infundido; 300 mL = 0,3 L → 4,6 mEq/L (Na⁺ 122,6), exatamente o que o simulador mostra com 300 mL. A meta de 4–6 mEq/L é atingida; o limite de 8 mEq/L em 24 h (Na⁺ 126) deixa 3,4 mEq/L de margem. A margem importa porque, se o estímulo do ADH cessar (pós-operatório, a causa pode ser transitória), a diurese aquosa faz o Na⁺ subir sozinho. O ΔNa de 15,3 é por LITRO, não por dose de 100 mL; e o objetivo da fase aguda é parar a convulsão (4–6 mEq/L), não normalizar o Na⁺ (135) em 24 h.",
+        reference: "Adrogué HJ, Madias NE. Hyponatremia. N Engl J Med 2000;342:1581-9",
       },
       {
         type: "adjust",
-        question: "Deixe apenas NaCl 0.9% na prescrição (em vez de NaCl 3%). Neste simulador simplificado o Na⁺ ainda sobe um pouco — na fisiologia real, com urina mais concentrada que o soro infundido, o efeito líquido pode ser QUEDA do Na⁺.\n\nPor que o NaCl 0.9% pode PIORAR a hiponatremia na SIADH real?",
+        context: "Onde fica cada coisa: seletor de fármaco e deslizador 'Dose' no painel 'Intervenção farmacológica'; '+ Adicionar fármaco' inclui o segundo. Veja Na⁺, K⁺ (linha de 3,5 no gráfico 'Eletrólitos: Na⁺ e K⁺') e Mg²⁺ nos cartões de 'Eletrólitos', e as barras 'Hipotensão' e 'Hipernatremia' em 'Risco de efeitos adversos (%)'. Furosemida em mg EV; NaCl 3% em mL.",
+        question: "Um colega lembra que na SIADH 'a furosemida ajuda a eliminar água livre' e quer associá-la ao NaCl 3% de Teresa.\n\nTeste: (1) apenas NaCl 3% (hipertônico) com 300 mL; (2) NaCl 3% com 300 mL + Furosemida com 20 mg. Compare Na⁺, K⁺ (basal 3,8) e Mg²⁺, e as barras Hipotensão e Hipernatremia. Deixe os dois fármacos selecionados e clique em Simular 24 h.\n\nDiscutam em grupo: o que o painel mostra e qual a conduta na fase aguda, com a convulsão?",
         targetParams: {},
-        validator: (s) => only(s, "NaCl 0.9%") ? { correct: true, feedback: "NaCl 0.9% isolado selecionado — compare com o NaCl 3% do desafio anterior." } : { correct: false, feedback: "Deixe apenas NaCl 0.9% na prescrição." },
+        validator: (s) => {
+          const drugs: string[] = s.drugs || [];
+          if (!drugs.includes("NaCl 3% (hipertônico)") || !drugs.includes("Furosemida")) return { correct: false, feedback: "Deixe NaCl 3% (hipertônico) e Furosemida juntos na prescrição." };
+          if ((findDose(s, "NaCl 3% (hipertônico)") ?? 0) < 300) return { correct: false, feedback: "Use NaCl 3% com 300 mL para comparar com o teste isolado." };
+          return (s.lastLab?.k ?? 99) < 3.5 ? { correct: true, feedback: "K⁺ abaixo de 3,5 com a furosemida." } : { correct: false, feedback: "O K⁺ ainda não cruzou 3,5: confira a furosemida." };
+        },
         options: [
-          "Porque, com a urina mais concentrada que o soro infundido (>308 mOsm/kg), o rim excreta o Na⁺ e o Cl⁻ da solução mas retém a água livre por ação do ADH — o resultado líquido é ganho de água livre, piorando a hiponatremia.",
-          "Porque o NaCl 0.9% é diretamente tóxico para o epitélio tubular renal na SIADH, causando uma lesão renal aguda que reduz ainda mais a capacidade do rim de excretar sódio.",
-          "Porque a quantidade de sódio infundida no NaCl 0.9% excede a capacidade máxima de processamento renal neste contexto, fazendo o excesso de sódio ser eliminado junto com sódio corporal já existente.",
-          "Porque o NaCl 0.9% desencadeia edema pulmonar hidrostático na maioria dos pacientes com SIADH, e é essa sobrecarga pulmonar — não um efeito sobre a natremia — que agrava o quadro clínico.",
+          "Associar: a queda do Na⁺ (120,7, contra 122,6 só com NaCl 3%) é pequena e compensada pela excreção de água livre, que o simulador não modela; o K⁺ de 3,1 se corrige depois, então a associação é a conduta de escolha enquanto a convulsão persiste.",
+          "Não associar por causa da hipotensão (11%), principal risco do painel; o K⁺ de 3,1 e a queda do Na⁺ (120,7 contra 122,6) são variações pequenas, sem peso para a velocidade de correção do sódio ou para o risco de desmielinização osmótica.",
+          "Não associar porque a furosemida tem efeito contrário ao desejado na SIADH: o Na⁺ cai (120,7 contra 122,6) e o K⁺ vai a 3,1; por isso ela deve ser evitada em qualquer esquema da SIADH, inclusive com sal ou depois de cessada a convulsão.",
+          "Não associar na fase aguda: o Na⁺ sobe menos (120,7 contra 122,6) e o K⁺ vai a 3,1, abaixo de 3,5, fator de risco para desmielinização; o painel mostra só o lado natriurético, então a furosemida (com sal e K⁺) fica para depois, se necessária.",
         ],
-        correctIndex: 0,
-        explanation: "NaCl 0.9% tem osmolaridade de 308 mOsm/L. Se a osmolaridade urinária for maior que isso (como costuma ocorrer na SIADH), o rim concentra a urina mais do que o soro infundido: cada litro de NaCl 0.9% gera um ganho líquido de água livre, piorando a hiponatremia. NaCl 3% (1026 mOsm/L) é sempre hiperosmolar em relação à urina, garantindo perda de água livre. O NaCl 0.9% não é tóxico ao túbulo renal, não 'satura' uma capacidade de processamento de sódio, e não causa edema pulmonar na maioria dos pacientes com SIADH nas doses habituais — o problema é especificamente osmótico/hidroeletrolítico, não uma lesão direta. Alternativas reais: restrição hídrica (<800 mL/dia) + eventualmente furosemida (reduz a concentração urinária).",
-        reference: "Sterns RH. NEJM 2015",
+        correctIndex: 3,
+        explanation: "No painel, NaCl 3% 300 mL sozinho leva Na⁺ a 122,6 e K⁺ a 3,6; com Furosemida 20 mg, o Na⁺ fica em 120,7 (+2,7 em vez de +4,6), o K⁺ cai a 3,1 (abaixo de 3,5), o Mg²⁺ a 1,7 e a barra Hipotensão sobe a 11%. A furosemida sozinha leva o Na⁺ a 116,1: o simulador só enxerga a natriurese, não o benefício que ela traz ao reduzir a osmolaridade urinária (que ele não modela). Por isso, na convulsão, a conduta é NaCl 3% em bolus sem associação: o objetivo (4–6 mEq/L) já é atingido por ele, e o K⁺ baixo é fator de risco para desmielinização osmótica e para correção rápida demais. Furosemida + sal oral + K⁺ é estratégia para a fase crônica, com K⁺ monitorado. A hipotensão (11%) existe mas não é o argumento principal; descartar a furosemida em toda a SIADH ignora o seu papel real na fase crônica.",
+        reference: "Spasovski G et al. Clinical practice guideline on diagnosis and treatment of hyponatraemia. Nephrol Dial Transplant 2014;29(Suppl 2):i1-39",
       },
       {
         type: "mcq",
-        question: "A paciente é pós-operatória neurocirúrgica.\n\nQual o mecanismo mais comum de SIADH no pós-operatório neurocirúrgico?",
+        question: "No 3º pós-operatório de meningioma, Teresa tem Na⁺ 118, osmolaridade sérica 255, osmolaridade urinária 650 mOsm/kg e Na⁺ urinário 85 mEq/L. Ao exame: PA 130 × 80 mmHg, FC 76, mucosas úmidas e sem edema. A residente diz: 'neurocirurgia com hiponatremia e Na⁺ urinário alto é perda cerebral de sal; vou hidratar com NaCl 0,9%'.\n\nDiscutam em grupo: qual dado do caso separa SIADH de perda cerebral de sal, e qual a conduta?",
         options: [
-          "A manipulação cirúrgica do eixo hipotálamo-neuro-hipófise libera ADH armazenado (SIADH transitória) ou a inflamação pós-operatória altera o osmostato hipotalâmico; o quadro costuma ser transitório, durando dias a semanas.",
-          "A perda de sangue intraoperatória estimula diretamente a secreção de ADH como resposta compensatória à hipovolemia, sendo esse aumento hormonal desproporcional a causa da SIADH observada.",
-          "O uso excessivo de manitol no intraoperatório satura os receptores renais de ADH, fazendo com que o rim responda de forma exagerada a níveis hormonais normais de vasopressina.",
-          "A insuficiência adrenal aguda desencadeada pelo estresse anestésico da cirurgia reduz o cortisol circulante, e é essa queda hormonal — não um efeito sobre o ADH — que causa a retenção de água livre observada.",
+          "O estado volêmico: PA 130 × 80, FC 76, mucosas úmidas e sem edema indicam euvolemia, que sustenta SIADH (ADH sem estímulo osmótico); na perda cerebral de sal haveria hipovolemia, tratada com NaCl 0,9%; aqui, NaCl 3% pela convulsão e depois restrição hídrica.",
+          "O Na⁺ urinário de 85 mEq/L: na SIADH ele seria baixo, e o valor alto indica perda cerebral de sal; PA 130 × 80 e ausência de edema não distinguem as duas; a conduta é hidratar com NaCl 0,9% e acompanhar o balanço hídrico, sem restringir água na paciente.",
+          "A osmolaridade urinária de 650 mOsm/kg: só aparece na perda cerebral de sal, por reabsorção de água; na SIADH a urina estaria diluída; a euvolemia ao exame não distingue as duas; a conduta é NaCl 0,9% associado a fludrocortisona e acompanhar o Na⁺ a cada 6 h.",
+          "O dia do pós-operatório: Na⁺ baixo no 3º dia após neurocirurgia indica perda cerebral de sal, e SIADH só ocorre depois do 7º dia; exame físico e Na⁺ urinário (85) não distinguem as duas; a conduta é NaCl 0,9% por 24 h e reavaliar o Na⁺ ao final desse período.",
         ],
         correctIndex: 0,
-        explanation: "SIADH pós-neurocirúrgica: a manipulação do eixo hipotálamo-neuro-hipofisário libera ADH pré-formado de forma não regulada, ou a inflamação local altera o osmostato hipotalâmico. Padrão bifásico possível em alguns casos: diabetes insipidus transitório (dias 1-3) seguido de SIADH (dias 4-10), com resolução ou DI permanente. A perda sanguínea intraoperatória, quando causa liberação de ADH, é por hipovolemia verdadeira (mecanismo apropriado, não SIADH); manitol não satura receptores de ADH; e insuficiência adrenal aguda, embora possa causar hiponatremia por outro mecanismo (perda de sal, não retenção pura de água), não é o mecanismo mais comum nesse contexto pós-cirúrgico. Monitorar Na⁺ sérico a cada 6h no pós-operatório.",
-        reference: "Harrison's Cap. 49",
+        explanation: "Na⁺ urinário alto (85) e urina concentrada (650) ocorrem nas duas síndromes: não distinguem. O que separa é o volume: euvolemia (PA e FC normais, mucosas úmidas, sem edema) → SIADH; hipovolemia (hipotensão, taquicardia, hematócrito e ureia altos) → perda cerebral de sal, tratada com reposição de volume e sal (NaCl 0,9%, às vezes fludrocortisona). Tratar SIADH com NaCl 0,9% piora o Na⁺ (no Desafio 2, Na⁺ ≈ 115,5). A SIADH pós-neurocirúrgica costuma aparecer entre o 3º e o 10º dia e pode ser transitória: por isso a margem de correção do desafio anterior importa. Conduta aqui: NaCl 3% em bolus pela convulsão, depois restrição hídrica (< 800 mL/dia) e acompanhar Na⁺ a cada 2–4 h na fase aguda.",
+        reference: "Spasovski G et al. Clinical practice guideline on diagnosis and treatment of hyponatraemia. Nephrol Dial Transplant 2014;29(Suppl 2):i1-39",
       },
       {
         type: "mcq",
-        question: "Se a correção ultrapassou o limite (Na⁺ subiu 12 mEq em 18h), o que fazer?\n\nConsidere que a paciente está assintomática após a correção.",
+        question: "Após 3 doses de NaCl 3%, a convulsão cessou e o Na⁺ de Teresa chegou a 130 mEq/L, 12 a mais que o basal (118) em 18 h. A osmolaridade urinária caiu para 120 mOsm/kg e a diurese é de 300 mL/h (o ADH 'desligou'). Teresa está assintomática.\n\nDiscutam em grupo: qual a conduta?",
         options: [
-          "Rebaixamento terapêutico (relowering): infundir água livre (glicose 5% EV) e/ou desmopressina (dDAVP) para reduzir o Na⁺ de volta e respeitar o limite de 8-10 mEq/24h — essa estratégia previne a mielinólise pontina osmótica.",
-          "Nada precisa ser feito, já que a correção já ocorreu e não é possível reverter o Na⁺ para um valor mais baixo uma vez que ele já subiu além do limite recomendado nas primeiras horas.",
-          "Administrar mais NaCl 3% para estabilizar definitivamente o novo nível de sódio alcançado, evitando flutuações adicionais que poderiam ser ainda mais prejudiciais ao sistema nervoso central.",
-          "Iniciar hemodiálise de urgência para remover o excesso de sódio da circulação de forma controlada e imediata, normalizando rapidamente a natremia para dentro da faixa de referência.",
+          "Suspender o NaCl 3% e observar: sem mais sal, o Na⁺ para de subir sozinho; com a paciente assintomática e já acima de 8–10 em 24 h, reverter o Na⁺ não traz benefício, e o controle pode ser feito a cada 12 h, até o dia seguinte.",
+          "Restrição hídrica rigorosa e furosemida: reduzem a diurese e impedem nova subida do Na⁺ sem precisar de água livre; com Na⁺ a cada 6 h, a correção volta ao limite de 8–10 em 24 h, sem necessidade de desmopressina ou de glicose EV.",
+          "Relowering: glicose 5% EV (água livre) e desmopressina 2 mcg EV, com Na⁺ de 1 em 1–2 h, para voltar a ≤ 126 (limite de 8 mEq/L): com urina diluída (120 mOsm/kg) e diurese de 300 mL/h o Na⁺ continuaria subindo, e a mielinólise pode surgir dias depois.",
+          "Glicose 5% EV e desmopressina 2 mcg EV, mas com Na⁺ só a cada 24 h: o objetivo é voltar a ≤ 126, e a urina diluída (120 mOsm/kg) com diurese de 300 mL/h tende a subir mais o Na⁺; o controle diário basta porque a paciente está assintomática e a causa é transitória.",
         ],
-        correctIndex: 0,
-        explanation: "Se detectada correção excessiva: (1) dDAVP 2 mcg EV a cada 8h (mimetiza o ADH e retém água), (2) glicose 5% EV (repõe água livre), (3) suspender o NaCl. Objetivo: trazer o Na⁺ de volta para dentro do limite seguro (8-10 mEq/24h), mesmo que a paciente esteja assintomática — a mielinólise pode se manifestar dias depois. Essa estratégia proativa de relowering reduziu bastante a incidência de mielinólise nos últimos anos. Reverter é possível e recomendado; mais NaCl 3% e diálise de urgência não são as condutas indicadas neste cenário.",
-        reference: "Sterns RH. NEJM 2015",
+        correctIndex: 2,
+        explanation: "Na⁺ 118 → 130 em 18 h (+12) ultrapassa o limite de 8–10 em 24 h. A urina diluída (120 mOsm/kg) com diurese de 300 mL/h mostra que o ADH desligou: o rim elimina água livre e o Na⁺ continua subindo mesmo sem mais NaCl 3%. Por isso 'suspender e observar' não basta (opção 1) e restringir água/furosemida piora a perda de água livre (opção 2). A conduta é o relowering: repor água livre (glicose 5% EV) e/ou desmopressina 2 mcg EV (a cada 6–8 h) para devolver o Na⁺ a ≤ 126 (118 + 8), com Na⁺ a cada 1–2 h, pois a mielinólise pontina aparece 2–6 dias depois, mesmo com a paciente assintomática. Controle diário (opção 4) acompanha o dano, não o evita.",
+        reference: "Sterns RH. Disorders of plasma sodium: causes, consequences, and correction. N Engl J Med 2015;372:55-65",
       },
     ],
   ];
