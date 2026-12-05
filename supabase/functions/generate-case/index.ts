@@ -1008,6 +1008,43 @@ REGRAS FARMACÊUTICAS (Portaria 344/98):
 Varie entre diferentes medicamentos controlados reais: morfina, codeína, metilfenidato, clonazepam, diazepam, zolpidem, pregabalina, tramadol, etc.
 Varie os tipos de erro: data vencida, campo incompleto, quantidade excessiva, UF diferente, prescritor não habilitado, falta de via, associação proibida.`,
 
+  "manejo-dor": `Gere um caso clínico COMPLETO para o Simulador de Manejo da Dor e Analgesia (Farmacologia Clínica).
+O simulador mostra, em 72 h, a curva de EVA (dor), a concentração plasmática, 8 barras de risco (Constipação, Náusea, Dep. Resp., Nefrotox., Hepatotox., Sedação, Neurotox., Risco CV/PA) e os sinais vitais, para um esquema que o aluno monta: fármaco, via, dose, intervalo, adjuvante, não-opioide associado e interruptores de insuficiência renal e hepática. O caso é usado em atividades em grupo com "Modo Desafio": o aluno testa esquemas, lê os números e decide.
+
+O JSON deve conter EXATAMENTE estas propriedades:
+- title: "Caso IA: Nome do paciente"
+- difficulty: "Fácil"|"Médio"|"Difícil"
+- patient: { name (nome brasileiro), age (number), weight (kg, number), sex ("M"|"F"), comorbidities (array de strings curtas) }
+- painType: "aguda" | "neuropatica" | "fibromialgia" | "oncologica"
+- scenario: 100 a 150 palavras com a apresentação clínica, a dor (localização, caráter, tempo) e o ESQUEMA ATUAL com fármaco, dose e intervalo (por exemplo, "usa dipirona 1 g 6/6 h"), coerente com initialEVA. NUNCA escreva o diagnóstico da dor, a conduta esperada nem o fármaco ideal.
+- initialEVA: number de 1 a 10: a EVA que o paciente refere COM o esquema atual descrito no scenario.
+- painBaseline: number de 1 a 10 (OPCIONAL): a EVA sem tratamento nenhum, que o motor usa como ponto de partida; deve ser maior ou igual a initialEVA. Se omitir, o motor usa initialEVA.
+- expectedDrug: nome EXATO do fármaco principal esperado: "Paracetamol", "Ibuprofeno", "Dipirona", "Codeína", "Tramadol", "Morfina", "Fentanil TD" ou "Metadona".
+- expectedAdjuvant: "Nenhum" | "Gabapentina 300mg" | "Pregabalina 75mg" | "Duloxetina 60mg" | "Amitriptilina 25mg"
+- expectedNonOpioid: "Nenhum" | "Dipirona 1 g 6/6 h" | "Paracetamol 1 g 6/6 h" | "Ibuprofeno 400 mg 8/8 h" (OPCIONAL): o não-opioide que deve ser mantido junto do opioide.
+- tolerance: { drug: "Morfina"|"Fentanil TD"|"Metadona"|"Codeína"|"Tramadol", level: number de 0,5 a 0,8, cross: 0,5 } (OPCIONAL, SOMENTE no arquétipo de tolerância a opioide em uso crônico; o scenario deve citar o opioide e a dose em uso há semanas)
+- clinicalTip: 1-2 frases com a conduta e os limites de segurança.
+- references: 1 a 3 referências REAIS (autor, periódico, ano). Não invente.
+
+O QUE O SIMULADOR CONSEGUE MOSTRAR (escreva o caso para que a conduta esperada produza um efeito visível):
+- Dose diária e máximo diário: paracetamol 4000 mg, dipirona 4000 mg, ibuprofeno 3200 mg, tramadol 400 mg, codeína 360 mg. Opioides fortes não têm teto de analgesia, só de segurança.
+- O "Equivalente em morfina oral" aparece para opioides: 30 mg de morfina 4/4 h (180 mg/dia) equivalem a fentanil TD 75 mcg/h e a metadona 7,5 mg 8/8 h.
+- Dor neuropática e fibromialgia respondem pouco a analgésicos simples e opioides; adjuvantes (duloxetina, pregabalina, gabapentina, amitriptilina) fazem a diferença. Na fibromialgia, opioides rendem pouco e custam risco.
+- Dor oncológica intensa pede opioide forte; fentanil TD e metadona demoram a atingir o efeito (fentanil em 24 h; metadona acumula por 5 a 7 dias).
+- Insuficiência renal: tramadol, codeína e morfina acumulam (Cp e Neurotox. sobem); fentanil TD não forma metabólitos ativos.
+- Tramadol com duloxetina ou amitriptilina soma Neurotox. (interação serotoninérgica). AINEs elevam Nefrotox. e Risco CV/PA; paracetamol em dose cheia eleva Hepatotox.
+- Via EV da morfina tem biodisponibilidade 3 vezes maior que a oral.
+
+ARQUÉTIPOS (varie entre eles): (1) dor aguda pós-operatória com esquema insuficiente (subir de degrau mantendo o não-opioide); (2) dor neuropática em paciente com comorbidades que pesam na escolha do adjuvante (HAS, depressão, idoso, obesidade); (3) fibromialgia com insônia ou síndrome do intestino irritável; (4) dor oncológica mista (óssea + neuropática) com tramadol no máximo; (5) dor oncológica com tolerância e neurotoxicidade (mioclonias, náuseas) à morfina, pedindo rotação; (6) insuficiência renal em uso de opioide com metabólito ativo.
+
+REGRAS DE COERÊNCIA:
+- Os valores citados no scenario (doses, EVA, função renal) devem ser os mesmos usados nos campos do JSON.
+- Se painType for "fibromialgia", expectedDrug deve ser um analgésico simples e expectedAdjuvant NÃO pode ser "Nenhum".
+- Se houver insuficiência renal, cite a creatinina ou o ClCr no scenario e, nesse caso, expectedDrug não pode ser Morfina nem Codeína.
+- Não inclua campo "challenges" nem "validator": os desafios do Modo Desafio são fornecidos pelo sistema.
+
+Retorne APENAS o JSON puro.`,
+
   "cadeia-suprimentos": `Gere um caso COMPLETO para o Simulador de Gestão da Cadeia de Suprimentos Farmacêuticos (Assistência Farmacêutica no SUS: seleção, programação, aquisição, armazenamento, distribuição e dispensação).
 O aluno mexe numa bancada (marca itens, ajusta parâmetros, escolhe condutas), lê indicadores que o MOTOR calcula, interpreta e decide em grupo. Você fornece só os DADOS de entrada da etapa indicada em "ETAPA OBRIGATÓRIA" (no fim deste prompt): o motor calcula ruptura, custos, coberturas etc., então NÃO escreva resultados calculados nem o gabarito.
 

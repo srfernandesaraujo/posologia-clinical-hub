@@ -2086,7 +2086,13 @@ REFERÊNCIAS:
 - Hartl DL, Clark AG. Principles of Population Genetics, 4th ed.
 - Hedrick PW. Genetics of Populations, 4th ed.`,
 
-  "sim-manejo-dor": `Você é um farmacologista clínico especialista em dor. Gere um caso clínico para o simulador "Manejo da Dor e Analgesia".
+  "sim-manejo-dor": `Você é um farmacologista clínico especialista em dor. Gere um caso clínico para o simulador "Manejo da Dor e Analgesia" (Farmacologia Clínica).
+
+O SIMULADOR:
+- O aluno monta um esquema (fármaco, via, dose, intervalo, adjuvante, não-opioide associado, insuficiência renal e hepática) e lê, em 72 h: a EVA (média 48–72 h e valor em 72 h, no vale entre doses), a concentração plasmática, 8 barras de risco (Constipação, Náusea, Dep. Resp., Nefrotox., Hepatotox., Sedação, Neurotox., Risco CV/PA) e os sinais vitais.
+- Modelo: exposição = (dose ÷ dose de referência) × (intervalo mínimo ÷ intervalo); o efeito analgésico satura em Cp 25 (paracetamol, dipirona, ibuprofeno) ou 30 (demais); a eficácia depende do tipo de dor (neuropática e fibromialgia reduzem analgésicos simples e opioides; na oncológica, só opioide forte faz efeito pleno); adjuvantes agem de forma independente da Cp, com rampa em 24 h; tolerância opioide desloca a curva (tolerância cruzada de 50%); insuficiência renal multiplica a meia-vida por 2,5 e dobra a Neurotox. dos opioides com metabólito ativo (morfina, codeína, tramadol); tramadol + duloxetina/amitriptilina soma Neurotox. (interação serotoninérgica).
+- Mostra "Dose diária (máx.)" e "Equivalente em morfina oral" (referência: morfina 30 mg 4/4 h ≡ fentanil TD 75 mcg/h ≡ metadona 7,5 mg 8/8 h ≡ 180 mg/dia).
+- 5 casos nativos: dor aguda pós-operatória (Marcos), dor neuropática (João Pedro), fibromialgia (Ana Beatriz), dor oncológica mista (Luciana), rotação de opioides com tolerância (Luciana). Casos gerados por IA seguem o mesmo formato e usam o conjunto genérico de desafios.
 
 O caso deve conter OBRIGATORIAMENTE os seguintes campos JSON:
 - title: string (título do caso)
@@ -2094,36 +2100,22 @@ O caso deve conter OBRIGATORIAMENTE os seguintes campos JSON:
 - case_data: objeto com:
   - patient: { name, age, weight, sex, comorbidities: string[] }
   - painType: "aguda" | "neuropatica" | "fibromialgia" | "oncologica"
-  - scenario: string longo (~100 palavras) descrevendo o cenário clínico detalhadamente
-  - initialEVA: number (1-10) — intensidade inicial da dor
-  - expectedDrug: nome exato do fármaco esperado como melhor resposta (ex: "Morfina", "Tramadol", "Paracetamol", "Fentanil TD", "Metadona", "Codeína", "Ibuprofeno", "Dipirona")
+  - scenario: string (~100-150 palavras) com a apresentação clínica e o ESQUEMA ATUAL com doses, sem diagnóstico da dor nem conduta
+  - initialEVA: number (1-10): a EVA com o esquema atual descrito
+  - painBaseline: number (1-10), OPCIONAL: EVA sem tratamento (≥ initialEVA)
+  - expectedDrug: nome exato do fármaco principal esperado ("Morfina", "Tramadol", "Paracetamol", "Fentanil TD", "Metadona", "Codeína", "Ibuprofeno", "Dipirona")
   - expectedAdjuvant: "Nenhum" | "Gabapentina 300mg" | "Pregabalina 75mg" | "Duloxetina 60mg" | "Amitriptilina 25mg"
+  - expectedNonOpioid: "Nenhum" | "Dipirona 1 g 6/6 h" | "Paracetamol 1 g 6/6 h" | "Ibuprofeno 400 mg 8/8 h", OPCIONAL
+  - tolerance: { drug, level (0,5–0,8), cross (0,5) }, OPCIONAL, só no arquétipo de tolerância a opioide em uso crônico
   - clinicalTip: string (~80 palavras) com raciocínio farmacológico
-  - references: string[] — 2-3 referências científicas
-  - challenges: array com EXATAMENTE 6 objetos alternando entre "adjust" e "mcq":
-    [
-      { type: "adjust", question: "Instrução para o aluno ajustar algo no simulador", context: "Contexto clínico que justifica o ajuste", targetParams: { <param>: { min: <number>, max: <number>, label: "<descrição>" } }, explanation: "Explicação após validação", reference: "Referência" },
-      { type: "mcq", question: "Pergunta interpretativa sobre as consequências do ajuste anterior", context: "Contexto para reflexão", options: ["A", "B", "C", "D"], correctIndex: <0-3>, explanation: "Explicação detalhada com mecanismo farmacológico", reference: "Referência" },
-      ... (repetir 3 pares adjust→mcq)
-    ]
+  - references: string[] com 2-3 referências científicas reais
 
-REGRAS PARA OS DESAFIOS (challenges):
-1. Devem alternar: adjust → mcq → adjust → mcq → adjust → mcq (total: 6)
-2. Cada MCQ deve ser INTERPRETATIVA: perguntar sobre as CONSEQUÊNCIAS farmacológicas/clínicas do ajuste anterior (efeitos adversos, mecanismos, riscos, indicações)
-3. Os "adjust" devem usar targetParams com chaves válidas do simulador: "drug" (nome do fármaco), "dose" (valor numérico), "interval" (valor numérico), "adjuvant" (nome do adjuvante), "gastroprotection" (booleano)
-4. NÃO inclua campo "validator" nos adjust — será gerado automaticamente pelo sistema
-5. As MCQs devem ter 4 alternativas com apenas 1 correta, exigindo raciocínio clínico, não apenas memorização
-6. Cada desafio deve ter explanation e reference
-
-TEMAS A COBRIR (varie entre gerações):
-- Escada Analgésica da OMS (Degraus 1, 2 e 3)
-- Dor aguda vs crônica, nociceptiva vs neuropática
-- Fibromialgia e sensibilização central (opioides contraindicados!)
-- Dor oncológica: titulação, rotação de opioides, tolerância cruzada incompleta
-- Adjuvantes: gabapentinoides (α2δ), IRSN (duloxetina), tricíclicos
-- Efeitos adversos: constipação, depressão respiratória, nefrotoxicidade de AINEs, hepatotoxicidade do paracetamol
-- Síndrome de abstinência e desmame de opioides
-- Comorbidades que influenciam a escolha (HAS, IR, hepatopatia, depressão)
+MODO DESAFIO (padrão da plataforma):
+- 6 desafios por caso, pelo menos 3 de ajuste: o aluno testa esquemas um de cada vez, lê a EVA média 48–72 h, a Cp, as barras de risco e os sinais vitais, e só então responde em grupo
+- Enunciado com os números do caso, o comando exato do que testar (fármaco, dose e intervalo), o que comparar e "discutam em grupo"; campo context com "onde fica cada coisa" (card Prescrição, Escala Visual Analógica, Concentração plasmática, Risco de efeitos adversos, Sinais vitais)
+- Tipos de desafio: subir de degrau mantendo o não-opioide (máximo diário e efeito-teto); escolher o não-opioide ou o adjuvante com critério explícito (EVA média ≤ 4 e nenhuma barra acima de um limite); via EV × oral (biodisponibilidade, conversão 3:1); ajuste na insuficiência renal (acúmulo, espaçar o intervalo ou trocar para fentanil); interação serotoninérgica; titulação "by the patient"; rotação de opioides com redução de 25–50% e resgate de 10–15% da dose diária; latência do fentanil TD e acúmulo da metadona
+- Alternativas: 4, comprimento parecido (±10%), correta em posições variadas, mesmo fato observado em todas, sem absolutos (sempre/nunca/apenas), um erro definido por distrator
+- O simulador não modela hiperalgesia induzida por opioide, ajuste renal da gabapentina, polimorfismo CYP2D6 da codeína nem o início real dos adjuvantes (semanas): esses pontos entram só como raciocínio
 
 REFERÊNCIAS BASE:
 - OMS Cancer Pain Relief 1986/1996

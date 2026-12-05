@@ -1025,80 +1025,644 @@ export function getGeneticaPopulacoesChallenges(): ChallengeSet {
 // ═══════════════════════════════════════════════════════════════════════════════
 
 export function getManejoDorChallenges(caseIndex?: number): ChallengeSet {
+  // Números verificados no motor de SimuladorManejoDor.tsx (regressão: dor-regressao.cjs). Convenções:
+  // EVA média = média da EVA nas horas 48–72; EVA em 72 h = ponto final do gráfico (vale entre doses);
+  // "Dose diária" e "Equivalente em morfina oral" aparecem abaixo do deslizador de dose.
+  const CTX = "Onde fica cada coisa: no card 'Prescrição' ficam Fármaco, Via, Dose, Intervalo, Adjuvante, Não-opioide associado e os interruptores de insuficiência renal e hepática; logo abaixo do deslizador de dose aparecem a 'Dose diária' e, nos opioides, o 'Equivalente em morfina oral'. O card 'Escala Visual Analógica (EVA) em 72 h' mostra a EVA média 48–72 h e a EVA em 72 h; 'Concentração plasmática' mostra a Cp; 'Risco de efeitos adversos (%)' traz as barras; 'Sinais vitais (72 h)' traz FR e SpO₂.";
+  const DIP = "Dipirona 1 g 6/6 h";
+  const PAR = "Paracetamol 1 g 6/6 h";
+  const rk = (s: Record<string, any>, k: string): number => s.risks?.[k] ?? 0;
+  const mean = (s: Record<string, any>): number => s.meanEVA ?? 99;
+
   const caseSets: Record<number, ChallengeSet> = {
     // ══════════════════════════════════════════════════════════════════════════
-    // Caso 1: Dor Aguda Pós-Operatória
+    // Caso 1: Dor Aguda Pós-Operatória (Marcos Silva, 45a, 82 kg, colecistectomia; dipirona 1 g 6/6 h isolada, EVA 7)
+    // Verificado (EVA média 48-72 h): dipirona 500 mg 6/6 h 7,5 | 1000 mg 6,2 | tramadol 100 mg 6/6 h isolado 5,5 | tramadol + dipirona 3,8 (EVA 72 h 4,8)
+    // Associado ao tramadol 100/6: dipirona 3,8 (Hepatotox. 5, Nefrotox. 5) | paracetamol 4,4 (Hepatotox. 30) | ibuprofeno 5,1 (Nefrotox. 17, CV 13)
+    // Morfina 10 mg 4/4 h + dipirona: VO EVA média 4,4, equivalente 60 mg/dia, Dep. Resp. 12, FR 15, SpO2 96 | EV 1,6, 200 mg/dia, Dep. Resp. 51, FR 10, SpO2 90
+    // Tramadol 100/6 + dipirona com IR: vale de Cp 17 -> 52, Neurotox. 13 -> 27, Dep. Resp. 2 -> 17 | 12/12 h: vale 22, Neurotox. 13, EVA média 3,1
+    // Codeína 60 mg 4/4 h + dipirona: EVA média 5,3, equivalente 54 mg/dia, Constipação 12, Náusea 14 | tramadol: 3,8, 80 mg/dia, Constipação 9, Náusea 21
     // ══════════════════════════════════════════════════════════════════════════
     0: {
       title: "Desafio: Dor Aguda Pós-Operatória",
-      description: "Use o simulador para observar curvas e painéis, depois interprete os resultados para responder cada pergunta.",
+      description: "Mexa na prescrição, leia EVA, Cp e riscos e decida em grupo como escalar a analgesia de Marcos pela escada da OMS.",
       challenges: [
-        { type: "mcq", question: "Configure Tramadol 100mg, intervalo 6h, sem adjuvante. Observe a curva de Concentração Plasmática (Cp) nas primeiras 24h e compare com o período entre 48-72h. O paciente quer que você dobre a dose no dia 1. Com base na evolução temporal da curva Cp, qual é a justificativa farmacológica para NÃO aumentar a dose nas primeiras 24h?", context: "Instrução: mantenha Tramadol 100mg 6/6h sem adjuvante e observe o gráfico Cp ao longo de 72h. Note como os vales e picos evoluem dia a dia.", options: ["A tolerância aos opioides já se desenvolve nas primeiras 24h, causando dependência imediata", "O vale da Cp já atinge o limiar de toxicidade na primeira dose, limitando ajustes", "O fármaco ainda não atingiu o estado de equilíbrio (steady-state) — a Cp e o efeito analgésico máximo da dose atual continuarão subindo antes de estabilizar", "A meia-vida do tramadol diminui progressivamente, reduzindo riscos nos dias seguintes"], correctIndex: 2, explanation: "No gráfico Cp, as ondas (picos e vales) estão em ascensão nas primeiras 24h e só estabilizam entre o 2º e 3º dia (steady-state ≈ 4-5 meias-vidas). Aumentar a dose antes do steady-state causaria pico tóxico no dia 3, quando o acúmulo pleno se manifesta.", reference: "Goodman & Gilman; Rang & Dale — Farmacocinética de doses múltiplas" },
-        { type: "mcq", question: "Agora faça dois cenários: (1) Tramadol na dose máxima (400mg) SEM adjuvante — anote o EVA final e as barras de Risco de EA (náusea, sedação). (2) Reduza Tramadol para 200mg e adicione Gabapentina 300mg. Compare os dois cenários nos painéis de EVA e Risco. Qual princípio farmacodinâmico explica o novo perfil observado?", context: "Instrução: primeiro simule dose alta sem adjuvante, depois reduza a dose pela metade e adicione adjuvante. Compare EVA e barras de risco nos dois cenários.", options: ["Antagonismo competitivo — o adjuvante compete pelo receptor µ, reduzindo sedação sem alterar analgesia", "Efeito poupador de opioide por sinergismo — atuar em vias diferentes (canais de Ca²⁺) permite mesma analgesia com menor concentração do opioide, reduzindo toxicidade", "Indução enzimática CYP450 pelo adjuvante, acelerando o clearance do opioide", "Efeito teto dos adjuvantes que saturam receptores periféricos independentemente do opioide"], correctIndex: 1, explanation: "O aluno deve observar que a EVA se mantém baixa (ou melhora) enquanto as barras de EA (náusea, sedação) diminuem significativamente ao reduzir o opioide e adicionar o adjuvante. Isso demonstra sinergismo por vias complementares: o opioide atua nos receptores µ centrais enquanto a gabapentina reduz neurotransmissão excitatória via canais α2δ-Ca²⁺.", reference: "Kehlet H, Dahl JB. Lancet 2003; NCCN Guidelines" },
-        { type: "mcq", question: "Configure Morfina, dose moderada (ex: 30mg), intervalo 6h, via VO. Observe a amplitude entre pico e vale na curva Cp e os valores de FR e SpO2 nos sinais vitais. Agora mude a via para EV (mantendo mesma dose e intervalo). O que muda nos gráficos? Qual fator farmacocinético explica o risco cardiorrespiratório observado na via EV?", context: "Instrução: compare VO vs EV com mesma dose e intervalo. Observe as diferenças na curva Cp (altura dos picos) e nos sinais vitais (FR, SpO2).", options: ["Redução da meia-vida na via EV, causando dor de escape rápida", "Aumento da biodisponibilidade e ausência de metabolismo de primeira passagem na EV, gerando Cmax abrupta que cruza o limiar de toxicidade respiratória", "Alteração do volume de distribuição que concentra o fármaco no tecido adiposo", "Saturação de receptores plasmáticos que impedem chegada ao SNC"], correctIndex: 1, explanation: "Na via EV, a biodisponibilidade é 100% (vs ~30% VO para morfina) e não há metabolismo de primeira passagem. O pico plasmático (Cmax) torna-se muito mais alto e abrupto, cruzando o limiar de toxicidade respiratória. O aluno deve ver picos Cp muito mais agudos na EV e correlacionar com queda de FR e SpO2 no painel de sinais vitais.", reference: "Goodman & Gilman; Katzung — Farmacocinética e vias de administração" },
-        { type: "mcq", question: "Selecione Dipirona (Degrau 1) e aumente progressivamente a dose até o máximo do slider. Observe: a linha da EVA para de cair em algum ponto? As barras de Hepatotoxicidade/Nefrotoxicidade continuam subindo? A divergência entre EVA e Riscos ao aplicar doses supraterapêuticas ilustra qual conceito?", context: "Instrução: empurre a dose de um analgésico de Degrau 1 até o máximo e observe o comportamento da EVA versus as barras de risco.", options: ["Índice terapêutico estreito — analgesia e toxicidade sempre crescem proporcionalmente", "Up-regulation de receptores — o excesso inverte o efeito, causando hiperalgesia imediata", "Efeito Teto farmacodinâmico — incrementos na dose não geram analgesia adicional (platô na EVA), mas a toxicidade continua crescendo exponencialmente", "Tolerância farmacocinética aguda — o fígado destrói a medicação excessiva antes de chegar à circulação"], correctIndex: 2, explanation: "O aluno deve ver que empurrar a dose para a direita para de reduzir a EVA (platô por efeito teto), mas as barras de risco (hepatotox, nefrotox) continuam subindo. Isso demonstra que analgésicos com efeito teto têm um limite de eficácia além do qual só aumenta a toxicidade, sem ganho terapêutico.", reference: "Rang & Dale; OMS — Escada Analgésica" },
-        { type: "mcq", question: "Configure Morfina em dose que mantenha EVA abaixo de 3 (ex: 60-100mg, 4h). Observe o painel 'Risco de Efeitos Adversos'. Embora a dor esteja controlada, qual risco se mantém cronicamente alto e NÃO apresenta adaptação clínica? Qual prescrição profilática é obrigatória?", context: "Instrução: ajuste Morfina para controle da dor (EVA < 3) e analise as barras de EA. Identifique qual barra permanece alta.", options: ["Antieméticos contínuos por 30 dias — a náusea nunca cede", "Naloxona profilática para reverter acúmulo de sedação diária", "Laxantes estimulantes ou osmóticos — a constipação por opioides NÃO desenvolve tolerância e persiste durante todo o tratamento crônico", "Protetores gástricos (IBP) — alto risco de sangramento evidenciado no painel"], correctIndex: 2, explanation: "No painel de EA, a barra de constipação é a mais alta e persistente com morfina. Diferente de náusea e sedação (que clinicamente desenvolvem tolerância em dias), a constipação persiste por toda a terapia crônica. Os receptores µ no plexo mioentérico reduzem peristaltismo de forma sustentada, sem adaptação. Laxantes profiláticos são obrigatórios desde o D1.", reference: "NCCN Guidelines; OMS Cancer Pain Relief" },
-        { type: "mcq", question: "Com Tramadol 100mg e intervalo 6h, observe a curva Cp: os vales descem adequadamente entre doses. Agora ative o toggle 'Insuficiência Renal' no painel de prescrição e observe como a curva Cp muda — os vales ficam mais altos e há acúmulo progressivo. Com base nessa mudança visual, qual ajuste farmacológico é necessário para evitar toxicidade?", context: "Instrução: compare o gráfico Cp com e sem insuficiência renal ativada. Note como os vales e o acúmulo mudam.", options: ["Reduzir o intervalo (ex: 4h) para manter curva mais alta e linear", "Aumentar o intervalo (ex: 12-24h) para dar mais tempo para os vales descerem, evitando sobreposição de doses e elevação progressiva da Cp de vale", "Adicionar adjuvante para 'apagar' a Cp do opioide, achatando as ondas", "Mudar a via para anular a necessidade de eliminação renal"], correctIndex: 1, explanation: "Com insuficiência renal, a meia-vida efetiva aumenta (eliminação mais lenta) — os vales não descem o suficiente antes da próxima dose. A Cp de vale sobe progressivamente, levando a acúmulo e toxicidade. Aumentar o intervalo (espaçar as doses) dá mais tempo para a curva descer entre doses, evitando sobreposição. O aluno pode verificar isso comparando a Cp com e sem o toggle de IR ativo.", reference: "Koda-Kimble; Goodman & Gilman — Ajuste de dose na IR" },
+        {
+          type: "adjust",
+          context: CTX,
+          question: "Marcos (pós-colecistectomia, EVA 7/10) usa dipirona 1 g 6/6 h isolada, sem melhora. O residente sugere 'subir a dose da dipirona'.\n\nNo card 'Prescrição', teste um de cada vez e anote a EVA média 48–72 h: (1) Dipirona 500 mg 6/6 h; (2) Dipirona 1000 mg 6/6 h (veja a 'Dose diária'); (3) Tramadol 100 mg 6/6 h, sem associado. Por fim, deixe selecionado Tramadol 100 mg 6/6 h com 'Não-opioide associado' = Dipirona 1 g 6/6 h.\n\nDiscutam em grupo: o que os números mostram sobre subir a dipirona e sobre associar um opioide fraco?",
+          targetParams: {},
+          validator: (s) => {
+            if (s.drug !== "Tramadol" || s.dose !== 100 || s.interval !== 6) return { correct: false, feedback: "Deixe Tramadol 100 mg, intervalo 6/6 h." };
+            if (s.nonOpioid !== DIP) return { correct: false, feedback: "Em 'Não-opioide associado', selecione Dipirona 1 g 6/6 h." };
+            return mean(s) <= 4 ? { correct: true, feedback: "Tramadol 100 mg 6/6 h + dipirona: EVA média 3,8, dentro da faixa de controle." } : { correct: false, feedback: "A EVA média deveria estar em 3,8; confira o fármaco, a dose e o intervalo." };
+          },
+          options: [
+            "A dipirona ainda tem folga: a EVA média cai de 7,5 para 6,2 ao subir de 500 para 1000 mg, então basta encurtar o intervalo para 4/4 h; o tramadol só entra se, mesmo assim, a EVA média continuar acima de 4.",
+            "O tramadol 100 mg 6/6 h sozinho já resolve (EVA média 5,5, melhor que a dipirona), e manter a dipirona só soma risco; o ideal é trocar a dipirona pelo tramadol e retirar o não-opioide do esquema de Marcos.",
+            "A dipirona já está no máximo diário (4000 mg) e o seu efeito satura; só somar outro mecanismo (tramadol 100 mg 6/6 h, opioide fraco do degrau 2) leva a EVA média a 3,8, sem passar de 400 mg/dia de tramadol.",
+            "A EVA média de 3,8 com a associação aparece porque o tramadol eleva a concentração plasmática da dipirona; por isso o ideal é usar tramadol em dose menor (50 mg 6/6 h) para manter o efeito somado com menos risco.",
+          ],
+          correctIndex: 2,
+          explanation: "Dipirona 500 mg 6/6 h dá EVA média 7,5 e 1000 mg dá 6,2: a dose de 1000 mg 6/6 h já é o máximo (4000 mg/dia, indicado em 'Dose diária') e a curva satura, então a saída não é subir a dipirona nem encurtar o intervalo (4/4 h passaria dos 4 g/dia). O tramadol 100 mg 6/6 h sozinho chega a 5,5, ainda acima da faixa de controle (≤ 4); a associação, que mantém o degrau 1 e soma o degrau 2, leva a EVA média a 3,8 (a EVA em 72 h, vale entre doses, é 4,8). Tramadol 100 mg 6/6 h = 400 mg/dia, o máximo diário. Os mecanismos se somam; um fármaco não eleva a Cp do outro (as curvas de Cp não mudam com a associação), e 50 mg 6/6 h associado a dipirona dá EVA média de só 5,0. A escada da OMS sobe de degrau sem abandonar o anterior.",
+          reference: "OMS – Escada Analgésica; Kehlet H, Dahl JB. Lancet 2003",
+        },
+        {
+          type: "adjust",
+          context: CTX,
+          question: "Com Tramadol 100 mg 6/6 h fixo, o grupo escolhe o não-opioide que continua no esquema de Marcos (82 kg, creatinina e transaminases normais, operado hoje). Critério do grupo: EVA média 48–72 h ≤ 4 e nenhuma barra de risco acima de 15.\n\nNo card 'Prescrição', mantenha Tramadol 100 mg 6/6 h e troque, um de cada vez, o 'Não-opioide associado': Dipirona 1 g 6/6 h, Paracetamol 1 g 6/6 h e Ibuprofeno 400 mg 8/8 h. Para cada um, anote a EVA média e as barras Hepatotox., Nefrotox. e Risco CV/PA. Deixe selecionada a opção que cumpre o critério.\n\nDiscutam em grupo: qual cumpre e por que os outros dois não?",
+          targetParams: {},
+          validator: (s) => {
+            if (s.drug !== "Tramadol" || s.dose !== 100 || s.interval !== 6) return { correct: false, feedback: "Mantenha Tramadol 100 mg 6/6 h e troque só o não-opioide associado." };
+            if (s.nonOpioid !== DIP) return { correct: false, feedback: "Teste os três e deixe selecionada a opção que cumpre o critério (EVA média ≤ 4 e nenhuma barra acima de 15)." };
+            return { correct: true, feedback: "Com a dipirona: EVA média 3,8 e todas as barras ≤ 5." };
+          },
+          options: [
+            "Dipirona 1 g 6/6 h: dá a menor EVA média (3,8), com Hepatotox. e Nefrotox. em 5 e Risco CV/PA em 0; é a única das três que cumpre as duas condições do critério, e Marcos não tem contraindicação a ela.",
+            "Paracetamol 1 g 6/6 h: a EVA média de 4,4 fica no limite e o fármaco é o mais seguro por não ser anti-inflamatório; a Hepatotox. em 30 é esperada com 4 g/dia e não pesa na escolha de um paciente com transaminases normais.",
+            "Ibuprofeno 400 mg 8/8 h: o anti-inflamatório ataca a inflamação do pós-operatório e compensa a EVA média de 5,1; Nefrotox. em 17 e Risco CV/PA em 13 são baixas e aceitáveis em quem tem função renal normal e acabou de operar.",
+            "Os três equivalem: as EVAs médias ficam entre 3,8 e 5,1, uma diferença pequena, e as barras de risco são comparáveis; a escolha depende da disponibilidade da farmácia e do custo, não do desempenho no simulador.",
+          ],
+          correctIndex: 0,
+          explanation: "Com tramadol 100 mg 6/6 h, a EVA média é 3,8 com dipirona (Hepatotox. 5, Nefrotox. 5, CV 0), 4,4 com paracetamol (Hepatotox. 30) e 5,1 com ibuprofeno 400 mg 8/8 h (Nefrotox. 17 e Risco CV/PA 13). Só a dipirona cumpre o critério (EVA média ≤ 4 e barras ≤ 15). O paracetamol a 4 g/dia chega à Hepatotox. 30 e fica acima do alvo; o ibuprofeno rende menos neste simulador e acrescenta risco renal e cardiovascular, indesejável no pós-operatório (sangramento, hipovolemia). As três opções não se equivalem: os números diferem justamente nos eixos que importam. Na prática, o paracetamol é uma alternativa quando a dipirona não está disponível, com dose diária respeitada.",
+          reference: "OMS – Escada Analgésica; Moore RA et al. Cochrane 2015 (analgésicos no pós-operatório)",
+        },
+        {
+          type: "adjust",
+          context: CTX,
+          question: "No pós-operatório imediato, o residente quer a via EV 'para aliviar mais rápido' e propõe a mesma dose da via oral: morfina 10 mg 4/4 h, com dipirona 1 g 6/6 h associada.\n\nNo card 'Prescrição', selecione Morfina, 10 mg, 4/4 h, Não-opioide associado = Dipirona 1 g 6/6 h e compare a Via Oral com a Via Endovenosa: anote a EVA média, o 'Equivalente em morfina oral', a barra Dep. Resp. e a FR e a SpO₂ nos 'Sinais vitais'. Deixe selecionada a via Endovenosa.\n\nDiscutam em grupo: o que a via EV faz com a mesma dose e como a prescrição deve ser ajustada?",
+          targetParams: {},
+          validator: (s) => {
+            if (s.drug !== "Morfina" || s.dose !== 10 || s.interval !== 4 || s.nonOpioid !== DIP) return { correct: false, feedback: "Selecione Morfina 10 mg, 4/4 h, com dipirona 1 g 6/6 h como associado." };
+            if (s.route !== "EV") return { correct: false, feedback: "Termine com a via Endovenosa selecionada." };
+            return rk(s, "Dep. Resp.") >= 40 ? { correct: true, feedback: "Via EV: Dep. Resp. 51, FR 10, SpO₂ 90 com a mesma dose de 10 mg." } : { correct: false, feedback: "Dep. Resp. deveria estar acima de 40 na via EV; confira a dose e o intervalo." };
+          },
+          options: [
+            "A EV tem 100% de biodisponibilidade (a VO, cerca de 30%, passa pelo fígado): os mesmos 10 mg viram ≈ 200 mg/dia de morfina oral, a EVA média cai a 1,6 e a Dep. Resp. sobe a 51 (SpO₂ 90); por EV a dose inicial deve ser cerca de um terço da oral, titulada.",
+            "A EV acelera o pico, mas a exposição total das 24 h é a mesma da via oral; a EVA média de 1,6 mostra analgesia melhor, e a Dep. Resp. 51 e a SpO₂ 90 vêm do pico, o que dispensa mudar a dose se o paciente estiver monitorado.",
+            "A EV aumenta a meia-vida da morfina e o fármaco acumula; por isso a EVA média cai a 1,6, e a Dep. Resp. 51 e a SpO₂ 90 se explicam pelo acúmulo. A conduta é manter 10 mg e alongar o intervalo para 6/6 h.",
+            "O resultado é desejável: EVA média de 1,6, bem abaixo de 3, é o objetivo do pós-operatório, e a Dep. Resp. 51 e a SpO₂ 90 são efeitos esperados de um opioide forte; mantém-se a dose e só se reduz se a SpO₂ cair abaixo de 85.",
+          ],
+          correctIndex: 3,
+          explanation: "Com a mesma dose de 10 mg 4/4 h e dipirona associada, a via oral dá EVA média 4,4, 'Equivalente em morfina oral' de 60 mg/dia, Dep. Resp. 12, FR 15 e SpO₂ 96; a via EV dá EVA média 1,6, 200 mg/dia, Dep. Resp. 51, FR 10 e SpO₂ 90. A razão é farmacocinética: a EV tem 100% de biodisponibilidade, enquanto a oral é de ≈ 30% (primeira passagem); por isso a razão de conversão oral:EV é cerca de 3:1 e a dose EV inicial é cerca de um terço da oral. A exposição total não é igual (EV: Cp de pico 58 × 14 da VO), a meia-vida não muda com a via e FR 10 com SpO₂ 90 já é sinal de alerta, não 'efeito esperado'. A EVA média de 1,6 é o 'número bonito' que esconde o risco: o simulador mostra o EA que a EVA não mostra.",
+          reference: "Goodman & Gilman – Farmacocinética e vias de administração; NCCN Adult Cancer Pain Guidelines",
+        },
+        {
+          type: "adjust",
+          context: CTX,
+          question: "No 2º dia, a creatinina de Marcos sobe (ClCr ≈ 25 mL/min, lesão renal aguda pós-operatória). O plantonista mantém tramadol 100 mg 6/6 h + dipirona 1 g 6/6 h.\n\nNo card 'Prescrição', selecione Tramadol 100 mg 6/6 h com Dipirona 1 g 6/6 h como associado, anote o vale da Cp (card 'Concentração plasmática') e as barras Neurotox. e Dep. Resp.; depois ative 'Insuficiência renal (ClCr < 30)' e compare. Em seguida mude o intervalo para 12/12 h (mesma dose), mantendo a insuficiência renal, e deixe esse esquema selecionado.\n\nDiscutam em grupo: o que a insuficiência renal fez com o tramadol e qual ajuste protege Marcos sem perder o controle da dor?",
+          targetParams: {},
+          validator: (s) => {
+            if (!s.renalInsufficiency) return { correct: false, feedback: "Ative 'Insuficiência renal (ClCr < 30)'." };
+            if (s.drug !== "Tramadol" || s.dose !== 100 || s.nonOpioid !== DIP) return { correct: false, feedback: "Mantenha Tramadol 100 mg com dipirona 1 g 6/6 h como associado." };
+            if (s.interval !== 12) return { correct: false, feedback: "Termine com o intervalo de 12/12 h." };
+            return (s.troughCp ?? 99) < 30 ? { correct: true, feedback: "12/12 h com insuficiência renal: vale da Cp 22 (era 52 em 6/6 h) e Neurotox. 13." } : { correct: false, feedback: "O vale da Cp deveria estar abaixo de 30; confira o intervalo." };
+          },
+          options: [
+            "Com ClCr < 30 o vale da Cp de tramadol, que é de ≈ 17, vai a 52, mas continua na faixa terapêutica (30–100) e a EVA média de 3,0 está ótima; manter 100 mg 6/6 h e monitorar a Neurotox. (27) em 48 h é suficiente.",
+            "O tramadol e o seu metabólito ativo são eliminados pelo rim: com ClCr < 30 o vale da Cp sobe de ≈ 17 para 52 e a Neurotox. dobra (13 → 27); espaçar para 12/12 h (200 mg/dia) volta o vale a ≈ 22 e a Neurotox. a 13, com EVA média ≈ 3.",
+            "Trocar o tramadol por codeína 60 mg 4/4 h, que não depende do rim: o vale da Cp deixa de subir e o risco neurológico some, porque a codeína é um opioide fraco e não acumula metabólitos na insuficiência renal.",
+            "Trocar a dipirona por ibuprofeno 400 mg 8/8 h reduz a carga sobre o tramadol e protege o rim; mantém-se o tramadol 100 mg 6/6 h, pois o vale da Cp só sobe se o intervalo passar de 8 h na insuficiência renal.",
+          ],
+          correctIndex: 1,
+          explanation: "Sem insuficiência renal, tramadol 100 mg 6/6 h tem vale de Cp ≈ 17, Neurotox. 13 e Dep. Resp. 2. Com ClCr < 30 o vale vai a 52, a Neurotox. a 27 e a Dep. Resp. a 17: o fármaco e o metabólito ativo acumulam (o simulador multiplica a meia-vida por 2,5). Espaçar para 12/12 h (200 mg/dia, a conduta usual em ClCr < 30) volta o vale a 22, a Neurotox. a 13 e mantém a EVA média em 3,1, como no esquema anterior (3,0). Estar dentro da faixa terapêutica não basta: o acúmulo continua e a Neurotox. dobrou. A codeína também acumula metabólitos na insuficiência renal (no simulador, o vale sobe de 8 para 26) e ibuprofeno está contraindicado na lesão renal aguda. A queda de 100 mg 6/6 h para 12/12 h reduz a exposição pela metade.",
+          reference: "Goodman & Gilman – Ajuste de dose na insuficiência renal; Kidney Disease: Improving Global Outcomes (KDIGO)",
+        },
+        {
+          type: "mcq",
+          context: "O card 'Prescrição' mostra a 'Dose diária' e, entre parênteses, o máximo do fármaco (tramadol 400 mg/dia; dipirona 4000 mg/dia). O simulador impede intervalos menores que 6 h para o tramadol.",
+          question: "Para Marcos (82 kg, creatinina e transaminases normais), o residente prescreve no pós-operatório: (1) dipirona 1 g EV 6/6 h; (2) tramadol 100 mg VO 4/4 h; (3) ondansetrona 4 mg EV se náusea; (4) 'sem laxante, pois a dor é aguda'.\n\nQual é a correção mais importante nessa prescrição?",
+          options: [
+            "A dipirona 1 g 6/6 h soma 4 g/dia, acima do máximo seguro: reduzir para 500 mg 6/6 h; o tramadol 4/4 h está adequado, pois a dor aguda intensa permite opioide fraco em intervalo curto.",
+            "O item a corrigir é a ausência de laxante: com opioide fraco por 24-48 h a Constipação chega a 30% no painel; o restante (tramadol 100 mg 4/4 h e dipirona 1 g 6/6 h) está dentro dos limites.",
+            "O tramadol 100 mg 4/4 h soma 600 mg/dia, acima do máximo de 400 mg/dia (risco de convulsão e Neurotox.); o correto é 100 mg 6/6 h, mantendo dipirona e ondansetrona e pensando em laxante se o opioide durar dias.",
+            "A prescrição está correta: 100 mg 4/4 h somam 600 mg/dia, a dose usual do tramadol em dor aguda intensa; o máximo de 400 mg/dia vale só para uso crônico e para idosos, e nada precisa mudar no esquema.",
+          ],
+          correctIndex: 2,
+          explanation: "Tramadol 100 mg 4/4 h = 6 tomadas = 600 mg/dia, 50% acima do máximo de 400 mg/dia (100 mg 6/6 h): acima disso crescem convulsão e Neurotox., e o simulador não deixa selecionar intervalo menor que 6 h para esse fármaco. A dipirona 1 g 6/6 h = 4000 mg/dia é o máximo, não o excesso; a ondansetrona é compatível. Laxante é boa prática com opioide, mas, em 24-48 h de tramadol, a Constipação fica em torno de 9% no painel (não 30%) e o erro de dose é mais importante. O máximo de 400 mg/dia vale para qualquer adulto, não só para uso crônico.",
+          reference: "Bula do tramadol (dose máxima 400 mg/dia); Kehlet H, Dahl JB. Lancet 2003",
+        },
+        {
+          type: "adjust",
+          context: CTX,
+          question: "A farmácia só dispõe de um opioide fraco por vez: codeína ou tramadol, para Marcos (dor moderada a intensa). Considere os dois no máximo diário: codeína 60 mg 4/4 h (360 mg/dia) e tramadol 100 mg 6/6 h (400 mg/dia).\n\nNo card 'Prescrição', mantenha 'Não-opioide associado' = Dipirona 1 g 6/6 h e compare um com o outro. Anote a EVA média 48–72 h, o 'Equivalente em morfina oral' e as barras Constipação e Náusea. Deixe selecionado o opioide fraco que o grupo escolhe.\n\nDiscutam em grupo: com cada um no seu máximo diário, o que os números mostram sobre o efeito-teto dos opioides fracos e sobre a escolha?",
+          targetParams: {},
+          validator: (s) => {
+            if (s.nonOpioid !== DIP) return { correct: false, feedback: "Mantenha Dipirona 1 g 6/6 h como não-opioide associado." };
+            if (s.drug !== "Tramadol" || s.dose !== 100 || s.interval !== 6) return { correct: false, feedback: "Termine com Tramadol 100 mg 6/6 h, que é o opioide fraco que atinge a faixa de controle." };
+            return mean(s) <= 4 ? { correct: true, feedback: "Tramadol no máximo diário: EVA média 3,8; a codeína no máximo ficou em 5,3." } : { correct: false, feedback: "A EVA média deveria estar em 3,8; confira a dose e o intervalo." };
+          },
+          options: [
+            "Os dois estão no máximo diário e sob efeito-teto, mas o tramadol equivale a mais morfina (80 contra 54 mg/dia) e leva a EVA média a 3,8 (codeína, 5,3): escolhe-se o tramadol, aceitando a Náusea de 21 (codeína, 14).",
+            "Os dois têm o mesmo teto e a diferença de EVA (3,8 contra 5,3) vem da Náusea, não da potência: a codeína, com Constipação 12 e Náusea 14, é melhor tolerada e deve ser escolhida; se a dor persistir, sobe-se acima de 360 mg/dia.",
+            "A codeína deve ser escolhida porque a sua EVA média (5,3) se aproxima da faixa de controle e o risco é menor; o tramadol, com Náusea 21 e Neurotox. 13, expõe a convulsão sem ganho real sobre a codeína.",
+            "Nenhum dos dois controla a dor de Marcos; como são opioides fracos, a conduta é pular para morfina 20 mg 4/4 h e retirar o não-opioide, que já falhou isolado e não acrescenta nada ao degrau 3.",
+          ],
+          correctIndex: 0,
+          explanation: "No máximo diário e com dipirona associada, a codeína 60 mg 4/4 h (≈ 54 mg/dia de morfina oral) dá EVA média 5,3, Constipação 12 e Náusea 14, enquanto o tramadol 100 mg 6/6 h (≈ 80 mg/dia) dá 3,8, Constipação 9 e Náusea 21. Ambos têm efeito-teto (dose máxima diária), mas o tramadol alcança a faixa de controle (≤ 4) e a codeína não: a diferença é de potência, não só de tolerância, e não se pode compensar subindo a codeína acima de 360 mg/dia. O tramadol cobre o caso de Marcos; morfina só entra se o tramadol falhar, mantendo o não-opioide. Na prática, a codeína depende da conversão em morfina pela CYP2D6 (variável entre pacientes, não modelada aqui).",
+          reference: "OMS – Escada Analgésica; Nielsen S. et al. Pharmacol Ther 2019 (opioides fracos)",
+        },
       ],
     },
     // ══════════════════════════════════════════════════════════════════════════
-    // Caso 2: Dor Neuropática — Lombalgia com Radiculopatia
+    // Caso 2: Dor Neuropática (João Pedro, 62a, 95 kg, HAS, obeso, depressão em tratamento; paracetamol 1 g 6/6 h há 3 meses, EVA 6)
+    // Verificado (EVA média 48–72 h / EVA 72 h): paracetamol 1 g 6/6 h isolado 6,2/6,4 (Hepatotox. 30) | + duloxetina 3,8/3,9 (Náusea 5 -> 25)
+    // + duloxetina: paracetamol 500 mg 6/6 h 3,9 (Hepatotox. 15) | 500 mg 8/8 h 3,9 (11) | 1000 mg 8/8 h 3,8 (22)
+    // Paracetamol 500 mg 6/6 h + adjuvante: duloxetina 3,9 (Náusea 13) | pregabalina 3,7 (Sedação 13) | gabapentina 4,2 (Sedação 15) | amitriptilina 4,3 (Sedação 20, Constipação 8)
+    // Tramadol 100 mg 6/6 h + duloxetina: 1,5, Neurotox. 38 (25 da interação serotoninérgica) | tramadol isolado 4,0, Neurotox. 13 | paracetamol 500 + duloxetina Neurotox. 0
+    // Ibuprofeno 400 mg 8/8 h isolado 6,4 | + duloxetina 4,0 (Nefrotox. 17, CV 13)
     // ══════════════════════════════════════════════════════════════════════════
     1: {
       title: "Desafio: Dor Neuropática — Lombalgia com Radiculopatia",
-      description: "Use o simulador para testar diferentes combinações de fármacos e adjuvantes. Interprete as curvas e painéis para responder.",
+      description: "Teste combinações de analgésico e adjuvante, leia riscos e decida em grupo o esquema de João Pedro, que tem HAS, obesidade e depressão.",
       challenges: [
-        { type: "mcq", question: "Configure Paracetamol em dose máxima (4000mg), intervalo 6h, SEM adjuvante. Observe o EVA final após 72h. Agora mantenha Paracetamol mas adicione Duloxetina 60mg. Qual foi a variação aproximada no EVA final? O que isso demonstra sobre o mecanismo da dor neuropática?", context: "Instrução: compare EVA com Paracetamol isolado vs Paracetamol + Duloxetina. Note a diferença de redução da EVA.", options: ["O paracetamol isolado controla bem a dor neuropática; a duloxetina não adiciona benefício significativo", "A duloxetina causa redução do EVA por efeito placebo, sem mecanismo farmacológico real", "O paracetamol isolado mal reduz o EVA neuropático porque atua em nocicepção periférica; a duloxetina melhora significativamente por potencializar vias descendentes inibitórias (5-HT/NA) no corno dorsal", "A duloxetina substitui completamente o paracetamol, que deveria ser descontinuado"], correctIndex: 2, explanation: "No simulador, o EVA com paracetamol isolado em dor neuropática permanece alto. Ao adicionar duloxetina, o EVA reduz significativamente. Isso demonstra que a dor neuropática depende de vias centrais (sensibilização, perda de inibição descendente) e não de inflamação periférica.", reference: "Finnerup NB et al. Lancet Neurol 2015; NICE CG173" },
-        { type: "mcq", question: "Com Paracetamol selecionado, aumente a dose gradualmente até o máximo (4000mg). Observe o painel de Risco de EA: qual barra sobe mais significativamente? Sabendo que este paciente usa 4g/dia há 3 MESES, qual é o risco clínico que o painel evidencia e qual a conduta correta?", context: "Instrução: coloque Paracetamol na dose máxima e observe as barras de risco, especialmente hepatotoxicidade.", options: ["Nefrotoxicidade aguda — reduzir dose para 2g/dia e monitorar creatinina", "Hepatotoxicidade por acúmulo de NAPQI — a dose crônica deveria ser 2-3g/dia; em uso prolongado na dose máxima, os estoques de glutationa se esgotam progressivamente", "Risco cardiovascular — substituir por AINE com menor risco CV", "Constipação dose-dependente — adicionar laxante"], correctIndex: 1, explanation: "No painel de EA, a barra de hepatotoxicidade sobe significativamente com paracetamol em dose máxima. O paracetamol é metabolizado pelo CYP2E1 formando NAPQI, neutralizado pela glutationa. Em uso crônico na dose máxima, os estoques de glutationa podem se esgotar. A dose crônica segura é 2-3g/dia.", reference: "Koda-Kimble; Rang & Dale" },
-        { type: "mcq", question: "Troque para Ibuprofeno em dose alta (ex: 1200-2400mg), SEM adjuvante, e observe o EVA final na dor neuropática. Compare com o cenário anterior (Paracetamol + Duloxetina). O ibuprofeno controla melhor a dor? Por que AINEs são inadequados como monoterapia neste tipo de dor?", context: "Instrução: configure Ibuprofeno dose alta sem adjuvante e observe o EVA. Compare com o resultado que obteve com Paracetamol + Duloxetina.", options: ["Os AINEs controlam bem a dor neuropática porque inibem prostaglandinas no nervo lesado", "O ibuprofeno é metabolizado rápido demais para ter efeito sustentado", "A dor neuropática resulta de lesão do sistema somatossensorial, não de inflamação mediada por prostaglandinas — AINEs não corrigem descargas ectópicas nem sensibilização central", "AINEs causam interação com todos os anticonvulsivantes, impedindo a associação"], correctIndex: 2, explanation: "No simulador, o EVA com ibuprofeno em dor neuropática permanece alto. A dor neuropática origina-se de descargas ectópicas e sensibilização central — processos não mediados por prostaglandinas. Gabapentinoides e IRSN são necessários.", reference: "Finnerup NB et al. Lancet Neurol 2015" },
-        { type: "mcq", question: "Configure Paracetamol 1000mg com Duloxetina 60mg e anote o EVA final. Depois troque o adjuvante para Pregabalina 75mg (mantendo Paracetamol 1000mg) e anote o novo EVA. Os resultados são semelhantes? Qual critério clínico deveria guiar a escolha entre esses dois adjuvantes NESTE paciente específico (62 anos, HAS, obeso, com depressão)?", context: "Instrução: compare EVA com Duloxetina vs Pregabalina como adjuvantes, mantendo o mesmo analgésico base.", options: ["Escolher o de menor custo, pois ambos têm mesma eficácia e perfil", "A depressão comórbida deste paciente favorece a duloxetina (IRSN), que trata simultaneamente dor neuropática e depressão — vantagem de dupla indicação", "A pregabalina é sempre superior à duloxetina em dor neuropática", "Nenhum dos dois é indicado — o correto seria opioide forte"], correctIndex: 1, explanation: "No simulador, ambos os adjuvantes reduzem o EVA de forma semelhante em dor neuropática. A decisão clínica deve considerar comorbidades: este paciente tem depressão comórbida, e a duloxetina (IRSN) trata ambas as condições. A pregabalina seria preferível se o paciente tivesse insônia predominante (efeito sedativo).", reference: "Finnerup NB et al. Lancet Neurol 2015; NICE CG173" },
-        { type: "mcq", question: "Este paciente é hipertenso e obeso. Configure Ibuprofeno na dose máxima (2400mg). Observe o painel de EA: quais barras sobem significativamente? Agora compare com Paracetamol na mesma proporção de dose máxima. Por que o paracetamol é preferível como analgésico base neste perfil de paciente?", context: "Instrução: compare os painéis de risco de Ibuprofeno dose máxima vs Paracetamol dose máxima. Foque nas barras de nefrotoxicidade e nas implicações CV.", options: ["Paracetamol tem mais efeitos colaterais que ibuprofeno nesta dose", "Ibuprofeno em dose alta mostra nefrotoxicidade elevada (inibe prostaglandinas vasodilatadoras renais) e risco CV — em paciente hipertenso/obeso, o paracetamol é mais seguro apesar do risco hepático, desde que em dose crônica reduzida", "Ibuprofeno é sempre contraindicado em qualquer paciente", "Não há diferença de risco entre ibuprofeno e paracetamol"], correctIndex: 1, explanation: "No painel de EA, o ibuprofeno mostra barras significativas de nefrotoxicidade (inibição de PGE2/PGI2 vasodilatadoras renais → vasoconstrição aferente → ↓TFG) e implicações CV. Em paciente hipertenso e obeso, esses riscos são amplificados. O paracetamol, apesar do risco hepático, é mais seguro neste perfil desde que a dose crônica seja ≤ 2-3g/dia.", reference: "NICE Guidelines; Rang & Dale — AINEs e função renal" },
-        { type: "mcq", question: "Monte a prescrição ideal para este caso: Paracetamol 1000mg + Duloxetina 60mg. Observe todos os painéis: EVA, Cp, Riscos, Sinais Vitais. Agora troque para Tramadol 200mg SEM adjuvante e compare. O cenário com Tramadol monodroga alcança EVA semelhante, mas o que muda nos painéis de Risco e Sinais Vitais?", context: "Instrução: compare Paracetamol+Duloxetina vs Tramadol dose alta sem adjuvante. Foque na diferença de perfil de EA.", options: ["Tramadol monodroga tem perfil de EA idêntico ao paracetamol+adjuvante", "Tramadol dose alta sem adjuvante gera náusea, sedação e risco convulsivo maiores — a estratégia multimodal (baixa dose + adjuvante) alcança analgesia semelhante com menor carga de efeitos adversos", "O paracetamol+duloxetina é sempre inferior ao tramadol em qualquer cenário", "A escolha não importa porque ambos os esquemas são equivalentes em segurança"], correctIndex: 1, explanation: "O princípio da analgesia multimodal: mecanismos complementares (COX central + IRSN descendente) permitem doses menores de cada fármaco, reduzindo EA dose-dependentes. O tramadol em dose alta, embora reduza o EVA, eleva as barras de náusea, sedação e risco convulsivo no painel de EA.", reference: "Kehlet H, Dahl JB. Lancet 2003" },
+        {
+          type: "adjust",
+          context: CTX,
+          question: "João Pedro usa paracetamol 1 g 6/6 h (4 g/dia) há 3 meses e a queimação lombar, com irradiação para a perna (L5), continua em 6/10. O residente propõe 'trocar por um analgésico mais forte'.\n\nNo card 'Prescrição', selecione Paracetamol, 1000 mg, 6/6 h, sem adjuvante, e anote a EVA média 48–72 h e a barra Hepatotox. Depois escolha, em 'Adjuvante', Duloxetina 60mg, sem mudar o paracetamol, e compare. Deixe selecionada a segunda configuração.\n\nDiscutam em grupo: o que explica a queda da EVA, e o que ela não mudou?",
+          targetParams: {},
+          validator: (s) => {
+            if (s.drug !== "Paracetamol" || s.dose !== 1000 || s.interval !== 6) return { correct: false, feedback: "Deixe Paracetamol 1000 mg, 6/6 h." };
+            if (s.adjuvant !== "Duloxetina 60mg") return { correct: false, feedback: "Termine com Duloxetina 60mg no campo 'Adjuvante'." };
+            return mean(s) <= 4 && rk(s, "Hepatotox.") >= 30 ? { correct: true, feedback: "EVA média 3,8, mas Hepatotox. continua em 30: o ganho veio da duloxetina." } : { correct: false, feedback: "Confira a configuração: deveria estar com EVA média ≤ 4 e Hepatotox. em 30." };
+          },
+          options: [
+            "O paracetamol é que reduz a dor, e a duloxetina só potencializa a sua ação sobre a inflamação do nervo; por isso a Hepatotox. (30) permanece e a EVA média de 3,8 depende de manter 4 g/dia de paracetamol por tempo indeterminado.",
+            "A dor neuropática vem de descargas ectópicas do nervo e de perda da inibição descendente, que a duloxetina (IRSN) corrige e o paracetamol quase não toca; por isso a EVA média cai (6,2 → 3,8) e a Hepatotox. (30) não muda.",
+            "A duloxetina tem efeito analgésico por anestesia local do nervo lesado, imediato desde a primeira dose; por isso a EVA média cai a 3,8, e a Hepatotox. (30) deixa de importar, já que o antidepressivo passa a controlar a dor.",
+            "A queda da EVA média (6,2 → 3,8) é efeito placebo ampliado pelo tratamento da depressão, pois a duloxetina melhora o humor e não a dor; a Hepatotox. (30) e o paracetamol devem ser mantidos até a depressão remitir.",
+          ],
+          correctIndex: 1,
+          explanation: "O paracetamol 1 g 6/6 h isolado deixa a EVA média em 6,2 (EVA em 72 h 6,4): em dor neuropática o simulador reduz a eficácia dos analgésicos simples a 20%, porque a dor depende de descargas ectópicas e de sensibilização central, não de prostaglandinas. A duloxetina, que reforça a inibição descendente (serotonina e noradrenalina), leva a EVA média a 3,8 (EVA em 72 h 3,9). A Hepatotox. continua em 30 nas duas telas porque a dose de 4 g/dia não mudou: o ganho veio do adjuvante, e o risco hepático do paracetamol permanece. A duloxetina não é anestésico local, e o simulador mede a dor, não o humor (a depressão comórbida é um bônus clínico, não a explicação da queda). Manter 4 g/dia indefinidamente é a conduta que o próximo desafio corrige.",
+          reference: "Finnerup NB et al. Lancet Neurol 2015; NICE CG173 – Neuropathic Pain",
+        },
+        {
+          type: "adjust",
+          context: CTX,
+          question: "Já com duloxetina 60 mg no esquema, o grupo discute a dose do paracetamol de João Pedro, que usa 4 g/dia há 3 meses (obeso, uso crônico). Critério do grupo: a menor Hepatotox. que mantém a EVA média 48–72 h ≤ 4.\n\nNo card 'Prescrição', mantenha Duloxetina 60mg como adjuvante e teste Paracetamol 1000 mg 6/6 h, 1000 mg 8/8 h, 500 mg 6/6 h e 500 mg 8/8 h. Anote a EVA média, a 'Dose diária' e a barra Hepatotox. de cada um. Deixe selecionado o esquema que cumpre o critério.\n\nDiscutam em grupo: qual esquema cumpre o critério e por que os outros não?",
+          targetParams: {},
+          validator: (s) => {
+            if (s.drug !== "Paracetamol" || s.adjuvant !== "Duloxetina 60mg") return { correct: false, feedback: "Use Paracetamol com Duloxetina 60mg como adjuvante." };
+            if (s.dose !== 500 || s.interval !== 8) return { correct: false, feedback: "Teste os quatro esquemas e deixe selecionado o que tem a menor Hepatotox. com EVA média ≤ 4." };
+            return mean(s) <= 4 ? { correct: true, feedback: "500 mg 8/8 h: 1500 mg/dia, EVA média 3,9 e Hepatotox. 11." } : { correct: false, feedback: "A EVA média deveria estar em 3,9; confira o adjuvante." };
+          },
+          options: [
+            "Manter 1000 mg 6/6 h: a EVA média de 3,8 é a menor e a diferença para as doses menores (3,9) mostra que o paracetamol ainda contribui; a Hepatotox. 30 é aceitável por estar abaixo do risco de 4 g/dia.",
+            "Reduzir para 1000 mg 8/8 h (3 g/dia): mantém a EVA média em 3,8 e baixa a Hepatotox. de 30 para 22, sendo a redução mínima necessária no uso crônico, e não é preciso reduzir mais para controlar o risco.",
+            "Reduzir para 500 mg 6/6 h (2 g/dia): a EVA média fica em 3,9 e a Hepatotox. cai de 30 para 15; é a dose que o grupo deve defender, pois reduzir além disso piora a dor, e o efeito analgésico depende do paracetamol.",
+            "Reduzir para 500 mg 8/8 h (1,5 g/dia): a EVA média fica em 3,9 e a Hepatotox. cai de 30 para 11, a menor entre as quatro; o ganho analgésico vem da duloxetina, então o paracetamol pode ficar na menor dose que baste.",
+          ],
+          correctIndex: 3,
+          explanation: "Com duloxetina, a EVA média é 3,8 com 1000 mg 6/6 h (4000 mg/dia, Hepatotox. 30), 3,8 com 1000 mg 8/8 h (3000 mg/dia, Hepatotox. 22) e 3,9 com 500 mg 6/6 h (2000 mg/dia, Hepatotox. 15) e com 500 mg 8/8 h (1500 mg/dia, Hepatotox. 11): a diferença de EVA é de 0,1, enquanto a Hepatotox. cai de 30 para 11. O paracetamol, em dor neuropática, tem peso pequeno; quem sustenta a analgesia é o adjuvante, de modo que o analgésico simples deve ser mantido na menor dose que baste (ou retirado, na prática, se o controle persistir). Só 500 mg 8/8 h cumpre o critério da menor Hepatotox. com EVA média ≤ 4. No uso crônico e em obesos (e se houver etilismo ou hepatopatia), o máximo prudente é menor que os 4 g/dia do rótulo.",
+          reference: "Finnerup NB et al. Lancet Neurol 2015; Rang & Dale – Paracetamol e hepatotoxicidade",
+        },
+        {
+          type: "adjust",
+          context: CTX,
+          question: "João Pedro tem HAS, obesidade (95 kg) e depressão em tratamento. A meta do grupo é EVA média 48–72 h ≤ 4; entre os adjuvantes que a atingem, deve-se preferir o que também atende às comorbidades.\n\nNo card 'Prescrição', mantenha Paracetamol 500 mg 6/6 h e troque, um de cada vez, o 'Adjuvante': Duloxetina 60mg, Pregabalina 75mg, Gabapentina 300mg e Amitriptilina 25mg. Anote a EVA média e as barras Náusea, Sedação e Constipação de cada um. Deixe selecionado o adjuvante que o grupo escolhe.\n\nDiscutam em grupo: qual adjuvante fica e por quê?",
+          targetParams: {},
+          validator: (s) => {
+            if (s.drug !== "Paracetamol" || s.dose !== 500 || s.interval !== 6) return { correct: false, feedback: "Mantenha Paracetamol 500 mg, 6/6 h." };
+            return s.adjuvant === "Duloxetina 60mg" && mean(s) <= 4 ? { correct: true, feedback: "Duloxetina: EVA média 3,9, trata também a depressão." } : { correct: false, feedback: "Teste os quatro e deixe o adjuvante que atinge a meta e atende às comorbidades." };
+          },
+          options: [
+            "Duloxetina: trata a dor e a depressão com um só fármaco (EVA média 3,9; a Náusea 13 é o custo), sem Sedação nem Constipação; pregabalina e gabapentina têm EVA parecida, mas tratam só a dor e custam Sedação de 13 a 15.",
+            "Pregabalina: tem a menor EVA média (3,7) e a Sedação 13 é aceitável; como a depressão já está em tratamento, não precisa de adjuvante que também a trate, e o ganho de peso da pregabalina é irrelevante em quem já é obeso.",
+            "Amitriptilina: é o adjuvante com mais evidência histórica em dor neuropática e trata a depressão; a EVA média de 4,3 é aceitável, e a Sedação 20 e a Constipação 8 são toleráveis num homem de 62 anos com HAS.",
+            "Gabapentina: com EVA média de 4,2 e Sedação 15, é a de menor custo; o paciente obeso se beneficia do efeito sedativo para dormir e, por não ser serotoninérgica, evita interações com o antidepressivo que já usa.",
+          ],
+          correctIndex: 0,
+          explanation: "Com paracetamol 500 mg 6/6 h, a EVA média é 3,7 com pregabalina (Sedação 13), 3,9 com duloxetina (Náusea 13, sem Sedação), 4,2 com gabapentina (Sedação 15) e 4,3 com amitriptilina (Sedação 20, Constipação 8). Gabapentina e amitriptilina ficam acima da meta (≤ 4). Entre as que a atingem, a duloxetina é primeira linha na dor neuropática (NNT ≈ 6) e tem indicação também para a depressão; a pregabalina é igualmente primeira linha, mas não trata a depressão e pode agravar ganho de peso e edema, o que pesa em obeso e hipertenso. O custo da duloxetina é a náusea, que costuma ceder em 1-2 semanas, e a pressão arterial deve ser monitorada. A amitriptilina em 62 anos com HAS acrescenta efeitos anticolinérgicos e cardiovasculares.",
+          reference: "Finnerup NB et al. Lancet Neurol 2015; NICE CG173 – Neuropathic Pain",
+        },
+        {
+          type: "adjust",
+          context: CTX,
+          question: "O residente quer 'o maior alívio possível' e propõe somar tramadol à duloxetina de João Pedro, que trata depressão.\n\nNo card 'Prescrição', selecione Tramadol, 100 mg, 6/6 h, com Duloxetina 60mg como adjuvante, e anote a EVA média 48–72 h e as barras Neurotox. e Náusea. Depois selecione Paracetamol 500 mg 6/6 h com Duloxetina 60mg e compare. Deixe selecionado o esquema que o grupo defende.\n\nDiscutam em grupo: o esquema com a melhor EVA é o melhor para João Pedro?",
+          targetParams: {},
+          validator: (s) => {
+            if (s.adjuvant !== "Duloxetina 60mg") return { correct: false, feedback: "Mantenha Duloxetina 60mg como adjuvante." };
+            if (s.drug !== "Paracetamol" || s.dose !== 500 || s.interval !== 6) return { correct: false, feedback: "Termine com Paracetamol 500 mg 6/6 h + Duloxetina 60mg, depois de comparar com o tramadol." };
+            return mean(s) <= 4 && rk(s, "Neurotox.") === 0 ? { correct: true, feedback: "Paracetamol + duloxetina: EVA média 3,9 e Neurotox. 0." } : { correct: false, feedback: "Confira o esquema: EVA média ≤ 4 e Neurotox. 0." };
+          },
+          options: [
+            "Sim: a EVA média de 1,5 é a menor e a Neurotox. 38 é moderada (abaixo de 50); a combinação aproveita dois mecanismos e é preferível se o paciente for monitorado em consulta mensal.",
+            "Não: o problema é o tramadol, que sozinho já eleva a Neurotox. a 38; o certo é trocar por morfina 10 mg 4/4 h associada à duloxetina, que controla a dor sem risco neurológico adicional (Neurotox. 17).",
+            "Não: a EVA de 1,5 é a melhor, mas a Neurotox. sobe de 13 para 38 por causa da interação serotoninérgica (síndrome serotoninérgica, convulsão); paracetamol + duloxetina dá EVA média 3,9 com Neurotox. 0.",
+            "Não, mas por outro motivo: a Neurotox. 38 reflete só a dose de 400 mg/dia; basta reduzir o tramadol para 50 mg 8/8 h (150 mg/dia) para voltar a Neurotox. a 13 e manter a combinação sem risco.",
+          ],
+          correctIndex: 2,
+          explanation: "Tramadol 100 mg 6/6 h + duloxetina dá EVA média 1,5 (EVA em 72 h 1,9), mas a Neurotox. vai a 38: são 13 do tramadol e 25 da interação serotoninérgica (o tramadol inibe a recaptação de serotonina e noradrenalina, como a duloxetina), o que soma risco de síndrome serotoninérgica e de convulsão em quem já trata depressão. Tramadol isolado dá EVA média 4,0 e Neurotox. 13; paracetamol 500 mg 6/6 h + duloxetina dá 3,9 com Neurotox. 0. O 'número bonito' (1,5) esconde o risco: a morfina 10 mg 4/4 h + duloxetina tem Neurotox. 17 e 60 mg/dia de equivalente em morfina oral, com Dep. Resp. 12, e não é neutra; reduzir o tramadol a 50 mg 8/8 h ainda deixa Neurotox. em 30 (5 do fármaco e 25 da interação, que não depende da dose).",
+          reference: "Finnerup NB et al. Lancet Neurol 2015; FDA – Serotonin syndrome with tramadol and SNRIs/SSRIs",
+        },
+        {
+          type: "adjust",
+          context: CTX,
+          question: "O residente acha que 'dor lombar pede anti-inflamatório' e quer trocar o paracetamol por ibuprofeno em João Pedro, que é hipertenso e obeso.\n\nNo card 'Prescrição', selecione Ibuprofeno 400 mg 8/8 h sem adjuvante e anote a EVA média 48–72 h e as barras Nefrotox. e Risco CV/PA. Depois adicione Duloxetina 60mg ao ibuprofeno e, por fim, selecione Paracetamol 500 mg 6/6 h com Duloxetina 60mg. Deixe selecionado o esquema que o grupo defende.\n\nDiscutam em grupo: o que o ibuprofeno acrescenta e o que ele custa?",
+          targetParams: {},
+          validator: (s) => {
+            if (s.drug !== "Paracetamol" || s.dose !== 500 || s.interval !== 6 || s.adjuvant !== "Duloxetina 60mg") return { correct: false, feedback: "Termine com Paracetamol 500 mg 6/6 h + Duloxetina 60mg, depois de comparar com o ibuprofeno." };
+            return mean(s) <= 4 && rk(s, "Nefrotox.") <= 5 ? { correct: true, feedback: "EVA média 3,9, com Nefrotox. 1 e Risco CV/PA 0." } : { correct: false, feedback: "Confira o esquema final." };
+          },
+          options: [
+            "O ibuprofeno quase não analgesia a dor neuropática (EVA média 6,4 sem a duloxetina) e o ganho vem da duloxetina; só acrescenta Nefrotox. 17 e Risco CV/PA 13, ruins num hipertenso: prefere-se paracetamol 500 mg 6/6 h + duloxetina.",
+            "O ibuprofeno contribui com metade do ganho (6,4 isolado e 4,0 com a duloxetina) e por isso vale mantê-lo; Nefrotox. 17 e Risco CV/PA 13 são baixas e se compensam com boa hidratação e com o anti-hipertensivo em uso.",
+            "O ibuprofeno é o analgésico da dor mecânica da lombalgia e a duloxetina trata a radiculopatia; por isso a combinação é lógica (EVA média 4,0), e Nefrotox. 17 e Risco CV/PA 13 só importam se houver doença renal já documentada.",
+            "O ibuprofeno não acrescenta nada à duloxetina, mas também não custa nada: Nefrotox. 17 e Risco CV/PA 13 são do mesmo nível da barra Hepatotox. do paracetamol em 4 g/dia, então tanto faz usar um ou outro.",
+          ],
+          correctIndex: 0,
+          explanation: "Ibuprofeno 400 mg 8/8 h isolado dá EVA média 6,4 (o simulador reduz a eficácia dos AINEs a 15% na dor neuropática), com Nefrotox. 17 e Risco CV/PA 13; com duloxetina cai a 4,0, ou seja, o ganho é da duloxetina (paracetamol 500 mg 6/6 h + duloxetina dá 3,9, com Nefrotox. 1 e Risco CV/PA 0). Em hipertenso e obeso, o AINE eleva a pressão arterial e reduz a perfusão renal (inibição de prostaglandinas vasodilatadoras), e o risco aumenta com anti-hipertensivos (IECA/BRA e diuréticos). A Hepatotox. do paracetamol em 4 g/dia (30) é alta, mas a 2 g/dia cai a 15: a comparação correta é com a dose reduzida, não com a máxima.",
+          reference: "NICE Guidelines – AINEs e risco cardiovascular/renal; Rang & Dale – AINEs e função renal",
+        },
+        {
+          type: "mcq",
+          context: "Os dados do caso: EVA 6/10 no início; paracetamol 500 mg 8/8 h + duloxetina 60 mg dá EVA média de 3,9 no simulador, que comprime em 24 h um efeito que, na prática, leva semanas.",
+          question: "Quatro semanas depois de iniciar a duloxetina 60 mg (e reduzir o paracetamol), João Pedro refere EVA 4/10 e menos queimação, com náusea leve nas primeiras duas semanas e pressão arterial estável. Ele partiu de EVA 6/10.\n\nO que o grupo conclui sobre a resposta ao adjuvante e qual é a conduta?",
+          options: [
+            "Redução de 20% (de 6 para 4): é insuficiente, pois só uma queda de 50% define resposta; trocar já para pregabalina e retirar a duloxetina, sem esperar mais, porque o simulador mostrou EVA média de 3,9 em apenas 24 h.",
+            "Redução de 33% (6 → 4): resposta relevante, pois o limiar de benefício clínico é de ≥ 30%; manter a duloxetina, reavaliar em 4-8 semanas, e trocar só se, com dose plena por 4-6 semanas, a queda ficar abaixo de 30%.",
+            "Redução de 50% (de 6 para 3): é resposta completa e já permite suspender a duloxetina, pois a dor neuropática costuma remitir em 4 semanas e a manutenção do adjuvante aumentaria os efeitos adversos sem benefício.",
+            "Redução de 33% (6 → 4): resposta parcial que exige somar tramadol 100 mg 6/6 h à duloxetina para chegar a EVA ≤ 3, pois só o controle quase total justifica manter o tratamento por mais de um mês.",
+          ],
+          correctIndex: 1,
+          explanation: "(6 − 4) ÷ 6 = 33% de redução, acima do limiar de 30% considerado clinicamente importante (IMMPACT); 50% seria 'benefício substancial'. A duloxetina leva 2-4 semanas para agir e a avaliação adequada é feita após 4-6 semanas em dose plena; o simulador mostra o efeito em 24 h por limitação de tempo. Náusea leve inicial é esperada e a pressão arterial deve ser acompanhada (inibidores de recaptação de noradrenalina podem elevá-la). Somar tramadol cria a interação serotoninérgica vista no desafio 4 (Neurotox. 38), e suspender a duloxetina ao 'bom resultado' leva à recaída; trocar de adjuvante só é indicado quando não há 30% de melhora após dose e tempo adequados.",
+          reference: "Dworkin RH et al. IMMPACT, Pain 2008; Finnerup NB et al. Lancet Neurol 2015",
+        },
       ],
     },
     // ══════════════════════════════════════════════════════════════════════════
-    // Caso 3: Fibromialgia
+    // Caso 3: Fibromialgia (Ana Beatriz, 38a, 64 kg, insônia, SII; EVA 5)
+    // Verificado (EVA média 48–72 h): morfina 10 mg 4/4 h 4,8 | 30 mg 4,4 (Dep. Resp. 35, FR 12, SpO2 93) | 100 mg 4,4 (Dep. Resp. 100, FR 6, SpO2 82)
+    // Dipirona 1 g 6/6 h isolada 4,4 | + pregabalina 2,8 (Sedação 30) | duloxetina 2,2 (Náusea 25) | amitriptilina 3,0 (Sedação 45, Constipação 15) | gabapentina 3,7 (Sedação 35)
+    // Dipirona 500 mg 6/6 h + pregabalina 3,1 (2000 mg/dia) | + paracetamol 1 g 6/6 h associado: 2,6 e Hepatotox. 5 -> 35
     // ══════════════════════════════════════════════════════════════════════════
     2: {
       title: "Desafio: Fibromialgia — Sensibilização Central",
-      description: "Explore por que certas classes farmacológicas são ineficazes na fibromialgia usando os gráficos e painéis do simulador.",
+      description: "Veja por que opioides e analgésicos simples rendem pouco na sensibilização central e escolha o adjuvante de Ana Beatriz pelos números.",
       challenges: [
-        { type: "mcq", question: "Configure Morfina 60mg, intervalo 4h, SEM adjuvante. Observe o EVA final na fibromialgia. Agora troque para Dipirona 1000mg + Pregabalina 75mg. Qual cenário controla melhor a dor (menor EVA)? O que isso demonstra sobre a fisiopatologia da fibromialgia?", context: "Instrução: compare Morfina forte sem adjuvante vs Dipirona fraca + Pregabalina. Compare o EVA nos dois cenários.", options: ["A morfina controla muito melhor por ser opioide forte — é a primeira escolha", "Ambos os cenários são idênticos porque a fibromialgia é sempre resistente", "Dipirona + Pregabalina controla melhor porque a fibromialgia é dor CENTRAL (sensibilização central) — opioides µ são ineficazes e a pregabalina atua diretamente na modulação dos canais α2δ-Ca²⁺ envolvidos", "A dipirona é superior à morfina em todas as situações de dor"], correctIndex: 2, explanation: "No simulador, opioides fortes têm eficácia quase nula na fibromialgia, enquanto a pregabalina reduz significativamente o EVA. O EVA com Dipirona+Pregabalina é significativamente menor. Isso ilustra que a fibromialgia não é dor nociceptiva — é processamento central anormal (↑substância P, ↓inibição descendente) onde opioides µ são ineficazes.", reference: "Häuser W et al. BMJ 2014; EULAR 2017" },
-        { type: "mcq", question: "Mantendo Morfina na fibromialgia, aumente a dose progressivamente até o máximo. O EVA melhora proporcionalmente? Observe o painel de EA: quais riscos aumentam sem benefício analgésico proporcional? Isso ilustra qual fenômeno?", context: "Instrução: empurre a dose de Morfina ao máximo na fibromialgia e observe o EVA vs as barras de EA.", options: ["Tolerância farmacológica simples — basta esperar mais tempo para fazer efeito", "O efeito teto da morfina — acima de certa dose não há mais analgesia", "Demonstração de que opioides na fibromialgia não apenas são ineficazes mas podem causar hiperalgesia opioide — os riscos (constipação, dep. respiratória, sedação) disparam sem redução proporcional do EVA", "A dose máxima de morfina é insuficiente — seria necessário fentanil"], correctIndex: 2, explanation: "O aluno deve ver que aumentar a dose de morfina na fibromialgia mal move o EVA, mas as barras de EA explodem. Na prática clínica, além da ineficácia, opioides crônicos na fibromialgia causam hiperalgesia opioide (upregulation NMDA) — paradoxalmente piora a dor. Este é o fundamento da contraindicação de opioides na fibromialgia.", reference: "Häuser W et al. BMJ 2014; Clauw DJ. JAMA 2014" },
-        { type: "mcq", question: "Com Dipirona 500mg como base, teste cada adjuvante individualmente: (1) Pregabalina 75mg, (2) Duloxetina 60mg, (3) Amitriptilina 25mg. Anote o EVA final de cada um. Qual adjuvante produz a MAIOR redução do EVA na fibromialgia neste simulador? E qual tem o MAIOR risco de sedação no painel de EA?", context: "Instrução: mantenha Dipirona 500mg e troque apenas o adjuvante, anotando EVA e barra de sedação para cada um.", options: ["Pregabalina: maior redução de EVA e menor sedação", "Duloxetina: maior redução de EVA; Amitriptilina: maior sedação", "Amitriptilina: maior redução de EVA; Pregabalina: maior sedação", "Todos produzem exatamente o mesmo resultado"], correctIndex: 1, explanation: "No simulador, a duloxetina produz a maior redução do EVA na fibromialgia, seguida de pregabalina. A amitriptilina tem redução menor do EVA mas causa a maior sedação entre os três. Isso corresponde à evidência clínica: duloxetina e pregabalina são aprovadas pela FDA para fibromialgia; amitriptilina tem evidência moderada mas sedação limitante. A escolha depende do perfil do paciente.", reference: "Häuser W et al. BMJ 2014; EULAR 2017" },
-        { type: "mcq", question: "Mantenha Pregabalina 75mg e aumente a dose da Dipirona de 500mg até 4000mg (máxima). O EVA continua caindo proporcionalmente ou estabiliza? Compare a redução do EVA entre 500→1000mg vs 2000→4000mg. O que isso indica sobre a estratégia terapêutica na fibromialgia?", context: "Instrução: com Pregabalina fixa, vá aumentando a dose da Dipirona e observe quanto o EVA muda em cada faixa de dose.", options: ["A dose alta de Dipirona é essencial — quanto mais, melhor o controle", "O EVA cai proporcionalmente a cada incremento de dose, sem limite", "O EVA estabiliza (platô) — o analgésico simples tem efeito teto e o verdadeiro agente terapêutico na fibromialgia é o adjuvante, não o analgésico base", "A dipirona em dose alta é contraindicada na fibromialgia"], correctIndex: 2, explanation: "O aluno deve ver que a curva de redução do EVA desacelera: a passagem de 500→1000mg reduz mais o EVA do que 2000→4000mg. Isso é o efeito teto do analgésico simples. Na fibromialgia, o pilar do tratamento é o adjuvante (pregabalina/duloxetina); o analgésico base deve ser mantido na menor dose eficaz.", reference: "EULAR 2017; Macfarlane GJ et al." },
-        { type: "mcq", question: "Esta paciente tem insônia comórbida. No simulador, compare o painel de EA com dois adjuvantes: Pregabalina 75mg (sedação moderada) vs Duloxetina 60mg (menor sedação). Na fibromialgia com insônia, a sedação de um adjuvante pode ser um BENEFÍCIO. Considerando o perfil completo desta paciente (insônia + SII), qual adjuvante é mais adequado e por quê?", context: "Instrução: compare as barras de sedação entre pregabalina e duloxetina no painel de EA.", options: ["Duloxetina — a sedação da pregabalina é sempre indesejável", "Pregabalina — o efeito sedativo é terapêutico para a insônia desta paciente; além disso, a duloxetina pode exacerbar sintomas GI da SII por efeito serotoninérgico", "Amitriptilina — sempre superior a ambas", "Nenhum adjuvante é necessário — basta aumentar o analgésico"], correctIndex: 1, explanation: "Na fibromialgia com insônia predominante, a sedação da pregabalina torna-se um benefício terapêutico (melhora do sono não-reparador). Além disso, a duloxetina (IRSN) pode causar náusea e alterações GI que exacerbariam a SII desta paciente. A individualização da escolha do adjuvante com base nas comorbidades é fundamental.", reference: "EULAR 2017; Häuser W et al. BMJ 2014" },
-        { type: "mcq", question: "Configure a melhor prescrição farmacológica encontrada (Dipirona 1000mg + Pregabalina 75mg). Observe que mesmo com a melhor combinação, o EVA não chega a zero. Por que a farmacoterapia isolada é insuficiente na fibromialgia e qual intervenção não-farmacológica tem nível de evidência equivalente?", context: "Instrução: observe o EVA residual mesmo com a melhor combinação farmacológica possível.", options: ["Repouso absoluto — a fibromialgia requer imobilização", "Suplementação de vitamina D em megadoses", "Exercício aeróbico regular (30min, 3-5x/semana) — tem NNT comparável ao da pregabalina e aumenta endorfinas, serotonina e noradrenalina endógenas, complementando o tratamento farmacológico", "Acupuntura como monoterapia substitutiva"], correctIndex: 2, explanation: "O EVA residual no simulador demonstra que a farmacoterapia isolada é insuficiente na fibromialgia. O exercício aeróbico regular é a única medida não-farmacológica com evidência robusta (NNT ~6, semelhante ao da pregabalina). Mecanismos: ↑endorfinas endógenas, ↑serotonina/NA, melhora do sono, redução da catastrofização. EULAR e OARSI recomendam como primeira linha.", reference: "Macfarlane GJ et al. EULAR 2017; Häuser W et al. BMJ 2014" },
+        {
+          type: "adjust",
+          context: CTX,
+          question: "Ana Beatriz já usou ibuprofeno e tramadol sem melhora, e o residente propõe 'escalar para um opioide forte, que é o mais potente'.\n\nNo card 'Prescrição', selecione Morfina, 30 mg, 4/4 h, sem adjuvante, e anote a EVA média 48–72 h, a barra Dep. Resp. e a FR e a SpO₂ nos 'Sinais vitais'. Depois selecione Dipirona 1000 mg 6/6 h com 'Adjuvante' = Pregabalina 75mg e compare. Deixe selecionada a segunda configuração.\n\nDiscutam em grupo: o que explica o resultado de cada esquema na fibromialgia?",
+          targetParams: {},
+          validator: (s) => {
+            if (s.drug !== "Dipirona" || s.dose !== 1000 || s.interval !== 6) return { correct: false, feedback: "Termine com Dipirona 1000 mg, 6/6 h." };
+            if (s.adjuvant !== "Pregabalina 75mg") return { correct: false, feedback: "Em 'Adjuvante', selecione Pregabalina 75mg." };
+            return mean(s) <= 4 ? { correct: true, feedback: "Dipirona + pregabalina: EVA média 2,8 e Dep. Resp. 0." } : { correct: false, feedback: "A EVA média deveria estar em 2,8; confira a configuração." };
+          },
+          options: [
+            "A morfina falha porque a dose de 30 mg ainda é baixa para a fibromialgia; com doses maiores a EVA média cairia proporcionalmente, e a pregabalina só foi melhor (2,8) por ter menos efeitos adversos que a morfina (Dep. Resp. 35).",
+            "A morfina falha por tolerância opioide já instalada pelo tramadol anterior; em paciente virgem de opioide, 30 mg reduziriam a EVA média a cerca de 2, e a pregabalina só é preferível por não gerar tolerância.",
+            "A dipirona é quem produz a queda para 2,8, pois o analgésico simples trata a dor difusa; a pregabalina contribui apenas contra a insônia, e a morfina falha por causar a Dep. Resp. 35, que reduz a atividade e piora a dor.",
+            "Na fibromialgia a dor é central (sensibilização e perda da inibição descendente) e o opioide µ a modula pouco: a EVA média quase não sai de 5 (4,4) apesar de Dep. Resp. 35; a pregabalina, nos canais α2δ, leva a 2,8 sem depressão respiratória.",
+          ],
+          correctIndex: 3,
+          explanation: "Morfina 30 mg 4/4 h (180 mg/dia de equivalente oral) dá EVA média 4,4 na fibromialgia, quase igual ao ponto de partida (5), com Dep. Resp. 35, FR 12 e SpO₂ 93; dipirona 1000 mg 6/6 h + pregabalina dá 2,8 com Dep. Resp. 0. O simulador reduz o efeito dos opioides fortes a 15% na fibromialgia porque a dor não é nociceptiva periférica, mas de processamento central: a pregabalina reduz a liberação de neurotransmissores excitatórios (ligação à subunidade α2δ dos canais de Ca²⁺). Mais dose de morfina não resolve (desafio 2) e a tolerância ao tramadol não explica o resultado: a dipirona isolada (1 g 6/6 h, EVA média 4,4) mostra que o analgésico simples sozinho também rende pouco, e o ganho para 2,8 vem do adjuvante. O 'opioide mais potente' é o erro de leitura da dor.",
+          reference: "Häuser W et al. BMJ 2014; Macfarlane GJ et al. Ann Rheum Dis 2017 (EULAR)",
+        },
+        {
+          type: "adjust",
+          context: CTX,
+          question: "Para testar a hipótese de 'dose insuficiente', o grupo vai escalar a morfina em Ana Beatriz.\n\nNo card 'Prescrição', selecione Morfina, intervalo 4/4 h, sem adjuvante, e teste 10 mg, 30 mg e 100 mg (deslizador 'Dose'). Para cada dose, anote a EVA média 48–72 h, o 'Equivalente em morfina oral', a barra Dep. Resp. e a FR e a SpO₂. Deixe selecionados 100 mg.\n\nDiscutam em grupo: o que a escalada mostra sobre benefício e risco, e que fenômeno o simulador não mostra?",
+          targetParams: {},
+          validator: (s) => {
+            if (s.drug !== "Morfina" || s.interval !== 4 || s.adjuvant !== "Nenhum") return { correct: false, feedback: "Use Morfina, 4/4 h, sem adjuvante." };
+            return s.dose === 100 && rk(s, "Dep. Resp.") >= 90 ? { correct: true, feedback: "Morfina 100 mg 4/4 h: EVA média 4,4, Dep. Resp. 100, SpO₂ 82." } : { correct: false, feedback: "Termine com 100 mg para ver o risco no extremo da escalada." };
+          },
+          options: [
+            "A EVA média estabiliza em 4,4 porque a dose de 100 mg ainda é baixa; o risco de Dep. Resp. 100 e SpO₂ 82 é aceitável em ambiente monitorado, e a hiperalgesia opioide só ocorre acima de 600 mg de morfina oral por dia.",
+            "De 10 para 30 e para 100 mg, a EVA média vai de 4,8 a 4,4 e a 4,4, e a Dep. Resp. de 12 a 35 e a 100: nenhum benefício e risco que explode; além disso, o opioide crônico pode causar hiperalgesia induzida, que o simulador não modela.",
+            "A EVA média estabiliza em 4,4 por efeito-teto da morfina, como acontece com a dipirona: acima de 30 mg não há ganho de analgesia, e a Dep. Resp. cresce porque o fármaco passa a acumular, sem relação com a fibromialgia.",
+            "A EVA média cai pouco porque a paciente já está tolerante ao tramadol; por isso a escalada seria útil se associada ao adjuvante, e a Dep. Resp. 100 em 100 mg é um risco que se contorna com naloxona de resgate.",
+          ],
+          correctIndex: 1,
+          explanation: "Morfina 4/4 h na fibromialgia: 10 mg dá EVA média 4,8 (60 mg/dia, Dep. Resp. 12), 30 mg dá 4,4 (180 mg/dia, Dep. Resp. 35, FR 12, SpO₂ 93) e 100 mg dá 4,4 (600 mg/dia, Dep. Resp. 100, FR 6, SpO₂ 82). A analgesia estabiliza em 4,4 porque o efeito do opioide é limitado pelo tipo de dor (central) e não por um teto da morfina, que não tem teto de analgesia (veja Caso 4); o risco, por outro lado, é proporcional à dose. Hiperalgesia induzida por opioide (aumento da sensibilidade à dor pelo uso prolongado, com sensibilização via NMDA) é uma razão adicional contra opioide na fibromialgia, mas não é modelada: o grupo deve citá-la como conhecimento. Naloxona de resgate trata a overdose, não torna a escalada segura.",
+          reference: "Häuser W et al. BMJ 2014; Clauw DJ. JAMA 2014; Lee M et al. Pain Physician 2011 (hiperalgesia opioide)",
+        },
+        {
+          type: "adjust",
+          context: CTX,
+          question: "Ana Beatriz tem insônia e síndrome do intestino irritável. O grupo escolhe o adjuvante com um critério explícito: maior queda da EVA com Sedação ≤ 30, sem Náusea ≥ 20 nem Constipação ≥ 10 (que pioram o intestino).\n\nNo card 'Prescrição', mantenha Dipirona 1000 mg 6/6 h e troque, um de cada vez, o 'Adjuvante': Pregabalina 75mg, Duloxetina 60mg, Amitriptilina 25mg e Gabapentina 300mg. Anote a EVA média 48–72 h e as barras Sedação, Náusea e Constipação. Deixe selecionado o que cumpre o critério.\n\nDiscutam em grupo: qual cumpre e por que os outros não?",
+          targetParams: {},
+          validator: (s) => {
+            if (s.drug !== "Dipirona" || s.dose !== 1000 || s.interval !== 6) return { correct: false, feedback: "Mantenha Dipirona 1000 mg, 6/6 h." };
+            return s.adjuvant === "Pregabalina 75mg" ? { correct: true, feedback: "Pregabalina: EVA média 2,8, Sedação 30, Náusea 5, Constipação 0." } : { correct: false, feedback: "Teste os quatro e deixe o que cumpre as três condições do critério." };
+          },
+          options: [
+            "Duloxetina: tem a maior queda da EVA (média 2,2) e Sedação de só 5; a Náusea de 25 é transitória e some em 1-2 semanas, por isso pode ser ignorada no critério mesmo em quem tem síndrome do intestino irritável.",
+            "Amitriptilina: EVA média 3,0 e a Sedação 45 ajuda a insônia; a Constipação de 15 é efeito anticolinérgico esperado e, na síndrome do intestino irritável, é compensada pelo alívio da dor abdominal, ficando dentro do critério.",
+            "Pregabalina: EVA média 2,8, Sedação 30 (no limite, e útil para a insônia à noite), Náusea 5 e Constipação 0; é a única que cumpre as três condições do critério e a maior queda de EVA entre as que o cumprem.",
+            "Gabapentina: EVA média 3,7 e Sedação 35, só levemente acima do limite, com Náusea 5 e Constipação 0; o melhor custo-benefício a torna a escolha prática se a pregabalina não estiver disponível no serviço.",
+          ],
+          correctIndex: 2,
+          explanation: "Com dipirona 1000 mg 6/6 h: pregabalina dá EVA média 2,8 (Sedação 30, Náusea 5, Constipação 0); duloxetina, 2,2 (Sedação 5, Náusea 25); amitriptilina, 3,0 (Sedação 45, Constipação 15, Náusea 5); gabapentina, 3,7 (Sedação 35). Pelo critério (Sedação ≤ 30, Náusea < 20, Constipação < 10), só a pregabalina cumpre as três condições; a duloxetina falha pela Náusea 25, a amitriptilina pela Sedação 45 e pela Constipação 15, a gabapentina pela Sedação 35 e pela EVA mais alta. Duloxetina, pregabalina e amitriptilina em dose baixa são todas opções válidas na fibromialgia: a escolha depende do perfil da paciente, e o critério explícito é o que decide aqui. A sedação da pregabalina, que é efeito adverso, vira vantagem na paciente com insônia, tomada à noite.",
+          reference: "Häuser W et al. BMJ 2014; Macfarlane GJ et al. Ann Rheum Dis 2017 (EULAR)",
+        },
+        {
+          type: "adjust",
+          context: CTX,
+          question: "O residente quer 'garantir' o controle mantendo o analgésico simples no máximo, além da pregabalina. A meta do grupo é EVA média 48–72 h ≤ 3,5 com a menor dose diária de dipirona.\n\nNo card 'Prescrição', teste (1) Dipirona 1000 mg 6/6 h sem adjuvante; (2) Dipirona 1000 mg 6/6 h + Pregabalina 75mg; (3) Dipirona 500 mg 6/6 h + Pregabalina 75mg. Anote a EVA média e a 'Dose diária' de cada um. Deixe selecionada a configuração que cumpre a meta.\n\nDiscutam em grupo: de quem é o ganho analgésico na fibromialgia, e qual a menor dose do analgésico simples que o grupo aceita?",
+          targetParams: {},
+          validator: (s) => {
+            if (s.drug !== "Dipirona" || s.adjuvant !== "Pregabalina 75mg") return { correct: false, feedback: "Use Dipirona com Pregabalina 75mg como adjuvante." };
+            if (s.dose !== 500 || s.interval !== 6) return { correct: false, feedback: "Teste as três configurações e deixe a que cumpre a meta com a menor dose diária de dipirona." };
+            return mean(s) <= 3.5 ? { correct: true, feedback: "Dipirona 500 mg 6/6 h + pregabalina: 2000 mg/dia e EVA média 3,1." } : { correct: false, feedback: "A EVA média deveria estar em 3,1; confira o adjuvante." };
+          },
+          options: [
+            "Dipirona 500 mg 6/6 h + pregabalina: EVA média 3,1 com metade da dose diária (2000 mg); o ganho é da pregabalina (a dipirona isolada fica em 4,4), e o analgésico simples deve ficar na menor dose que cumpra a meta.",
+            "Dipirona 1000 mg 6/6 h isolada: a EVA média 4,4 já é adequada para a fibromialgia, e o adjuvante só aumenta a Sedação (30); poupa-se a pregabalina e mantém-se o analgésico no máximo diário de 4000 mg.",
+            "Dipirona 1000 mg 6/6 h + pregabalina: a EVA média de 2,8 é a menor, e a diferença para 3,1 mostra que o analgésico simples ainda contribui; o risco de 4000 mg/dia de dipirona é baixo e justifica manter o máximo.",
+            "Dipirona 500 mg 6/6 h isolada: a EVA média sobe para cerca de 4,6, e como a fibromialgia é central, o analgésico simples deve ser suspenso; o adjuvante sozinho resolveria, sem necessidade de dipirona.",
+          ],
+          correctIndex: 0,
+          explanation: "Na fibromialgia o simulador reduz o efeito dos analgésicos simples a 40%: dipirona 1000 mg 6/6 h isolada dá EVA média 4,4 e, com pregabalina, 2,8; com 500 mg 6/6 h (2000 mg/dia) e pregabalina, 3,1. O ganho principal, de cerca de 1,5 ponto, é do adjuvante; dobrar a dipirona rende só 0,3 e aproxima do máximo diário. Com a meta de EVA média ≤ 3,5 e a menor dose diária, a escolha é 500 mg 6/6 h + pregabalina. A dipirona 500 mg isolada (EVA média 4,6) não chega à meta, e retirar o analgésico simples por completo é uma opção clínica real, mas não pode ser testada aqui, que exige um fármaco de base. A pregabalina é a base do tratamento; o analgésico, o complemento.",
+          reference: "Macfarlane GJ et al. Ann Rheum Dis 2017 (EULAR); Häuser W et al. BMJ 2014",
+        },
+        {
+          type: "adjust",
+          context: CTX,
+          question: "Para 'reforçar' o esquema, o residente acrescenta paracetamol ao regime de Ana Beatriz.\n\nNo card 'Prescrição', selecione Dipirona 1000 mg 6/6 h + Pregabalina 75mg e anote a EVA média 48–72 h e a barra Hepatotox. Depois escolha 'Não-opioide associado' = Paracetamol 1 g 6/6 h e compare. Deixe selecionada a configuração que o grupo defende.\n\nDiscutam em grupo: o que a associação acrescentou e o que ela custou?",
+          targetParams: {},
+          validator: (s) => {
+            if (s.drug !== "Dipirona" || s.dose !== 1000 || s.interval !== 6 || s.adjuvant !== "Pregabalina 75mg") return { correct: false, feedback: "Selecione Dipirona 1000 mg, 6/6 h, com Pregabalina 75mg." };
+            if (s.nonOpioid !== "Nenhum") return { correct: false, feedback: "Termine sem o paracetamol associado, depois de compará-lo." };
+            return mean(s) <= 3.5 && rk(s, "Hepatotox.") <= 10 ? { correct: true, feedback: "Sem o paracetamol: EVA média 2,8 e Hepatotox. 5." } : { correct: false, feedback: "Confira o esquema final." };
+          },
+          options: [
+            "A associação é válida porque cada analgésico simples age numa via diferente (central e periférica); o ganho de 0,2 na EVA média é pequeno apenas porque a pregabalina já domina, e a Hepatotox. 35 é aceitável com transaminases normais.",
+            "O ganho de 0,2 na EVA média justifica a associação se a paciente tiver fadiga intensa, pois o paracetamol atua no sono; a Hepatotox. 35 deve ser compensada com N-acetilcisteína profilática em todo uso crônico.",
+            "A associação não mudou a EVA média porque o paracetamol é inativo na fibromialgia; a Hepatotox. 35 vem da soma dos dois analgésicos e da pregabalina, e a conduta é trocar o paracetamol por ibuprofeno, que age nas mesmas vias.",
+            "Dois analgésicos simples dividem o efeito-teto e agem na dor nociceptiva, que não é o problema da fibromialgia: ganham só 0,2 de EVA média (2,8 → 2,6) e custam Hepatotox. 35; o esquema defensável é dipirona + pregabalina.",
+          ],
+          correctIndex: 3,
+          explanation: "Dipirona 1000 mg 6/6 h + pregabalina dá EVA média 2,8 e Hepatotox. 5; somar paracetamol 1 g 6/6 h leva a 2,6 (ganho de 0,2) e a Hepatotox. a 35, com Náusea 10 e Nefrotox. 7. Dois analgésicos simples, ambos com efeito-teto e ação sobre a dor nociceptiva, não resolvem uma dor de sensibilização central: o ganho é marginal, o custo (7 vezes na Hepatotox.) é real e a adesão piora. O paracetamol não é 'inativo' (tem pequeno efeito, 0,2), não atua no sono, e N-acetilcisteína profilática não é conduta de uso crônico. Mais fármacos não é mais controle: a revisão de esquema deve procurar o que tem efeito, não o que soma números.",
+          reference: "Häuser W et al. BMJ 2014; Macfarlane GJ et al. Ann Rheum Dis 2017",
+        },
+        {
+          type: "mcq",
+          context: "Os dados do caso: dor difusa há mais de 3 meses em ≥ 4 de 5 regiões, WPI = 12, SSS = 8; com dipirona 1000 mg 6/6 h + pregabalina 75 mg, o simulador dá EVA média 2,8.",
+          question: "Pelos critérios ACR 2016, fibromialgia exige dor generalizada (≥ 4 de 5 regiões), sintomas por ≥ 3 meses e (WPI ≥ 7 e SSS ≥ 5) ou (WPI 4–6 e SSS ≥ 9), independentemente de outros diagnósticos.\n\nAplicando os dados de Ana Beatriz, o que se conclui, e o que o plano deve ter além do fármaco, já que a EVA média de 2,8 não mede fadiga nem sono?",
+          options: [
+            "Não preenche os critérios: para WPI ≥ 7, o SSS precisa ser ≥ 9; faltam critérios, e é preciso pedir FAN, VHS e CPK antes de fechar o diagnóstico; o exercício só é indicado depois do diagnóstico confirmado.",
+            "Preenche os critérios (WPI 12 ≥ 7 e SSS 8 ≥ 5, ≥ 4 regiões, > 3 meses): diagnóstico clínico, sem exame confirmatório; o plano inclui exercício aeróbico regular e abordagem do sono, com o fármaco como complemento.",
+            "Preenche os critérios, mas a EVA média de 2,8 indica controle total; o exercício aeróbico pode ser adiado até a paciente estar sem dor, para não piorar a fadiga, e o fármaco é suficiente como tratamento.",
+            "Preenche os critérios só se os tender points forem positivos, pois ainda definem o diagnóstico; como estão positivos, o diagnóstico fecha e o plano é farmacológico, porque o exercício não tem evidência na doença.",
+          ],
+          correctIndex: 1,
+          explanation: "WPI 12 (≥ 7) e SSS 8 (≥ 5) cumprem o primeiro par de limiares; a dor está generalizada (≥ 4 de 5 regiões) e dura mais de 3 meses: o diagnóstico é clínico e não depende de exames (que só servem para excluir outras causas se houver suspeita). Os tender points saíram dos critérios desde 2010. A EVA média de 2,8 é só intensidade de dor: fadiga, sono e função são desfechos independentes. O exercício aeróbico regular (cerca de 30 min, 3-5 vezes por semana, iniciado de forma gradual) tem recomendação forte do EULAR e do ACR, e deve começar desde o início, com TCC e higiene do sono. O limiar alternativo (WPI 4–6 com SSS ≥ 9) não é o caso de Ana.",
+          reference: "Wolfe F et al. Semin Arthritis Rheum 2016 (ACR 2016); Macfarlane GJ et al. Ann Rheum Dis 2017 (EULAR)",
+        },
       ],
     },
     // ══════════════════════════════════════════════════════════════════════════
-    // Caso 4: Dor Oncológica — Escalonamento pela Escada OMS
+    // Caso 4: Dor oncológica (Luciana Vieira, 58a, 68 kg, ca de pulmão IV, metástases ósseas; tramadol 100 mg 6/6 h + paracetamol 1 g 6/6 h, EVA 8)
+    // Verificado (EVA em 72 h / média 48–72 h), com paracetamol 1 g 6/6 h associado: tramadol 100/6 8,3/7,8 (400 mg/dia, 80 mg/dia de morfina oral) | morfina 20 mg 4/4 h sem adjuvante 5,4/3,9 (Constipação 47)
+    // + gabapentina: morfina 10 mg 4/4 h 4,0 (Dep. Resp. 12) | 15 mg 3,0 (18) | 20 mg 1,9 (23) | 30 mg 1,3 (35, FR 12, SpO2 93)
+    // Morfina 30 mg sem adjuvante 3,3 (Dep. Resp. 35, Neurotox. 50, Constipação 70, Sedação 30) | morfina 15 mg + gabapentina 3,0 (Dep. Resp. 18, Neurotox. 25, Constipação 35, Sedação 30)
+    // IR: morfina 15 mg + gabapentina vale de Cp 13 -> 44, Neurotox. 25 -> 50, EVA 72 h 1,3 | fentanil TD 25 mcg/h: EVA 72 h 3,5, Neurotox. 0
     // ══════════════════════════════════════════════════════════════════════════
     3: {
       title: "Desafio: Dor Oncológica — Escalonamento pela Escada OMS",
-      description: "Escalone a analgesia oncológica usando o simulador e interprete os princípios da OMS através dos gráficos.",
+      description: "Suba de degrau, titule a morfina com o adjuvante e aprenda a ler os riscos do opioide forte na dor mista de Luciana.",
       challenges: [
-        { type: "mcq", question: "Configure Tramadol 400mg (dose máxima), intervalo 6h, SEM adjuvante, na dor oncológica (EVA 8). O EVA final está controlado (abaixo de 3)? Agora troque para Morfina 60mg, 6h, sem adjuvante. Compare os EVAs finais. O que isso demonstra sobre o conceito de efeito teto vs ausência de efeito teto?", context: "Instrução: compare Tramadol dose máxima vs Morfina dose moderada na dor oncológica. Observe a diferença de controle do EVA.", options: ["Tramadol em dose máxima é superior à morfina em dose moderada", "Ambos controlam igualmente porque são opioides", "Mesmo na dose máxima, o tramadol não controla EVA 8 (efeito teto dos opioides fracos) enquanto a morfina em dose moderada já reduz significativamente — opioides fortes não têm efeito teto para analgesia", "A morfina é inferior ao tramadol em todas as doses"], correctIndex: 2, explanation: "O tramadol tem efeito teto — mesmo na dose máxima, a potência analgésica é limitada e o EVA permanece elevado. A morfina não tem efeito teto para analgesia — a dose pode ser titulada até o controle da dor. Isso fundamenta o escalonamento do Degrau 2 para Degrau 3 quando há falha terapêutica.", reference: "OMS Cancer Pain Relief; NCCN Adult Cancer Pain" },
-        { type: "mcq", question: "Com Morfina 60mg, intervalo 4h, observe o painel de EA. Identifique as barras elevadas. Agora imagine o cenário em 72h: náusea e sedação tendem a desenvolver tolerância (barras baixariam com o tempo). Qual barra NÃO desenvolveria tolerância e requer profilaxia obrigatória desde o primeiro dia?", context: "Instrução: observe as barras de EA com Morfina em dose analgésica eficaz. Pense quais EAs desenvolvem tolerância e quais não.", options: ["Depressão respiratória — requer monitorização contínua permanente", "Sedação — nunca melhora e requer estimulantes", "Constipação — mediada por receptores µ mioentéricos, é o ÚNICO EA opioide que NÃO desenvolve tolerância; laxantes profiláticos desde o D1", "Náusea — persiste indefinidamente em todos os pacientes"], correctIndex: 2, explanation: "No painel de EA, a constipação aparece alta com morfina. Diferente de náusea e sedação (tolerância em 3-5 dias), a constipação persiste por toda a terapia crônica. Os receptores µ no plexo mioentérico reduzem peristaltismo de forma sustentada, sem adaptação. Laxantes osmóticos devem ser prescritos automaticamente com qualquer opioide.", reference: "NCCN Guidelines; OMS Cancer Pain Relief" },
-        { type: "mcq", question: "Com Morfina 60mg e intervalo 4h, observe o EVA. Agora adicione Gabapentina 300mg como adjuvante e observe a mudança no EVA. Esta paciente tem dor MISTA (óssea + queimação por invasão pleural). Qual componente da dor melhorou com a adição da gabapentina?", context: "Instrução: compare EVA com Morfina isolada vs Morfina + Gabapentina. A diferença na EVA reflete o controle de qual componente?", options: ["A dor óssea por metástases (nociceptiva somática) — gabapentina é analgésico ósseo", "O componente neuropático por invasão/compressão nervosa pleural — a gabapentina atua em descargas ectópicas via modulação de canais α2δ-Ca²⁺, complementando o opioide que trata a dor nociceptiva", "A dor visceral por compressão hepática", "A dor inflamatória — gabapentina é anti-inflamatório"], correctIndex: 1, explanation: "A queimação em hemitórax resulta da invasão tumoral do plexo nervoso intercostal (dor neuropática). A gabapentina reduz descargas ectópicas modulando canais α2δ-Ca²⁺ pré-sinápticos. A dor óssea (nociceptiva somática) é tratada pelo opioide. A estratégia multimodal combina opioide + adjuvante para dor mista.", reference: "NCCN; Finnerup NB et al. Lancet Neurol 2015" },
-        { type: "mcq", question: "Com Morfina, teste dois intervalos: primeiro 4h, depois 6h (mantendo mesma dose). Observe a curva Cp: com intervalo 6h, os vales da Cp caem mais baixo. Considerando que a meia-vida da morfina VO é ~3h, por que o intervalo de 4h é preferível e o que acontece nos vales com intervalo de 6h?", context: "Instrução: compare as curvas Cp com intervalo 4h vs 6h. Observe os vales (pontos mais baixos entre doses).", options: ["Intervalos maiores são sempre melhores para reduzir toxicidade", "Com intervalo 6h, os vales caem abaixo da concentração mínima eficaz — o paciente experimenta 'janelas de dor' que reativam vias nociceptivas e tornam a dor mais difícil de controlar depois (wind-up). Intervalo 4h mantém Cp acima do limiar", "O intervalo não faz diferença porque a dose total diária é o que importa", "Intervalo de 4h causa mais efeitos adversos sem benefício analgésico"], correctIndex: 1, explanation: "Com meia-vida de ~3h, após 6h restam ~25% do pico (2 meias-vidas). A Cp cai abaixo da concentração mínima eficaz (CME), criando 'janelas de dor'. Na dor crônica oncológica, esses vales permitem reativação de vias nociceptivas e sensibilização central (wind-up). O princípio 'by the clock' (4h) mantém Cp estável acima da CME.", reference: "OMS Cancer Pain Relief; Goodman & Gilman" },
-        { type: "mcq", question: "Com Morfina, intervalo 4h, Gabapentina, teste doses crescentes: 15mg, 30mg, 60mg, 100mg. Para cada dose, anote: (1) EVA final, (2) barra de Dep. Respiratória. Qual dose atinge EVA < 3 com Dep. Respiratória ainda em nível seguro? O que isso demonstra sobre o princípio 'by the patient'?", context: "Instrução: titule a dose de morfina anotando EVA e depressão respiratória. Encontre a dose que equilibra eficácia e segurança.", options: ["Sempre usar a dose máxima para garantir controle total", "A dose fixa padronizada é suficiente para todos os pacientes", "A titulação individual ('by the patient') é essencial porque a dose eficaz e segura varia entre pacientes — deve-se encontrar a menor dose que controla a dor sem toxicidade inaceitável", "A dose deve ser determinada pelo peso corporal exclusivamente"], correctIndex: 2, explanation: "Ao titular no simulador, o aluno descobre que cada dose gera um equilíbrio diferente entre EVA e EA. O princípio 'by the patient' da OMS reconhece que não existe dose padrão de opioide — a dose correta é aquela que controla a dor do paciente individual com efeitos adversos manejáveis. A titulação deve ser gradual (aumentos de 25-50%).", reference: "OMS Cancer Pain Relief; NCCN Guidelines" },
-        { type: "mcq", question: "Compare dois cenários finais: (1) Morfina dose alta SEM adjuvante — aumente até que o EVA fique < 3. (2) Morfina dose moderada COM Gabapentina. Em qual cenário o perfil de EA é mais favorável? Qual princípio farmacológico justifica a segunda estratégia?", context: "Instrução: compare Morfina dose alta sozinha vs Morfina dose menor + Gabapentina, ambos atingindo EVA < 3. Observe as barras de EA.", options: ["Morfina dose alta é sempre preferível por simplicidade posológica", "Ambos os cenários produzem o mesmo perfil de EA", "Morfina moderada + Gabapentina: o adjuvante trata o componente neuropático diretamente, permitindo dose menor do opioide com menores riscos de constipação, depressão respiratória e sedação — princípio da analgesia multimodal", "A gabapentina é ineficaz quando associada a opioides fortes"], correctIndex: 2, explanation: "No simulador, o aluno verifica que atingir EVA < 3 com morfina sozinha requer dose alta (barras de EA elevadas), enquanto a associação com gabapentina permite dose menor de morfina com EA reduzidos. Esse é o fundamento da analgesia multimodal na dor oncológica mista: cada fármaco atua em vias diferentes, com sinergismo e menor toxicidade.", reference: "NCCN Adult Cancer Pain Guidelines; OMS" },
+        {
+          type: "adjust",
+          context: CTX,
+          question: "Luciana usa tramadol 100 mg 6/6 h + paracetamol 1 g 6/6 h e está com EVA 8/10 (dor óssea contínua com queimação pleural). O residente propõe 'aumentar o tramadol'.\n\nNo card 'Prescrição', selecione Tramadol, 100 mg, 6/6 h, 'Não-opioide associado' = Paracetamol 1 g 6/6 h e anote a EVA média 48–72 h e a 'Dose diária' com o máximo. Depois selecione Morfina, 20 mg, 4/4 h, com o mesmo paracetamol e sem adjuvante, e compare. Deixe selecionada a morfina.\n\nDiscutam em grupo: o que o tramadol já atingiu e o que muda ao subir de degrau?",
+          targetParams: {},
+          validator: (s) => {
+            if (s.drug !== "Morfina" || s.dose !== 20 || s.interval !== 4) return { correct: false, feedback: "Termine com Morfina 20 mg, 4/4 h." };
+            if (s.nonOpioid !== PAR || s.adjuvant !== "Nenhum") return { correct: false, feedback: "Mantenha Paracetamol 1 g 6/6 h como associado e deixe o adjuvante em 'Nenhum'." };
+            return mean(s) <= 4 ? { correct: true, feedback: "Morfina 20 mg 4/4 h + paracetamol: EVA média 3,9, com Constipação 47." } : { correct: false, feedback: "A EVA média deveria estar em 3,9; confira a configuração." };
+          },
+          options: [
+            "O tramadol já está no máximo diário (400 mg), sob efeito-teto, e não pode subir; a morfina não tem teto de analgesia, leva a EVA média a 3,9 (≈ 120 mg/dia orais) e exige titulação e laxante, pois a Constipação vai a 47.",
+            "O tramadol ainda pode subir, pois a EVA média de 7,8 indica subdose: a dose máxima de 400 mg/dia vale para dor leve, e na dor oncológica admite-se 600 mg/dia; a morfina fica como segunda opção se a Náusea limitar.",
+            "A morfina funciona (EVA média 3,9) porque é a única que age no componente neuropático da dor mista; o tramadol falhou por não tratar a dor neuropática, e o paracetamol deve ser suspenso ao subir de degrau.",
+            "A morfina leva a EVA média a 3,9, e por isso a dose pode ser a mesma do tramadol, em mg por dia (400 mg × 120 mg), sem necessidade de titulação, pois a potência analgésica por mg é igual entre os dois opioides.",
+          ],
+          correctIndex: 0,
+          explanation: "Tramadol 100 mg 6/6 h com paracetamol 1 g 6/6 h reproduz o caso: EVA em 72 h 8,3 e média 7,8, no máximo diário de 400 mg (≈ 80 mg/dia de morfina oral); não há como subir mais, e o simulador limita o tramadol a 100 mg por tomada. Em dor oncológica intensa, os degraus 1 e 2 têm 40% do efeito no simulador e o degrau 3 se impõe. A morfina 20 mg 4/4 h (120 mg/dia de equivalente oral) dá EVA em 72 h 5,4 e média 3,9, sem adjuvante, e mostra o custo: Constipação 47 e Dep. Resp. 23; a morfina não tem teto de analgesia, mas depende de titulação. A gabapentina (não a morfina) trata o componente neuropático, e o não-opioide se mantém (a escada soma degraus); 120 mg por dia de morfina não equivalem a 400 mg de tramadol (a potência por mg é muito diferente).",
+          reference: "OMS – Cancer Pain Relief; NCCN Adult Cancer Pain Guidelines",
+        },
+        {
+          type: "adjust",
+          context: CTX,
+          question: "Para a dor mista, o grupo titula a morfina com o esquema completo. No card 'Prescrição', selecione Morfina 4/4 h, 'Adjuvante' = Gabapentina 300mg e 'Não-opioide associado' = Paracetamol 1 g 6/6 h, e teste 10, 15, 20 e 30 mg. Anote a EVA em 72 h, a barra Dep. Resp. e a FR e a SpO₂.\n\nCritério 'by the patient': a menor dose com EVA em 72 h ≤ 3,5 e Dep. Resp. ≤ 20. Deixe selecionada a dose que cumpre o critério.\n\nDiscutam em grupo: qual dose cumpre o critério e por que as outras não?",
+          targetParams: {},
+          validator: (s) => {
+            if (s.drug !== "Morfina" || s.interval !== 4 || s.adjuvant !== "Gabapentina 300mg" || s.nonOpioid !== PAR) return { correct: false, feedback: "Use Morfina 4/4 h com Gabapentina 300mg e paracetamol 1 g 6/6 h como associado." };
+            if (s.dose !== 15) return { correct: false, feedback: "Teste as quatro doses e deixe a menor que atende EVA em 72 h ≤ 3,5 e Dep. Resp. ≤ 20." };
+            return (s.finalEVA ?? 99) <= 3.5 && rk(s, "Dep. Resp.") <= 20 ? { correct: true, feedback: "15 mg: EVA em 72 h 3,0 e Dep. Resp. 18." } : { correct: false, feedback: "Confira o esquema." };
+          },
+          options: [
+            "10 mg 4/4 h: a Dep. Resp. 12 é a mais segura e a EVA de 4,0 em 72 h fica só 0,5 acima do critério, o que se corrige com resgates; a titulação começa pela menor dose e raramente precisa subir.",
+            "20 mg 4/4 h: a EVA de 1,9 é a que melhor controla a dor, e a Dep. Resp. 23 está só 3 pontos acima do limite, aceitável diante do ganho analgésico; a titulação deve buscar o menor valor possível de EVA.",
+            "15 mg 4/4 h: EVA 3,0 em 72 h e Dep. Resp. 18 cumprem as duas condições; é a menor dose que atende o critério, e 20 mg (EVA 1,9, Dep. Resp. 23) já passa do limite de segurança sem necessidade analgésica.",
+            "30 mg 4/4 h: EVA 1,3 e Dep. Resp. 35 (FR 12, SpO₂ 93) ficam em faixa tolerável para dor oncológica, pois o opioide forte não tem teto e o risco respiratório é atenuado pela própria dor, que estimula a ventilação.",
+          ],
+          correctIndex: 2,
+          explanation: "Com gabapentina e paracetamol associado, a morfina 4/4 h dá EVA em 72 h 4,0 (10 mg, Dep. Resp. 12), 3,0 (15 mg, Dep. Resp. 18), 1,9 (20 mg, Dep. Resp. 23) e 1,3 (30 mg, Dep. Resp. 35, FR 12, SpO₂ 93). A morfina não tem efeito-teto, de modo que a dose se titula: o princípio 'by the patient' da OMS busca a menor dose que controle a dor com efeitos aceitáveis, não o menor valor de EVA. Só 15 mg cumpre o critério (≤ 3,5 e ≤ 20). 10 mg deixa a EVA em 4,0 (acima de 3,5); 20 e 30 mg estão acima do limite respiratório com analgesia que não era necessária. A dor antagoniza parcialmente a depressão respiratória, mas isso não autoriza dose maior do que a necessária. A titulação segue com aumentos de 25-50% da dose.",
+          reference: "OMS – Cancer Pain Relief; NCCN Adult Cancer Pain Guidelines",
+        },
+        {
+          type: "adjust",
+          context: CTX,
+          question: "Compare duas formas de chegar a EVA em 72 h ≤ 3,5 na dor mista de Luciana, com 'Não-opioide associado' = Paracetamol 1 g 6/6 h nas duas: (1) Morfina 30 mg 4/4 h, sem adjuvante; (2) Morfina 15 mg 4/4 h + Gabapentina 300mg.\n\nAnote a EVA em 72 h e as barras Dep. Resp., Neurotox., Constipação e Sedação de cada esquema. Deixe selecionado o esquema que o grupo defende.\n\nDiscutam em grupo: por que EVAs parecidas podem ter perfis de risco tão diferentes?",
+          targetParams: {},
+          validator: (s) => {
+            if (s.drug !== "Morfina" || s.interval !== 4 || s.nonOpioid !== PAR) return { correct: false, feedback: "Use Morfina 4/4 h com paracetamol 1 g 6/6 h como associado." };
+            return s.dose === 15 && s.adjuvant === "Gabapentina 300mg" && (s.finalEVA ?? 99) <= 3.5 ? { correct: true, feedback: "Morfina 15 mg + gabapentina: EVA 3,0 com metade do risco do esquema de 30 mg." } : { correct: false, feedback: "Termine com Morfina 15 mg + Gabapentina 300mg." };
+          },
+          options: [
+            "Os dois são equivalentes: a EVA em 72 h é quase igual (3,0 e 3,3) e a diferença nas barras (Dep. Resp. 18 e 35) é só de dose; o esquema de um fármaco só é preferível por simplicidade e adesão, e o adjuvante pode ficar para depois.",
+            "A gabapentina trata o componente neuropático (invasão pleural), então metade da morfina dá EVA igual (3,0 e 3,3) com Dep. Resp., Neurotox. e Constipação pela metade; a Sedação fica em 30 nos dois, pois a gabapentina soma a sua.",
+            "A gabapentina age no mesmo receptor µ da morfina e por isso permite reduzir a dose à metade; o benefício é potencializar o opioide e não tratar a dor neuropática, que a morfina sozinha já cobre integralmente.",
+            "A morfina sozinha é suficiente: Constipação 70 e Neurotox. 50 são esperadas na dor oncológica e se controlam com laxante e hidratação; a gabapentina seria um segundo fármaco sem ganho de EVA (3,0 e 3,3) que não justifica o custo.",
+          ],
+          correctIndex: 1,
+          explanation: "Com paracetamol associado, morfina 30 mg 4/4 h sem adjuvante dá EVA em 72 h 3,3, Dep. Resp. 35, Neurotox. 50, Constipação 70 e Sedação 30; morfina 15 mg 4/4 h + gabapentina dá 3,0, Dep. Resp. 18, Neurotox. 25, Constipação 35 e Sedação 30 (metade da sedação vem da gabapentina). A dor de Luciana é mista (óssea + neuropática por invasão pleural): a morfina trata sobretudo a nociceptiva e a gabapentina (ligação à subunidade α2δ) reduz as descargas ectópicas; por isso o esquema multimodal alcança a mesma EVA com metade da exposição ao opioide. A gabapentina não atua no receptor µ; Constipação 70 não é 'esperada e inofensiva' (é a barra que não tolera, veja o desafio 4) e a 'simplicidade' do esquema custa o dobro de eventos adversos opioides.",
+          reference: "NCCN Adult Cancer Pain Guidelines; Finnerup NB et al. Lancet Neurol 2015",
+        },
+        {
+          type: "adjust",
+          context: CTX,
+          question: "Luciana vai usar morfina por semanas. No card 'Prescrição', selecione Morfina 15 mg 4/4 h, 'Adjuvante' = Gabapentina 300mg e 'Não-opioide associado' = Paracetamol 1 g 6/6 h. No gráfico 'Risco de efeitos adversos (%)', identifique as barras acima de 30 (vermelhas) e as que ficam entre 15 e 30 (amarelas).\n\nDiscutam em grupo: com esse perfil, qual item de suporte tem de ser prescrito desde o 1º dia, e por quê?",
+          targetParams: {},
+          validator: (s) => {
+            if (s.drug !== "Morfina" || s.dose !== 15 || s.interval !== 4 || s.adjuvant !== "Gabapentina 300mg" || s.nonOpioid !== PAR) return { correct: false, feedback: "Selecione Morfina 15 mg 4/4 h, Gabapentina 300mg e paracetamol 1 g 6/6 h como associado." };
+            return rk(s, "Constipação") > 30 ? { correct: true, feedback: "Constipação 35 é a única barra acima de 30." } : { correct: false, feedback: "Confira o esquema." };
+          },
+          options: [
+            "Antiemético contínuo por todo o tratamento: a Náusea (25) é a barra mais alta e persiste enquanto houver opioide, e a Constipação (35), por ceder em poucos dias, pode ser tratada só se surgir.",
+            "Naloxona oral profilática: a Dep. Resp. (18) e a Sedação (30) são as barras de maior risco e exigem antagonista de reserva; laxante e antiemético são opcionais, pois a constipação cede ao longo da 2ª semana.",
+            "Protetor gástrico (IBP): a Hepatotox. (30) do paracetamol associado e o risco do opioide para a mucosa pedem proteção desde o início; o laxante só entra se a constipação passar de 50, o que o gráfico mostra com doses maiores.",
+            "Laxante (estimulante ± osmótico) desde o 1º dia: a Constipação (35) é a única barra acima de 30 e, mediada por receptores µ do intestino, não desenvolve tolerância; a Náusea (25) cede em dias e se trata se surgir.",
+          ],
+          correctIndex: 3,
+          explanation: "Morfina 15 mg 4/4 h + gabapentina + paracetamol: Constipação 35 (única barra vermelha), Sedação 30, Hepatotox. 30 (do paracetamol 4 g/dia), Náusea 25, Neurotox. 25 e Dep. Resp. 18. A constipação dos opioides é mediada por receptores µ do plexo mioentérico (menos peristalse, mais absorção de água) e não desenvolve tolerância: por isso o laxante é prescrito desde o 1º dia, em esquema fixo (estimulante, com osmótico se necessário). Náusea e sedação costumam diminuir em dias, e o antiemético é tratamento da queixa, não profilaxia contínua. A naloxona não faz parte da profilaxia, e IBP não corrige o risco do paracetamol nem o do opioide. A Hepatotox. 30 do paracetamol merece revisão da dose, como no Caso 2.",
+          reference: "NCCN Adult Cancer Pain Guidelines; OMS – Cancer Pain Relief",
+        },
+        {
+          type: "adjust",
+          context: CTX,
+          question: "Após a quimioterapia, a creatinina de Luciana sobe (ClCr ≈ 25 mL/min). O plantonista mantém morfina 15 mg 4/4 h + gabapentina + paracetamol.\n\nNo card 'Prescrição', selecione esse esquema e ative 'Insuficiência renal (ClCr < 30)'; anote a EVA em 72 h, o vale de Cp e as barras Neurotox. e Dep. Resp. Depois selecione Fentanil TD, 25 mcg/h, mantendo o adjuvante e o associado, e compare. Critério do grupo: evitar opioide cujos metabólitos ativos se acumulem na insuficiência renal. Deixe selecionado o esquema que cumpre o critério.\n\nDiscutam em grupo: o que a insuficiência renal fez com a morfina, e por que o fentanil é mais seguro aqui?",
+          targetParams: {},
+          validator: (s) => {
+            if (!s.renalInsufficiency) return { correct: false, feedback: "Ative 'Insuficiência renal (ClCr < 30)'." };
+            if (s.drug !== "Fentanil TD" || s.dose !== 25) return { correct: false, feedback: "Termine com Fentanil TD, 25 mcg/h." };
+            if (s.adjuvant !== "Gabapentina 300mg" || s.nonOpioid !== PAR) return { correct: false, feedback: "Mantenha Gabapentina 300mg e paracetamol 1 g 6/6 h." };
+            return rk(s, "Neurotox.") === 0 && (s.finalEVA ?? 99) <= 4 ? { correct: true, feedback: "Fentanil: EVA 3,5 em 72 h e Neurotox. 0." } : { correct: false, feedback: "Confira o esquema." };
+          },
+          options: [
+            "A morfina forma M3G e M6G, eliminados pelo rim e acumulados na insuficiência renal: o vale de Cp passa de 13 a 44 e a Neurotox. dobra (25 → 50), mesmo com EVA ótima (1,3). O fentanil é metabolizado no fígado em inativos: Neurotox. 0 e EVA 3,5.",
+            "Reduzir a morfina para 5 mg 4/4 h resolve: o vale de Cp volta a ≈ 15 e a Neurotox. a 10, com EVA em 72 h de 2,4; mantém-se o opioide de 1ª linha e não é preciso trocar de fármaco nem de via.",
+            "A insuficiência renal não altera a morfina, só o adjuvante: a gabapentina tem eliminação renal e causa a Sedação e a Neurotox.; suspender a gabapentina e manter a morfina 15 mg 4/4 h resolve (a Neurotox. cai a 25).",
+            "Trocar por codeína 60 mg 4/4 h, opioide fraco e, por isso, sem risco renal: o vale de Cp não sobe e a EVA em 72 h continua ≤ 3,5, o que dispensa trocar para fentanil, mais caro e de início lento.",
+          ],
+          correctIndex: 2,
+          explanation: "Em insuficiência renal, a morfina 15 mg 4/4 h com gabapentina e paracetamol tem vale de Cp 44 (13 sem insuficiência), Neurotox. 50 (25), Dep. Resp. 33 (18) e EVA em 72 h de 1,3: a EVA 'bonita' esconde o acúmulo dos metabólitos ativos (M3G, neuroexcitatório, e M6G, analgésico e depressor respiratório). Fentanil TD 25 mcg/h dá EVA 3,5, Neurotox. 0, Dep. Resp. 28 e vale de Cp 6,5, sem metabólitos ativos. Reduzir a morfina a 5 mg (EVA 2,4, Neurotox. 10) é alternativa aceitável na prática, mas não cumpre o critério do grupo, pois os metabólitos continuam a se formar. A codeína também acumula metabólitos (e seria insuficiente nesta dor: EVA em 72 h 4,3 com a Cp dobrando). A gabapentina também exige ajuste na insuficiência renal (dose menor), que o simulador não modela: no cuidado real deve-se reduzi-la.",
+          reference: "NCCN Adult Cancer Pain Guidelines; Dean M. J Pain Symptom Manage 2004 (opioides na insuficiência renal)",
+        },
+        {
+          type: "mcq",
+          context: "Os dados do caso: Luciana está estável com morfina 15 mg VO 4/4 h; o card 'Prescrição' mostra a 'Dose diária' de 90 mg/dia. Para dor irruptiva usa-se resgate de 10–15% da dose diária de morfina oral.",
+          question: "Calcule a dose de resgate de morfina oral para Luciana (10–15% da dose diária), a frequência e a regra para ajustar a dose basal. Qual plano está correto?",
+          options: [
+            "Resgate de 9 a 13,5 mg VO (≈ 10 mg), repetido em 1 h se necessário; 3 ou mais resgates em 24 h indicam aumentar a dose basal pela soma dos resgates usados nas 24 h.",
+            "Resgate de 1,5 a 2,3 mg VO (10-15% da dose de uma tomada de 15 mg), repetido em 1 h se necessário; 3 ou mais resgates em 24 h indicam aumentar a dose basal pela soma dos resgates.",
+            "Resgate de 9 a 13,5 mg VO (≈ 10 mg), repetido em 1 h se necessário; 3 ou mais resgates em 24 h indicam acrescentar tramadol 100 mg 6/6 h à dose basal, mantendo a morfina fixa.",
+            "Resgate de 30 a 45 mg VO (um terço a metade da dose diária), repetido em 4 h se necessário; 3 ou mais resgates em 24 h indicam aumentar a dose basal pela soma dos resgates.",
+          ],
+          correctIndex: 0,
+          explanation: "Dose diária = 15 mg × 6 tomadas = 90 mg. O resgate é 10–15% disso: 9 a 13,5 mg, na prática 10 mg VO, que pode ser repetido a cada hora se necessário (o pico oral ocorre em 1 h). Calcular 10-15% de uma única tomada (15 mg) subestima o resgate (1,5-2,3 mg: não analgesia). 30-45 mg seria um terço a metade da dose diária, com risco de depressão respiratória. Três ou mais resgates em 24 h indicam que a dose basal está baixa: soma-se o total de resgates e titula-se a basal (não se soma tramadol a uma morfina em curso, que é a combinação de dois opioides com a mesma finalidade). O laxante e a reavaliação diária acompanham o aumento da dose.",
+          reference: "NCCN Adult Cancer Pain Guidelines; Swarm RA et al. J Natl Compr Canc Netw 2019",
+        },
       ],
     },
     // ══════════════════════════════════════════════════════════════════════════
-    // Caso 5: Rotação de Opioides e Tolerância
+    // Caso 5: Rotação de opioides (Luciana Vieira, continuação; morfina 30 mg VO 4/4 h = 180 mg/dia, tolerância, mioclonias e náuseas; EVA 7)
+    // Tolerância no motor: morfina perde 75% do efeito; os outros opioides, 37,5% (tolerância cruzada incompleta de 50%).
+    // Verificado (EVA em 72 h / média): morfina 30 mg 7,5/7,1 (Dep. Resp. 35, Neurotox. 50, Náusea 40, FR 12, SpO2 93) | 60 mg 6,0 (70, 100, 80; FR 8, SpO2 88)
+    // Fentanil TD + gabapentina: 75 mcg/h 1,1 (Dep. Resp. 40, FR 11, SpO2 92) | 50: 1,6 (27; FR 13; SpO2 94) | 37,5: 2,6 (20) | 25: 3,7 (13) | 100: 1,1 (53, SpO2 90)
+    // Fentanil 50 mcg/h: EVA em 6/12/24/48/72 h 7,3/5,8/3,2/2,1/1,6; Cp 12 h 9, 72 h 25 | Neurotox. 0, Náusea 17
+    // Metadona 8/8 h + gabapentina: 2,5 mg Cp 18/25/39/46 (12/24/48/72 h), EVA 1,1 | 5 mg Cp pico 97 | 7,5 mg Cp 146 (acima de 120) e Dep. Resp. 40
     // ══════════════════════════════════════════════════════════════════════════
     4: {
       title: "Desafio: Rotação de Opioides e Tolerância",
-      description: "Explore os princípios farmacocinéticos da rotação de opioides usando o simulador para comparar cenários.",
+      description: "Diferencie tolerância de neurotoxicidade, calcule a dose equianalgésica com redução e conduza a rotação de Luciana pelos números do simulador.",
       challenges: [
-        { type: "mcq", question: "Configure Morfina 60mg, intervalo 4h. Observe a curva Cp: note a amplitude entre picos e vales. Agora troque para Fentanil TD (mude fármaco e ajuste dose/intervalo). Observe a nova curva Cp. Qual diferença farmacocinética fundamental você vê entre os dois perfis?", context: "Instrução: compare as curvas Cp de Morfina VO (picos e vales) vs Fentanil TD (liberação contínua). Observe a forma das ondas.", options: ["Ambos produzem curvas idênticas porque são opioides fortes", "Fentanil TD produz níveis mais instáveis que morfina VO", "Fentanil TD tem curva Cp mais estável e achatada (tmax 24h, liberação contínua) — menor amplitude entre pico e vale, reduzindo oscilações de dor/toxicidade comparado às ondas abruptas da morfina VO", "A morfina VO é sempre mais estável que o fentanil TD"], correctIndex: 2, explanation: "A via transdérmica libera fentanil continuamente por 72h (tmax ~24h, t½ ~20h), gerando uma curva Cp quase plana comparada às ondas rápidas da morfina VO (tmax ~1h, t½ ~3h). Isso é vantajoso para pacientes com náusea (via não-oral) e para estabilidade plasmática, mas o tempo para atingir steady-state é maior.", reference: "Fine PG, Portenoy RK. J Pain Symptom Manage 2009" },
-        { type: "mcq", question: "A paciente usava Morfina 180mg/dia (30mg 6/6h). A tabela equianalgésica indica que Morfina 60mg VO/dia ≈ Fentanil 25mcg/h. Logo, 180mg/dia ≈ 75mcg/h. No simulador, configure Fentanil TD 75mcg/h. Agora reduza para 50mcg/h. Por que na prática clínica se aplica essa redução de 25-50%?", context: "Instrução: observe o EVA com Fentanil 75mcg/h e depois com 50mcg/h. Considere que a paciente está tolerante à morfina.", options: ["Para economizar adesivos", "Porque o fentanil é sempre mais fraco que a morfina", "Por tolerância cruzada incompleta — o novo opioide ativa subpopulações de receptores µ aos quais a paciente NÃO está tolerante, sendo mais potente que o previsto; sem redução, há risco de sobredose", "Porque a via transdérmica tem absorção de apenas 50%"], correctIndex: 2, explanation: "Os opioides diferem na afinidade por subtipos de receptores µ (µ1, µ2) e na sinalização intracelular (bias agonism). O fentanil encontra receptores 'não-tolerantes' à morfina. Se a dose equianalgésica for aplicada sem redução, o efeito será maior que o esperado — risco de depressão respiratória. A redução de 25-50% é obrigatória.", reference: "Mercadante S, Bruera E. Cancer Treat Rev 2006" },
-        { type: "mcq", question: "Com Morfina na dose máxima do simulador, observe o painel de EA. As mioclonias desta paciente (descritas no caso) são causadas pelo metabólito M3G da morfina. Qual é a diferença entre 'tolerância que requer aumento de dose' e 'neurotoxicidade que requer rotação'?", context: "Instrução: observe as barras de EA com Morfina dose alta. Pense: se a dor volta MAS aparecem mioclonias e náusea intensa, é subdosagem ou toxicidade?", options: ["São a mesma coisa — basta aumentar a dose progressivamente", "Tolerância simples = perda de efeito sem toxicidade (responde a aumento de dose). Neurotoxicidade = efeitos neuroexcitatórios (mioclonias, hiperalgesia, confusão) por metabólitos tóxicos (M3G) — NÃO melhora com mais dose; requer trocar para opioide com metabolismo diferente", "Mioclonias são normais com todos os opioides e não requerem intervenção", "Neurotoxicidade ocorre apenas com fentanil, nunca com morfina"], correctIndex: 1, explanation: "Mioclonias são o marcador clássico de neurotoxicidade opioide por M3G (morfina-3-glicuronídeo), que é neuroexcitatório. Aumentar a dose produziria mais M3G, piorando as mioclonias. A solução é rotar para opioide que não gera M3G (fentanil, metadona). Esta distinção é crucial: na tolerância simples, aumenta-se a dose; na neurotoxicidade, troca-se o opioide.", reference: "Mercadante S, Bruera E. Cancer Treat Rev 2006" },
-        { type: "mcq", question: "Configure Metadona no simulador e observe sua curva Cp. Note a meia-vida longa (~25h) gerando curva de acúmulo lento. A metadona tem um mecanismo ÚNICO entre os opioides que a torna especialmente útil em dor refratária com tolerância. Com base no que observa da curva (acúmulo lento, steady-state tardio) e sabendo que ela tem 'triplo mecanismo', qual é essa vantagem?", context: "Instrução: observe a curva Cp da metadona e sua cinética peculiar (meia-vida longa).", options: ["Agonismo κ seletivo que evita constipação", "Antagonismo NMDA + inibição de recaptação de 5-HT/NA — além do agonismo µ, reverte tolerância (anti-NMDA) e trata dor neuropática (IRSN) com um único fármaco", "Agonismo parcial µ como a buprenorfina", "Inibição de COX-2 periférica que trata o componente inflamatório"], correctIndex: 1, explanation: "A metadona é farmacologicamente única: (1) agonista µ, (2) antagonista NMDA (reverte tolerância e hiperalgesia), (3) inibidor de recaptação de 5-HT/NA (potencializa vias inibitórias descendentes). Esse triplo mecanismo explica sua eficácia em dor refratária. A meia-vida longa (15-60h) visível na curva requer titulação cuidadosa — o steady-state demora 5-7 dias.", reference: "Mercadante S, Bruera E. Cancer Treat Rev 2006" },
-        { type: "mcq", question: "Configure Fentanil TD 50mcg/h. Observe a curva Cp: quanto tempo leva para atingir nível terapêutico? (Note o tmax de ~24h). Durante essa janela de latência (primeiras 12-24h), o que acontece com o EVA da paciente? Qual conduta farmacológica é obrigatória durante a transição?", context: "Instrução: observe as primeiras 24h da curva Cp do Fentanil TD. Note o aumento gradual e o EVA nesse período.", options: ["Nenhuma conduta especial — o fentanil faz efeito imediato", "Associar AINE em dose alta durante a transição", "Manter doses de resgate de morfina VO (10-15% da dose diária prévia) enquanto o fentanil TD não atinge nível terapêutico — as primeiras 12-24h são uma 'janela de latência' sem cobertura analgésica plena", "Dobrar a dose do adesivo para compensar a latência"], correctIndex: 2, explanation: "O fentanil TD tem tmax de ~24h — a curva Cp sobe gradualmente. Nas primeiras 12-24h, a Cp está abaixo do nível terapêutico e a paciente terá dor (EVA alto). Doses de resgate de morfina VO (10-15% da dose diária anterior: ~18-27mg VO SOS) são obrigatórias para cobrir essa janela de transição.", reference: "Fine PG, Portenoy RK. J Pain Symptom Manage 2009" },
-        { type: "mcq", question: "Monte o cenário final: Fentanil TD 50mcg/h + Gabapentina 300mg. Compare com Morfina 60mg 4/4h + Gabapentina 300mg. Ambos controlam a dor, mas qual cenário tem MENOR risco de náusea no painel de EA? Considerando que esta paciente tem náuseas intensas como motivo da rotação, qual é a vantagem adicional da via transdérmica?", context: "Instrução: compare os painéis de EA de Fentanil TD vs Morfina, ambos com Gabapentina. Foque na barra de náusea.", options: ["Morfina tem menor náusea porque é mais antiga e segura", "Ambos têm perfil de náusea idêntico", "Fentanil TD apresenta menor náusea — a via transdérmica evita o trânsito GI e o pico plasmático abrupto que estimula a zona quimiorreceptora do gatilho (CTZ), além de não gerar metabólito M3G emetogênico", "A náusea é determinada apenas pela dose total, não pela via"], correctIndex: 2, explanation: "No painel de EA, o fentanil TD mostra barra de náusea menor que a morfina. Vantagens na rotação para paciente com náusea: (1) via não-oral — não estimula TGI, (2) liberação contínua sem picos abruptos que ativam a CTZ, (3) ausência de M3G/M6G (metabólitos ativos da morfina). Para esta paciente com náuseas intensas como motivo da rotação, o fentanil TD é a escolha ideal.", reference: "Fine PG, Portenoy RK. J Pain Symptom Manage 2009; NCCN Guidelines" },
+        {
+          type: "adjust",
+          context: CTX,
+          question: "Luciana está há 8 semanas com morfina 30 mg VO 4/4 h (180 mg/dia). A dor voltou a 7/10 e agora há mioclonias e náuseas intensas. O residente quer 'aumentar a morfina para 60 mg 4/4 h'.\n\nNo card 'Prescrição', selecione Morfina, 30 mg, 4/4 h, sem adjuvante e sem associado, e anote a EVA em 72 h, as barras Dep. Resp., Neurotox. e Náusea, e a FR e a SpO₂. Depois suba para 60 mg e compare. Deixe selecionados 60 mg.\n\nDiscutam em grupo: o que a escalada mostra e o que o grupo propõe?",
+          targetParams: {},
+          validator: (s) => {
+            if (s.drug !== "Morfina" || s.interval !== 4) return { correct: false, feedback: "Use Morfina 4/4 h." };
+            if (s.adjuvant !== "Nenhum" || s.nonOpioid !== "Nenhum") return { correct: false, feedback: "Deixe adjuvante e não-opioide associado em 'Nenhum'." };
+            return s.dose === 60 && rk(s, "Neurotox.") >= 90 ? { correct: true, feedback: "60 mg: EVA em 72 h 6,0, mas Neurotox. 100 e SpO₂ 88." } : { correct: false, feedback: "Termine com 60 mg para ver o custo da escalada." };
+          },
+          options: [
+            "A melhora de 1,5 ponto mostra que a tolerância é só relativa; a dose pode ser aumentada com segurança até EVA ≤ 4 se a paciente for monitorada, e as mioclonias (Neurotox. 100) tratam-se com clonazepam sem trocar o opioide.",
+            "A dose maior vence em parte a tolerância (EVA 7,5 → 6,0), mas o custo explode: o metabólito M3G causa as mioclonias e a Neurotox. vai de 50 a 100 (SpO₂ 88); o caminho é rodar o opioide, e não dobrar a dose.",
+            "A EVA melhora pouco porque o efeito-teto da morfina já foi atingido em 30 mg; acima disso só cresce a toxicidade, e a solução é associar um AINE e manter a morfina em 30 mg 4/4 h, sem trocar de opioide.",
+            "A tolerância é cruzada completa entre os opioides: se a morfina perdeu efeito, qualquer outro opioide também perderá; por isso a rotação não ajuda, e a conduta é manter 60 mg 4/4 h com antiemético para a Náusea 80.",
+          ],
+          correctIndex: 1,
+          explanation: "Morfina 30 mg 4/4 h dá EVA em 72 h 7,5 (média 7,1), Neurotox. 50, Dep. Resp. 35, Náusea 40, FR 12 e SpO₂ 93: tolerância (o simulador desloca a curva para a direita: a Cp efetiva é 25% da medida). Com 60 mg, a EVA melhora para 6,0 e a Cp efetiva dobra, mas a Neurotox. vai a 100, a Dep. Resp. a 70, a Náusea a 80, a FR a 8 e a SpO₂ a 88: a tolerância é vencida em parte pela dose, ao custo de toxicidade grave, já que o metabólito M3G (neuroexcitatório) também dobra. A morfina não tem efeito-teto de analgesia, a tolerância cruzada entre opioides é incompleta (o simulador usa 50%), e AINE não resolve dor óssea de 180 mg/dia de opioide. Monitorar e dar clonazepam trata o sintoma e mantém a causa.",
+          reference: "Mercadante S, Bruera E. Cancer Treat Rev 2006; Smith HS. Pain Physician 2008 (rotação de opioides)",
+        },
+        {
+          type: "adjust",
+          context: CTX,
+          question: "O grupo decide rodar para fentanil transdérmico. Pela tabela, 60 mg/dia de morfina oral ≈ 25 mcg/h de fentanil TD: para 180 mg/dia, o cálculo dá 75 mcg/h. A regra do grupo é reduzir 25–50% da dose equianalgésica calculada, pela tolerância cruzada incompleta.\n\nNo card 'Prescrição', selecione Fentanil TD, 'Adjuvante' = Gabapentina 300mg, e teste 75, 50 e 25 mcg/h (o 'Equivalente em morfina oral' aparece abaixo da dose). Anote a EVA em 72 h, a barra Dep. Resp. e a FR e a SpO₂. Deixe selecionada a dose que cumpre a regra.\n\nDiscutam em grupo: qual dose inicial e por quê?",
+          targetParams: {},
+          validator: (s) => {
+            if (s.drug !== "Fentanil TD" || s.adjuvant !== "Gabapentina 300mg") return { correct: false, feedback: "Use Fentanil TD com Gabapentina 300mg." };
+            if (!(s.dose >= 37.5 && s.dose <= 56.25)) return { correct: false, feedback: "A dose pela regra (reduzir 25-50% de 75 mcg/h) fica entre 37,5 e 56 mcg/h." };
+            return (s.finalEVA ?? 99) <= 4 && rk(s, "Dep. Resp.") <= 30 ? { correct: true, feedback: "50 mcg/h: EVA 1,6 em 72 h e Dep. Resp. 27." } : { correct: false, feedback: "Confira o esquema." };
+          },
+          options: [
+            "75 mcg/h: é a dose da tabela e leva a EVA a 1,1, a melhor; como a paciente está tolerante, a redução é dispensável, e a Dep. Resp. 40 (FR 11, SpO₂ 92) é o preço esperado do controle da dor.",
+            "25 mcg/h (redução de 67%): a Dep. Resp. 13 é a menor e a EVA de 3,7 já está no alvo (≤ 4); em rotação, começa-se pelo mínimo e sobe-se a cada 3 dias, sem necessidade de calcular a redução.",
+            "100 mcg/h: como a dor voltou apesar de 180 mg/dia, o grupo deve ir além da dose equianalgésica; EVA 1,1, Dep. Resp. 53 e SpO₂ 90 são o custo; reduzir só vale para quem já está estável com o opioide.",
+            "50 mcg/h (redução de 33%): EVA 1,6 com Dep. Resp. 27 (FR 13, SpO₂ 94); controla a dor com margem de segurança, pois a tolerância à morfina não é total para o fentanil e o resgate cobre os picos.",
+          ],
+          correctIndex: 3,
+          explanation: "180 mg/dia ÷ 60 × 25 = 75 mcg/h; reduzindo 25-50%, o ponto de partida é 37,5-56 mcg/h (50 mcg/h = redução de 33%). No simulador, com gabapentina, 75 mcg/h dá EVA em 72 h 1,1, Dep. Resp. 40, FR 11, SpO₂ 92; 50 mcg/h dá 1,6, Dep. Resp. 27, FR 13, SpO₂ 94; 25 mcg/h dá 3,7, Dep. Resp. 13; 100 mcg/h dá 1,1, Dep. Resp. 53, SpO₂ 90. A dose da tabela supera o necessário: a paciente é tolerante à morfina, mas não por inteiro ao fentanil (tolerância cruzada incompleta), então o efeito é maior que o previsto. 25 mcg/h tem 67% de redução, fora da regra do grupo, embora na prática se possa começar menor e titular. 100 mcg/h ignora que o controle já está atingido com menos. Resgate com morfina oral segue durante a titulação.",
+          reference: "Mercadante S, Bruera E. Cancer Treat Rev 2006; Fine PG, Portenoy RK. J Pain Symptom Manage 2009",
+        },
+        {
+          type: "adjust",
+          context: CTX,
+          question: "Luciana vai receber o primeiro adesivo de fentanil, 50 mcg/h, e o plantonista pretende suspender a morfina oral na hora da aplicação.\n\nNo card 'Prescrição', selecione Fentanil TD, 50 mcg/h, com Gabapentina 300mg. No card 'Escala Visual Analógica (EVA) em 72 h', passe o mouse na curva e leia a EVA em 6, 12, 24 e 72 h; no card 'Concentração plasmática', leia a Cp em 12 h e em 72 h.\n\nDiscutam em grupo: o que acontece nas primeiras horas e que conduta evita que Luciana fique sem analgesia?",
+          targetParams: {},
+          validator: (s) => {
+            if (s.drug !== "Fentanil TD" || s.dose !== 50 || s.adjuvant !== "Gabapentina 300mg") return { correct: false, feedback: "Selecione Fentanil TD, 50 mcg/h, com Gabapentina 300mg." };
+            return (s.evaAt?.h12 ?? 0) > 5 && (s.evaAt?.h24 ?? 99) < 4 ? { correct: true, feedback: "EVA 5,8 em 12 h e 3,2 em 24 h: a latência do adesivo." } : { correct: false, feedback: "Confira o esquema e leia a EVA nas primeiras 24 h." };
+          },
+          options: [
+            "O fentanil TD tem tmax ≈ 24 h: a EVA só chega a 3,2 em 24 h (5,8 em 12 h) e a Cp em 12 h é baixa (≈ 9, contra ≈ 25 em 72 h); mantém-se resgate de morfina oral (≈ 18-27 mg) nas primeiras 12-24 h.",
+            "A EVA de 5,8 em 12 h indica que 50 mcg/h é pouco; deve-se aplicar um segundo adesivo de 25 mcg/h já nas primeiras 12 h para antecipar o efeito, retirando a morfina oral por completo desde o 1º dia.",
+            "A demora vem da absorção da gabapentina, não do fentanil; por isso se mantém o adesivo e se antecipa a gabapentina para 600 mg, e a morfina oral pode ser suspensa na hora da troca sem risco de abstinência.",
+            "A EVA em 12 h reflete só a gabapentina; o adesivo faz efeito imediato e a morfina oral deve ser suspensa gradualmente em 7 dias para evitar abstinência, sem necessidade de resgate nas primeiras horas.",
+          ],
+          correctIndex: 0,
+          explanation: "Fentanil TD 50 mcg/h (com gabapentina): EVA 7,3 em 6 h, 5,8 em 12 h, 3,2 em 24 h, 2,1 em 48 h e 1,6 em 72 h; a Cp sobe de ≈ 9 em 12 h para ≈ 22 em 48 h e ≈ 25 em 72 h. O depósito de fentanil na pele leva cerca de 12-24 h para atingir níveis analgésicos (tmax ≈ 24 h no simulador; t½ ≈ 20 h), então as primeiras horas ficam descobertas. Na prática: manter a morfina oral nas primeiras 12-24 h (ou dar resgate de 10-15% da dose diária prévia, ≈ 18-27 mg), sem aplicar um segundo adesivo (o equilíbrio seria atingido com o dobro) e sem esperar a troca em 72 h para reavaliar. A latência é do adesivo, não da gabapentina, e suspender o opioide anterior bruscamente sem cobertura causa dor e abstinência.",
+          reference: "Fine PG, Portenoy RK. J Pain Symptom Manage 2009; NCCN Adult Cancer Pain Guidelines",
+        },
+        {
+          type: "adjust",
+          context: CTX,
+          question: "A equipe considera a metadona (antagonista NMDA, meia-vida longa). Pela tabela do caso, a dose equianalgésica seria 7,5 mg 8/8 h (22,5 mg/dia).\n\nNo card 'Prescrição', selecione Metadona, 'Adjuvante' = Gabapentina 300mg, intervalo 8/8 h, e teste 2,5 mg, 5 mg e 7,5 mg. Para cada dose, anote a EVA em 72 h e, no card 'Concentração plasmática', o pico de Cp (a linha de toxicidade fica em 120) e se a curva ainda sobe até a hora 72. Deixe selecionada a dose inicial que o grupo defende.\n\nDiscutam em grupo: por que não começar na dose equivalente?",
+          targetParams: {},
+          validator: (s) => {
+            if (s.drug !== "Metadona" || s.interval !== 8 || s.adjuvant !== "Gabapentina 300mg") return { correct: false, feedback: "Use Metadona, 8/8 h, com Gabapentina 300mg." };
+            return s.dose === 2.5 && (s.peakCp ?? 999) < 60 ? { correct: true, feedback: "2,5 mg: EVA 1,1 e Cp de pico 48,5, ainda subindo." } : { correct: false, feedback: "Teste as três doses e deixe a dose inicial reduzida." };
+          },
+          options: [
+            "Iniciar com 7,5 mg 8/8 h, pois é a dose equivalente: a EVA de 1,1 é igual nas três doses, e a Cp de 146 só ultrapassa a toxicidade (120) no 3º dia, quando o equilíbrio já terá sido atingido e a dose pode ser reduzida.",
+            "Iniciar com 5 mg 8/8 h: a Cp de pico de 97 fica na faixa terapêutica (30–100) e a EVA de 1,1 é a mesma; como a Cp ainda sobe até a hora 72, ajusta-se na semana seguinte, sem risco de passar de 120 antes disso.",
+            "Iniciar com 2,5 mg 8/8 h (um terço da dose equianalgésica): a EVA já chega a 1,1 e a Cp ainda sobe até a hora 72 (t½ ≈ 25 h, equilíbrio em 5-7 dias); 7,5 mg dá a mesma EVA, mas com Cp de 146 acima da toxicidade (120) e Dep. Resp. 40.",
+            "A metadona dispensa dose inicial reduzida: a tolerância cruzada com a morfina é completa, então a EVA de 1,1 com 7,5 mg confirma a equivalência da tabela, e a Cp de 146 reflete apenas a gabapentina somada.",
+          ],
+          correctIndex: 2,
+          explanation: "Metadona 8/8 h com gabapentina dá a mesma EVA em 72 h (1,1) com 2,5, 5 e 7,5 mg, mas a Cp de pico é 48 (2,5 mg), 97 (5 mg) e 146 (7,5 mg, acima da linha de toxicidade de 120, com Dep. Resp. 40, FR 11 e SpO₂ 92). Com t½ ≈ 25 h, a Cp continua subindo ao longo de todo o gráfico (2,5 mg: ≈ 18 em 12 h, 25 em 24 h, 39 em 48 h e 46 em 72 h), e o equilíbrio só chega em 5-7 dias; a tabela de conversão não vale para a metadona, cuja razão é variável, e a tolerância cruzada com a morfina é incompleta. Por isso se começa com uma fração da dose calculada (aqui, um terço), sem aumentar antes de 5-7 dias, e com monitorização. O risco aparece tardio, depois que a EVA já está boa.",
+          reference: "Mercadante S, Bruera E. Cancer Treat Rev 2006; Nicholson AB. Cochrane 2017 (metadona na dor oncológica)",
+        },
+        {
+          type: "adjust",
+          context: CTX,
+          question: "O residente diz que 'as mioclonias e as náuseas são só sinal de que a dose de morfina ficou baixa'.\n\nNo card 'Prescrição', selecione Morfina 30 mg 4/4 h, sem adjuvante, e anote a barra Neurotox., a barra Náusea e a EVA em 72 h. Depois selecione Fentanil TD 50 mcg/h com Gabapentina 300mg e compare as mesmas três leituras. Deixe selecionado o fentanil.\n\nDiscutam em grupo: o que distingue 'tolerância simples' de 'neurotoxicidade por metabólitos', e o que a troca resolveu?",
+          targetParams: {},
+          validator: (s) => {
+            if (s.drug !== "Fentanil TD" || s.dose !== 50 || s.adjuvant !== "Gabapentina 300mg") return { correct: false, feedback: "Termine com Fentanil TD 50 mcg/h e Gabapentina 300mg." };
+            return rk(s, "Neurotox.") === 0 ? { correct: true, feedback: "Fentanil: Neurotox. 0, Náusea 17 e EVA em 72 h 1,6." } : { correct: false, feedback: "Neurotox. deveria estar em 0 com o fentanil." };
+          },
+          options: [
+            "As mioclonias são sinal de dose insuficiente: com o fentanil, que é mais potente, a Neurotox. cai a 0 porque a dor controlada reduz a descarga neuronal; a Náusea de 17 é menor porque o adesivo evita o primeiro passo no fígado.",
+            "Tolerância simples é perda de efeito que cede ao aumento de dose; mioclonias são neuroexcitação por M3G, que cresce com mais morfina (Neurotox. 50 → 100 ao dobrar a dose). O fentanil não gera M3G: Neurotox. cai a 0 e a Náusea a 17.",
+            "O mecanismo é a ativação µ excessiva: a Neurotox. 50 da morfina revela receptores saturados, e o fentanil, com mais afinidade, 'protege' os receptores; por isso a Náusea cai, e a gabapentina é a responsável pela EVA de 1,6.",
+            "A Neurotox. 50 vem da gabapentina e de insuficiência renal; a troca para o fentanil só resolveu porque o adesivo é inativado no fígado, e a morfina poderia voltar assim que a gabapentina fosse suspensa.",
+          ],
+          correctIndex: 1,
+          explanation: "Morfina 30 mg 4/4 h sem adjuvante: EVA em 72 h 7,5, Neurotox. 50 e Náusea 40. Fentanil TD 50 mcg/h + gabapentina: EVA 1,6, Neurotox. 0 e Náusea 17. Tolerância simples é perda de efeito (a dor volta) que responde a dose maior; neurotoxicidade (mioclonias, hiperalgesia, confusão) é efeito dos metabólitos neuroexcitatórios da morfina (M3G) e piora com mais dose (no desafio 1, a Neurotox. foi de 50 a 100). O fentanil não forma M3G, e por isso a Neurotox. vai a 0; a Náusea cai pela menor exposição a metabólitos e pela liberação contínua. A Neurotox. 50 já aparecia na morfina sem gabapentina, então a gabapentina não explica a mioclonia; a explicação da EVA de 1,6 é a soma de fentanil e gabapentina.",
+          reference: "Mercadante S, Bruera E. Cancer Treat Rev 2006; Smith HS. Pain Physician 2008",
+        },
+        {
+          type: "mcq",
+          context: "Os dados do caso: morfina 30 mg VO 4/4 h = 180 mg/dia; tabela de conversão: 60 mg/dia de morfina oral ≈ 25 mcg/h de fentanil TD. O 'Equivalente em morfina oral' do card 'Prescrição' mostra a conversão.",
+          question: "Monte o plano de rotação de Luciana com os números do caso: dose equianalgésica de fentanil TD, redução de 33% por tolerância cruzada incompleta, resgate de 10–15% da dose diária prévia de morfina oral e destino da morfina fixa.\n\nQual plano está correto?",
+          options: [
+            "Fentanil TD 50 mcg/h a cada 72 h; resgate de morfina VO de 18 a 27 mg (10–15% de 180 mg/dia); a morfina fixa é mantida por 7 dias junto ao adesivo, para evitar abstinência.",
+            "Fentanil TD 75 mcg/h a cada 72 h; resgate de morfina VO de 18 a 27 mg (10–15% de 180 mg/dia); a morfina fixa é suspensa quando o adesivo é aplicado, com cobertura de resgate.",
+            "Fentanil TD 50 mcg/h a cada 72 h; resgate de morfina VO de 3 a 4,5 mg (10–15% de uma tomada de 30 mg); a morfina fixa é suspensa quando o adesivo é aplicado, com cobertura de resgate.",
+            "Fentanil TD 50 mcg/h a cada 72 h; resgate de morfina VO de 18 a 27 mg (10–15% de 180 mg/dia); a morfina fixa é suspensa quando o adesivo é aplicado, e o resgate cobre as primeiras 12–24 h.",
+          ],
+          correctIndex: 3,
+          explanation: "180 mg/dia ÷ 60 × 25 = 75 mcg/h; com redução de 33% (dentro de 25–50%): 75 × 0,67 ≈ 50 mcg/h. O resgate é 10–15% da dose diária prévia: 18 a 27 mg de morfina oral (calcular sobre uma tomada de 30 mg daria 3–4,5 mg, insuficiente). A morfina fixa sai quando o adesivo entra (manter as duas doses fixas somaria dois opioides plenos e geraria sobredose, como mostram os 120 mg/dia de equivalente que o fentanil 50 mcg/h já fornece), e o resgate cobre a latência de 12–24 h, como no desafio 3. 75 mcg/h ignora a tolerância cruzada incompleta, que o simulador mostrou aumentar Dep. Resp. de 27 para 40.",
+          reference: "Fine PG, Portenoy RK. J Pain Symptom Manage 2009; NCCN Adult Cancer Pain Guidelines",
+        },
       ],
     },
   };
@@ -1107,17 +1671,112 @@ export function getManejoDorChallenges(caseIndex?: number): ChallengeSet {
     return caseSets[caseIndex];
   }
 
-  // Fallback genérico (retrocompatível)
+  // Casos gerados por IA (e Sala Virtual sem caso nativo): desafios independentes do tipo de dor,
+  // baseados só em farmacocinética, dose diária e risco, que o motor calcula igual para qualquer caso.
+  // Verificado: paracetamol 1000 mg 6/6 h Hepatotox. 30 (4000 mg/dia) | 500 mg 6/6 h 15 (2000 mg/dia);
+  // morfina 10 mg 4/4 h VO 60 mg/dia, Dep. Resp. 12, FR 15, SpO2 96 | EV 200 mg/dia, 51, FR 10, SpO2 90;
+  // tramadol 100 mg 6/6 h vale de Cp 17 -> 53 com insuficiência renal; fentanil TD 75 mcg/h = 180 mg/dia; morfina 30 mg 4/4 h = 180 mg/dia;
+  // metadona 2,5 mg 8/8 h Cp 25 (24 h), 39 (48 h), 46 (72 h).
   return {
     title: "Desafio: Manejo da Dor e Analgesia",
-    description: "Teste seus conhecimentos sobre tipos de dor, escada analgésica da OMS, opioides e adjuvantes.",
+    description: "Desafios sobre dose diária, via de administração, acúmulo na insuficiência renal e equianalgesia, válidos para qualquer caso.",
     challenges: [
-      { type: "mcq", question: "Segundo a Escada Analgésica da OMS, qual classe de fármacos pertence ao Degrau 1?", options: ["Opioides fortes (morfina, fentanil)", "Não-opioides (paracetamol, dipirona, AINEs)", "Opioides fracos (codeína, tramadol)", "Adjuvantes (gabapentina, pregabalina)"], correctIndex: 1, explanation: "O Degrau 1 da OMS inclui analgésicos não-opioides: paracetamol, dipirona e AINEs. São indicados para dor leve (EVA 1-3). Todos possuem efeito-teto.", reference: "OMS – Cancer Pain Relief, 1986/1996" },
-      { type: "mcq", question: "A dor neuropática responde melhor a qual classe de medicamentos?", options: ["AINEs (ibuprofeno, diclofenaco)", "Opioides fracos (codeína)", "Anticonvulsivantes/antidepressivos (gabapentina, duloxetina)", "Relaxantes musculares"], correctIndex: 2, explanation: "A dor neuropática resulta de lesão do sistema somatossensorial. Gabapentinoides (ligam-se à subunidade α2δ do canal de Ca²⁺) e antidepressivos duais (IRSN como duloxetina) são primeira linha. NNT ~6 para duloxetina.", reference: "Finnerup NB et al. Lancet Neurol 2015" },
-      { type: "mcq", question: "Na fibromialgia, os opioides são:", options: ["Primeira linha de tratamento", "Contraindicados por serem ineficazes e causarem hiperalgesia", "Usados apenas em doses baixas", "Indicados apenas para crises agudas"], correctIndex: 1, explanation: "A fibromialgia é uma síndrome de sensibilização central, não periférica. Opioides são ineficazes e podem causar hiperalgesia opioide. Pregabalina, duloxetina e exercício aeróbico regular são as opções com melhor evidência.", reference: "Häuser W et al. BMJ 2014; EULAR 2017" },
-      { type: "mcq", question: "A dose máxima segura de paracetamol em adultos é:", options: ["2g/dia", "3g/dia", "4g/dia", "6g/dia"], correctIndex: 2, explanation: "A dose máxima de paracetamol é 4g/dia (1g a cada 6h). Acima disso, há risco de hepatotoxicidade por acúmulo de NAPQI (metabólito tóxico). Em hepatopatas ou etilistas, reduzir para 2g/dia.", reference: "Koda-Kimble; Rang & Dale" },
-      { type: "mcq", question: "A rotação de opioides é indicada quando:", options: ["O paciente solicita outro medicamento", "Há tolerância com efeitos adversos intratáveis", "A dor é leve (EVA < 3)", "O paciente tem função renal normal"], correctIndex: 1, explanation: "A rotação de opioides explora a tolerância cruzada incompleta entre opioides. Indicada quando há: tolerância, efeitos adversos intratáveis (mioclonias, náusea), neurotoxicidade por metabólitos ou dor refratária.", reference: "Fine PG, Portenoy RK. J Pain Symptom Manage 2009" },
-      { type: "mcq", question: "O princípio 'by the clock' da OMS preconiza:", options: ["Medicação apenas quando o paciente pedir", "Horários fixos para manter níveis plasmáticos estáveis", "Administração apenas à noite", "Doses máximas no período da dor"], correctIndex: 1, explanation: "A administração em horários fixos mantém concentrações plasmáticas estáveis, evitando vales de dor que reativam vias nociceptivas e sensibilização central.", reference: "OMS Cancer Pain Relief" },
+      {
+        type: "adjust",
+        context: CTX,
+        question: "O residente acha que 'se o paracetamol não controlou, é só manter 1 g 6/6 h por mais tempo'. Selecione Paracetamol, 1000 mg, 6/6 h, e leia a 'Dose diária' e a barra Hepatotox.; depois baixe para 500 mg 6/6 h e compare. Deixe selecionados 500 mg.\n\nDiscutam em grupo: o que o limite diário e a barra de risco dizem sobre manter a dose máxima de forma crônica?",
+        targetParams: {},
+        validator: (s) => s.drug === "Paracetamol" && s.dose === 500 && s.interval === 6 ? { correct: true, feedback: "500 mg 6/6 h: 2000 mg/dia e Hepatotox. 15 (era 30 com 4000 mg/dia)." } : { correct: false, feedback: "Termine com Paracetamol 500 mg, 6/6 h." },
+        options: [
+          "A dose de 1 g 6/6 h soma 4000 mg/dia, o máximo diário, e a Hepatotox. é 30; reduzir para 500 mg 6/6 h (2000 mg/dia) leva a Hepatotox. a 15, de modo que o máximo não deve ser mantido de forma crônica sem ganho.",
+          "A dose de 1 g 6/6 h soma 4000 mg/dia, abaixo do máximo diário, e a Hepatotox. é 30; reduzir para 500 mg 6/6 h (2000 mg/dia) leva a Hepatotox. a 15, mas a dose cheia deve ser mantida enquanto houver dor.",
+          "A dose de 1 g 6/6 h soma 4000 mg/dia, o máximo diário, e a Hepatotox. é 30; reduzir para 500 mg 6/6 h não muda a barra de risco, que depende só do tempo de uso e não da dose diária.",
+          "A dose de 1 g 6/6 h soma 4000 mg/dia, o máximo diário, e a Hepatotox. é 30; o risco hepático só importa em hepatopatas, e em pessoa saudável a dose cheia pode ser mantida indefinidamente.",
+        ],
+        correctIndex: 0,
+        explanation: "Paracetamol 1000 mg 6/6 h = 4000 mg/dia, o máximo diário (indicado em 'Dose diária'), com Hepatotox. 30; 500 mg 6/6 h = 2000 mg/dia, Hepatotox. 15. No simulador, o risco depende da exposição diária (dose × frequência), e o efeito analgésico do paracetamol satura cedo (efeito-teto): em geral a dose máxima crônica traz mais risco que ganho. O limite de 4 g/dia é o teto absoluto para um adulto saudável; em uso crônico, obesidade, etilismo ou hepatopatia, usa-se menos.",
+        reference: "Rang & Dale – Paracetamol; Koda-Kimble – Analgésicos",
+      },
+      {
+        type: "adjust",
+        context: CTX,
+        question: "O residente quer trocar a morfina oral por EV 'na mesma dose, para fazer efeito mais rápido'. Selecione Morfina, 10 mg, 4/4 h, via Oral, e anote o 'Equivalente em morfina oral', a barra Dep. Resp., a FR e a SpO₂; depois mude para a via Endovenosa e compare. Deixe selecionada a via Endovenosa.\n\nDiscutam em grupo: a mesma dose por via diferente expõe o paciente ao mesmo risco?",
+        targetParams: {},
+        validator: (s) => s.drug === "Morfina" && s.dose === 10 && s.interval === 4 && s.route === "EV" ? { correct: true, feedback: "Via EV: 200 mg/dia de equivalente oral, Dep. Resp. 51 e SpO₂ 90." } : { correct: false, feedback: "Selecione Morfina 10 mg, 4/4 h, via Endovenosa." },
+        options: [
+          "Sim: a EV só muda a velocidade do pico, e a exposição total das 24 h é a mesma; a Dep. Resp. de 51 e a SpO₂ de 90 refletem o pico e se resolvem com monitorização, sem mudar a dose de 10 mg 4/4 h.",
+          "Não: a EV reduz a biodisponibilidade para ≈ 10% e por isso a Dep. Resp. cai de 12 para 51 e a SpO₂ passa de 96 para 90; a dose EV deve ser maior do que a oral para compensar essa perda de absorção.",
+          "Não: a EV tem biodisponibilidade de 100% (oral ≈ 30%), então 10 mg EV equivalem a ≈ 200 mg/dia orais (contra 60) e a Dep. Resp. vai de 12 a 51 (SpO₂ 96 a 90); a dose EV deve ser cerca de um terço da oral.",
+          "Sim: a Dep. Resp. de 51 e a SpO₂ de 90 são esperadas em qualquer opioide forte e dependem só da dose em mg, sem relação com a via; mantém-se 10 mg 4/4 h e se aumenta se a EVA não cair.",
+        ],
+        correctIndex: 2,
+        explanation: "Morfina 10 mg 4/4 h por via oral: 'Equivalente em morfina oral' 60 mg/dia, Dep. Resp. 12, FR 15, SpO₂ 96. Por via EV: 200 mg/dia, Dep. Resp. 51, FR 10, SpO₂ 90. A biodisponibilidade oral da morfina é ≈ 30% (primeira passagem hepática) e a EV é 100%, daí a razão de conversão de ≈ 3:1. Por isso a dose EV inicial é cerca de um terço da oral, e a titulação é feita com monitorização.",
+        reference: "Goodman & Gilman – Farmacocinética e vias de administração; NCCN Adult Cancer Pain Guidelines",
+      },
+      {
+        type: "adjust",
+        context: CTX,
+        question: "Um paciente com ClCr < 30 mL/min vai usar tramadol 100 mg 6/6 h. Selecione Tramadol, 100 mg, 6/6 h, e leia o vale de Cp; depois ative 'Insuficiência renal (ClCr < 30)' e compare. Em seguida mude o intervalo para 12/12 h e deixe esse esquema selecionado.\n\nDiscutam em grupo: o que a insuficiência renal faz com o vale da Cp e como ajustar a prescrição?",
+        targetParams: {},
+        validator: (s) => s.drug === "Tramadol" && s.dose === 100 && s.interval === 12 && s.renalInsufficiency && (s.troughCp ?? 99) < 30 ? { correct: true, feedback: "12/12 h com insuficiência renal: vale de Cp ≈ 22." } : { correct: false, feedback: "Ative a insuficiência renal e termine com Tramadol 100 mg, 12/12 h." },
+        options: [
+          "Com a insuficiência renal, o vale da Cp cai de ≈ 53 para ≈ 17 porque os rins passam a eliminar o fármaco mais depressa; por isso encurtar o intervalo para 4/4 h compensa a perda de efeito.",
+          "Com a insuficiência renal, o vale da Cp não muda, pois o tramadol é eliminado pelo fígado; o ajuste de intervalo só é necessário na insuficiência hepática, e o interruptor renal altera apenas o risco renal.",
+          "Com a insuficiência renal, o vale da Cp sobe de ≈ 17 para ≈ 53, mas a faixa terapêutica (30–100) ainda é respeitada; manter o intervalo de 6/6 h é seguro e o ajuste só vale para ClCr abaixo de 10.",
+          "Com a insuficiência renal, o vale da Cp sobe de ≈ 17 para ≈ 53 (acúmulo do fármaco e do metabólito ativo); espaçar para 12/12 h (200 mg/dia) devolve o vale a ≈ 22 e reduz o risco neurológico.",
+        ],
+        correctIndex: 3,
+        explanation: "Tramadol 100 mg 6/6 h tem vale de Cp ≈ 17; com insuficiência renal ele sobe para ≈ 53 (meia-vida multiplicada por 2,5 no simulador) e a Neurotox. dobra; com 12/12 h, o vale volta a ≈ 22 (dose diária de 200 mg). O tramadol e o seu metabólito ativo são eliminados pelo rim, e a faixa terapêutica não protege contra o acúmulo contínuo. Na prática, para ClCr < 30, usa-se tramadol a cada 12 h com máximo de 200 mg/dia.",
+        reference: "Goodman & Gilman – Ajuste de dose na insuficiência renal; bula do tramadol",
+      },
+      {
+        type: "adjust",
+        context: CTX,
+        question: "Um paciente usa morfina 30 mg 4/4 h e vai rodar para fentanil TD. Selecione Morfina, 30 mg, 4/4 h, e anote o 'Equivalente em morfina oral'; depois selecione Fentanil TD, 75 mcg/h, e compare. Deixe selecionado o fentanil de 75 mcg/h.\n\nDiscutam em grupo: o que a equivalência mostra, e por que na prática se começa com menos de 75 mcg/h?",
+        targetParams: {},
+        validator: (s) => s.drug === "Fentanil TD" && s.dose === 75 && s.ome === 180 ? { correct: true, feedback: "75 mcg/h ≡ 180 mg/dia de morfina oral." } : { correct: false, feedback: "Termine com Fentanil TD, 75 mcg/h." },
+        options: [
+          "Morfina 30 mg 4/4 h e fentanil 75 mcg/h dão o mesmo equivalente (180 mg/dia); como a tolerância cruzada é completa, a dose equivalente é a dose inicial correta e a redução leva a dor de escape.",
+          "Morfina 30 mg 4/4 h e fentanil 75 mcg/h dão o mesmo equivalente (180 mg/dia); a tolerância cruzada incompleta faz o novo opioide agir mais que o previsto, então se começa com 25–50% menos (37,5–56 mcg/h).",
+          "Morfina 30 mg 4/4 h dá 180 mg/dia e o fentanil 75 mcg/h dá 75 mg/dia; como o fentanil é menos potente, a dose de partida deve ser aumentada em 25–50% para compensar a diferença entre as duas tabelas.",
+          "Morfina 30 mg 4/4 h e fentanil 75 mcg/h dão o mesmo equivalente (180 mg/dia); a redução de 25–50% vale para a rotação entre opioides orais e não se aplica à via transdérmica.",
+        ],
+        correctIndex: 1,
+        explanation: "Morfina 30 mg 4/4 h = 180 mg/dia de equivalente oral e fentanil TD 75 mcg/h = 180 mg/dia (60 mg/dia ≈ 25 mcg/h). A tolerância cruzada entre opioides é incompleta: o paciente tolerante à morfina é menos tolerante ao fentanil, e a dose da tabela pode exceder o necessário, com mais depressão respiratória. A prática é reduzir 25–50% da dose calculada e titular com resgate.",
+        reference: "Mercadante S, Bruera E. Cancer Treat Rev 2006; Fine PG, Portenoy RK. J Pain Symptom Manage 2009",
+      },
+      {
+        type: "adjust",
+        context: CTX,
+        question: "A metadona tem meia-vida longa. Selecione Metadona, 2,5 mg, 8/8 h, e leia a Cp em 12, 24, 48 e 72 h no card 'Concentração plasmática'.\n\nDiscutam em grupo: o que o formato da curva diz sobre o momento de aumentar a dose, e o que acontece se alguém ajustar a dose ao fim de 24 h?",
+        targetParams: {},
+        validator: (s) => s.drug === "Metadona" && s.dose === 2.5 && s.interval === 8 && (s.cpAt?.h72 ?? 0) > (s.cpAt?.h24 ?? 0) ? { correct: true, feedback: "A Cp ainda sobe entre 24 h (≈ 25) e 72 h (≈ 46)." } : { correct: false, feedback: "Selecione Metadona 2,5 mg, 8/8 h." },
+        options: [
+          "A Cp chega ao equilíbrio em 24 h e fica em ≈ 25 depois; por isso a dose pode ser ajustada a cada dia pela resposta da dor, sem risco de acúmulo, como se faz com a morfina oral.",
+          "A Cp sobe de ≈ 18 (12 h) a ≈ 46 (72 h) por acúmulo e vai estabilizar sozinha; por isso se deve aumentar a dose a cada 24 h para acompanhar a curva e manter a EVA baixa, sem monitorização especial.",
+          "A Cp sobe de ≈ 18 (12 h) a ≈ 25 (24 h), ≈ 39 (48 h) e ≈ 46 (72 h): o equilíbrio demora 5-7 dias (t½ ≈ 25 h); aumentar a dose antes disso soma o acúmulo ainda em curso e leva a sobredose tardia.",
+          "A Cp sobe de ≈ 18 (12 h) a ≈ 46 (72 h) porque a metadona é lenta para ser absorvida; depois da absorção completa, a curva cai, e o aumento de dose só deve ocorrer depois dessa queda.",
+        ],
+        correctIndex: 2,
+        explanation: "Metadona 2,5 mg 8/8 h: Cp ≈ 18 em 12 h, 25 em 24 h, 39 em 48 h e 46 em 72 h. Com meia-vida de ≈ 25 h, o equilíbrio leva 4-5 meias-vidas (5-7 dias). A resposta clínica de hoje reflete uma concentração que ainda está subindo; ajustar a dose a cada 24 h soma o acúmulo ao aumento, com risco de depressão respiratória e arritmia (QTc) alguns dias depois. Por isso se aumenta a metadona no máximo a cada 5-7 dias.",
+        reference: "Mercadante S, Bruera E. Cancer Treat Rev 2006; Nicholson AB. Cochrane 2017",
+      },
+      {
+        type: "adjust",
+        context: CTX,
+        question: "Para o mesmo analgésico de base, Paracetamol 500 mg 6/6 h, o grupo compara adjuvantes pelo efeito colateral que o simulador mostra. Selecione, um de cada vez, Pregabalina 75mg, Gabapentina 300mg, Amitriptilina 25mg e Duloxetina 60mg, e leia as barras Sedação, Náusea e Constipação. Deixe selecionada a Amitriptilina 25mg.\n\nDiscutam em grupo: qual adjuvante mais aumenta a Sedação e a Constipação, e o que isso significa para um paciente idoso ou com constipação prévia?",
+        targetParams: {},
+        validator: (s) => s.drug === "Paracetamol" && s.dose === 500 && s.interval === 6 && s.adjuvant === "Amitriptilina 25mg" && rk(s, "Sedação") >= 20 ? { correct: true, feedback: "Amitriptilina: Sedação 20 e Constipação 8, as maiores do grupo." } : { correct: false, feedback: "Termine com Paracetamol 500 mg 6/6 h e Amitriptilina 25mg." },
+        options: [
+          "A duloxetina tem a maior Sedação (30) e eleva a Constipação por seu efeito noradrenérgico; em idosos, a pregabalina e a gabapentina, que não têm esses efeitos, são a melhor escolha.",
+          "A pregabalina tem a maior Sedação (20) e é a única que eleva a Constipação (8), por seu efeito sobre os canais de cálcio; em idosos, a amitriptilina é preferível, por ser menos sedativa que ela.",
+          "A gabapentina tem a maior Sedação (30) e a maior Constipação (15), por seu efeito anticolinérgico; por isso, em idosos, a amitriptilina e a duloxetina são as únicas opções aceitáveis do grupo.",
+          "A amitriptilina tem a maior Sedação (20) e é a única que eleva a Constipação (8), por seu efeito anticolinérgico; em idosos ou em quem já tem constipação, os outros três adjuvantes costumam ser preferíveis.",
+        ],
+        correctIndex: 3,
+        explanation: "Com paracetamol 500 mg 6/6 h: Sedação 20 e Constipação 8 com amitriptilina, Sedação 15 com gabapentina, Sedação 13 com pregabalina, e Náusea 13 com duloxetina (sem sedação nem constipação). A amitriptilina é um antidepressivo tricíclico: bloqueia receptores muscarínicos e histamínicos, o que explica sedação e constipação (e retenção urinária, boca seca e risco de arritmia, não modelados); em idosos, entra nos critérios de Beers como potencialmente inapropriada. A escolha do adjuvante depende do perfil do paciente.",
+        reference: "Finnerup NB et al. Lancet Neurol 2015; AGS Beers Criteria 2023",
+      },
     ],
   };
 }

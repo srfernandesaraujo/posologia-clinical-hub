@@ -25,34 +25,52 @@ import { getManejoDorChallenges } from "@/data/simulatorChallenges";
 const SLUG = "manejo-dor";
 
 // ─── Drug Database ──────────────────────────────────────────────────────────
+// Modelo (revisado): a dose do controle é POR ADMINISTRAÇÃO e o risco é calculado pela
+// EXPOSIÇÃO DIÁRIA = (dose / doseRef) × (intervaloMín / intervalo). `doseRef` é a dose que
+// vale "1" na escala do fármaco: para não-opioides é o máximo seguro por tomada (1 g de
+// paracetamol a cada 6 h = 4 g/dia = exposição 1); para opioides é a dose equivalente a
+// 180 mg/dia de morfina oral (Morfina 30 mg 4/4 h ≡ Fentanil TD 75 mcg/h ≡ Metadona 7,5 mg 8/8 h
+// ≡ Tramadol 225 mg 6/6 h ≡ Codeína 200 mg 4/4 h), de modo que a equianalgesia entre eles é coerente.
 interface Drug {
   name: string; class: string; category: string;
-  doseMin: number; doseMax: number; doseUnit: string;
+  doseMin: number; doseMax: number; doseRef: number; doseStep: number; doseUnit: string;
   intervalMin: number; intervalMax: number;
+  maxDaily?: number; // máximo seguro em mg/dia (só para quem tem limite diário)
   bioavailability: number; tmax: number; halfLife: number;
   analgesicPotency: number; // 0-1 relative
   ceilingEffect: boolean;
-  sideEffects: { constipation: number; nausea: number; respiratoryDep: number; nephrotox: number; hepatotox: number; sedation: number };
+  renalMetabolite?: boolean; // metabólitos ativos acumulam na insuficiência renal
+  serotonergic?: boolean;
+  sideEffects: { constipation: number; nausea: number; respiratoryDep: number; nephrotox: number; hepatotox: number; sedation: number; neurotox?: number; cardiovascular?: number };
   routes: string[];
 }
 
 const DRUGS: Drug[] = [
-  { name: "Paracetamol", class: "Não-opioide", category: "Degrau 1", doseMin: 500, doseMax: 4000, doseUnit: "mg", intervalMin: 4, intervalMax: 8, bioavailability: 0.85, tmax: 1, halfLife: 2.5, analgesicPotency: 0.3, ceilingEffect: true, sideEffects: { constipation: 0, nausea: 0.05, respiratoryDep: 0, nephrotox: 0.02, hepatotox: 0.6, sedation: 0 }, routes: ["VO", "EV"] },
-  { name: "Ibuprofeno", class: "AINE", category: "Degrau 1", doseMin: 200, doseMax: 2400, doseUnit: "mg", intervalMin: 6, intervalMax: 8, bioavailability: 0.9, tmax: 1.5, halfLife: 2, analgesicPotency: 0.35, ceilingEffect: true, sideEffects: { constipation: 0, nausea: 0.15, respiratoryDep: 0, nephrotox: 0.4, hepatotox: 0.1, sedation: 0 }, routes: ["VO"] },
-  { name: "Dipirona", class: "Não-opioide", category: "Degrau 1", doseMin: 500, doseMax: 4000, doseUnit: "mg", intervalMin: 6, intervalMax: 8, bioavailability: 0.9, tmax: 1, halfLife: 3, analgesicPotency: 0.35, ceilingEffect: true, sideEffects: { constipation: 0, nausea: 0.05, respiratoryDep: 0, nephrotox: 0.05, hepatotox: 0.05, sedation: 0.05 }, routes: ["VO", "EV"] },
-  { name: "Codeína", class: "Opioide fraco", category: "Degrau 2", doseMin: 30, doseMax: 360, doseUnit: "mg", intervalMin: 4, intervalMax: 6, bioavailability: 0.5, tmax: 1.5, halfLife: 3, analgesicPotency: 0.4, ceilingEffect: true, sideEffects: { constipation: 0.4, nausea: 0.3, respiratoryDep: 0.1, nephrotox: 0, hepatotox: 0, sedation: 0.2 }, routes: ["VO"] },
-  { name: "Tramadol", class: "Opioide fraco", category: "Degrau 2", doseMin: 50, doseMax: 400, doseUnit: "mg", intervalMin: 4, intervalMax: 8, bioavailability: 0.7, tmax: 2, halfLife: 6, analgesicPotency: 0.45, ceilingEffect: true, sideEffects: { constipation: 0.2, nausea: 0.35, respiratoryDep: 0.05, nephrotox: 0, hepatotox: 0, sedation: 0.15 }, routes: ["VO", "EV"] },
-  { name: "Morfina", class: "Opioide forte", category: "Degrau 3", doseMin: 5, doseMax: 200, doseUnit: "mg", intervalMin: 4, intervalMax: 6, bioavailability: 0.3, tmax: 1, halfLife: 3, analgesicPotency: 0.8, ceilingEffect: false, sideEffects: { constipation: 0.7, nausea: 0.4, respiratoryDep: 0.5, nephrotox: 0.05, hepatotox: 0, sedation: 0.4 }, routes: ["VO", "EV", "SC"] },
-  { name: "Fentanil TD", class: "Opioide forte", category: "Degrau 3", doseMin: 12, doseMax: 200, doseUnit: "mcg/h", intervalMin: 72, intervalMax: 72, bioavailability: 0.92, tmax: 24, halfLife: 20, analgesicPotency: 0.95, ceilingEffect: false, sideEffects: { constipation: 0.5, nausea: 0.25, respiratoryDep: 0.6, nephrotox: 0, hepatotox: 0, sedation: 0.3 }, routes: ["TD"] },
-  { name: "Metadona", class: "Opioide forte", category: "Degrau 3", doseMin: 2.5, doseMax: 80, doseUnit: "mg", intervalMin: 8, intervalMax: 12, bioavailability: 0.8, tmax: 3, halfLife: 25, analgesicPotency: 0.85, ceilingEffect: false, sideEffects: { constipation: 0.5, nausea: 0.3, respiratoryDep: 0.55, nephrotox: 0, hepatotox: 0.1, sedation: 0.35 }, routes: ["VO"] },
+  { name: "Paracetamol", class: "Não-opioide", category: "Degrau 1", doseMin: 500, doseMax: 1000, doseRef: 1000, doseStep: 250, doseUnit: "mg", intervalMin: 6, intervalMax: 8, maxDaily: 4000, bioavailability: 0.85, tmax: 1, halfLife: 2.5, analgesicPotency: 0.3, ceilingEffect: true, sideEffects: { constipation: 0, nausea: 0.05, respiratoryDep: 0, nephrotox: 0.02, hepatotox: 0.3, sedation: 0 }, routes: ["VO", "EV"] },
+  { name: "Ibuprofeno", class: "AINE", category: "Degrau 1", doseMin: 200, doseMax: 800, doseRef: 800, doseStep: 200, doseUnit: "mg", intervalMin: 6, intervalMax: 8, maxDaily: 3200, bioavailability: 0.9, tmax: 1.5, halfLife: 2, analgesicPotency: 0.4, ceilingEffect: true, sideEffects: { constipation: 0, nausea: 0.2, respiratoryDep: 0, nephrotox: 0.45, hepatotox: 0.05, sedation: 0, cardiovascular: 0.35 }, routes: ["VO"] },
+  { name: "Dipirona", class: "Não-opioide", category: "Degrau 1", doseMin: 500, doseMax: 1000, doseRef: 1000, doseStep: 500, doseUnit: "mg", intervalMin: 6, intervalMax: 8, maxDaily: 4000, bioavailability: 0.9, tmax: 1, halfLife: 3, analgesicPotency: 0.4, ceilingEffect: true, sideEffects: { constipation: 0, nausea: 0.05, respiratoryDep: 0, nephrotox: 0.05, hepatotox: 0.05, sedation: 0.05 }, routes: ["VO", "EV"] },
+  { name: "Codeína", class: "Opioide fraco", category: "Degrau 2", doseMin: 15, doseMax: 60, doseRef: 200, doseStep: 15, doseUnit: "mg", intervalMin: 4, intervalMax: 6, maxDaily: 360, bioavailability: 0.5, tmax: 1.5, halfLife: 3, analgesicPotency: 0.4, ceilingEffect: true, renalMetabolite: true, sideEffects: { constipation: 0.4, nausea: 0.3, respiratoryDep: 0.1, nephrotox: 0, hepatotox: 0, sedation: 0.2 }, routes: ["VO"] },
+  { name: "Tramadol", class: "Opioide fraco", category: "Degrau 2", doseMin: 50, doseMax: 100, doseRef: 225, doseStep: 25, doseUnit: "mg", intervalMin: 6, intervalMax: 12, maxDaily: 400, bioavailability: 0.7, tmax: 2, halfLife: 6, analgesicPotency: 0.5, ceilingEffect: true, renalMetabolite: true, serotonergic: true, sideEffects: { constipation: 0.2, nausea: 0.35, respiratoryDep: 0.05, nephrotox: 0, hepatotox: 0, sedation: 0.15, neurotox: 0.3 }, routes: ["VO", "EV"] },
+  { name: "Morfina", class: "Opioide forte", category: "Degrau 3", doseMin: 5, doseMax: 100, doseRef: 30, doseStep: 5, doseUnit: "mg", intervalMin: 4, intervalMax: 6, bioavailability: 0.3, tmax: 1, halfLife: 3, analgesicPotency: 0.8, ceilingEffect: false, renalMetabolite: true, sideEffects: { constipation: 0.7, nausea: 0.4, respiratoryDep: 0.35, nephrotox: 0.05, hepatotox: 0, sedation: 0.3, neurotox: 0.5 }, routes: ["VO", "EV", "SC"] },
+  { name: "Fentanil TD", class: "Opioide forte", category: "Degrau 3", doseMin: 12.5, doseMax: 200, doseRef: 75, doseStep: 12.5, doseUnit: "mcg/h", intervalMin: 72, intervalMax: 72, bioavailability: 0.92, tmax: 24, halfLife: 20, analgesicPotency: 0.95, ceilingEffect: false, sideEffects: { constipation: 0.35, nausea: 0.25, respiratoryDep: 0.4, nephrotox: 0, hepatotox: 0, sedation: 0.25 }, routes: ["TD"] },
+  { name: "Metadona", class: "Opioide forte", category: "Degrau 3", doseMin: 2.5, doseMax: 40, doseRef: 7.5, doseStep: 2.5, doseUnit: "mg", intervalMin: 8, intervalMax: 12, bioavailability: 0.8, tmax: 3, halfLife: 25, analgesicPotency: 0.85, ceilingEffect: false, sideEffects: { constipation: 0.35, nausea: 0.3, respiratoryDep: 0.4, nephrotox: 0, hepatotox: 0.1, sedation: 0.3, neurotox: 0.1 }, routes: ["VO"] },
 ];
 
 const ADJUVANTS = [
   { name: "Nenhum", potencyBonus: 0, neuropathicBonus: 0, fibroBonus: 0, sideEffects: {} },
   { name: "Gabapentina 300mg", potencyBonus: 0.05, neuropathicBonus: 0.3, fibroBonus: 0.1, sideEffects: { sedation: 0.3 } },
   { name: "Pregabalina 75mg", potencyBonus: 0.08, neuropathicBonus: 0.35, fibroBonus: 0.25, sideEffects: { sedation: 0.25 } },
-  { name: "Duloxetina 60mg", potencyBonus: 0.1, neuropathicBonus: 0.3, fibroBonus: 0.35, sideEffects: { nausea: 0.2 } },
-  { name: "Amitriptilina 25mg", potencyBonus: 0.08, neuropathicBonus: 0.25, fibroBonus: 0.2, sideEffects: { sedation: 0.4, constipation: 0.15 } },
+  { name: "Duloxetina 60mg", potencyBonus: 0.1, neuropathicBonus: 0.3, fibroBonus: 0.35, sideEffects: { nausea: 0.2 }, serotonergic: true },
+  { name: "Amitriptilina 25mg", potencyBonus: 0.08, neuropathicBonus: 0.25, fibroBonus: 0.2, sideEffects: { sedation: 0.4, constipation: 0.15 }, serotonergic: true },
+];
+
+// Não-opioide mantido em associação (a escada da OMS mantém o degrau 1 ao subir de degrau).
+// Regime fixo: o efeito e o risco são os do próprio fármaco naquele regime.
+const NON_OPIOIDS = [
+  { name: "Nenhum", drug: "", dose: 0, interval: 0 },
+  { name: "Dipirona 1 g 6/6 h", drug: "Dipirona", dose: 1000, interval: 6 },
+  { name: "Paracetamol 1 g 6/6 h", drug: "Paracetamol", dose: 1000, interval: 6 },
+  { name: "Ibuprofeno 400 mg 8/8 h", drug: "Ibuprofeno", dose: 400, interval: 8 },
 ];
 
 // ─── Case Type ──────────────────────────────────────────────────────────────
@@ -62,9 +80,14 @@ interface PainCase {
   patient: { name: string; age: number; weight: number; sex: string; comorbidities: string[] };
   painType: "aguda" | "neuropatica" | "fibromialgia" | "oncologica";
   scenario: string;
-  initialEVA: number;
+  initialEVA: number; // EVA descrita no caso, COM o tratamento atual
+  /** Opcional: EVA sem analgesia, usada pelo motor como ponto de partida (o tratamento atual do caso reproduz `initialEVA`). */
+  painBaseline?: number;
   expectedDrug: string;
   expectedAdjuvant?: string;
+  expectedNonOpioid?: string;
+  /** Opcional: paciente tolerante a um opioide (Caso 5). level = fração do efeito já perdida; cross = fração dessa tolerância que vale para os outros opioides. */
+  tolerance?: { drug: string; level: number; cross: number };
   clinicalTip: string;
   references: string[];
 }
@@ -75,11 +98,13 @@ const BUILT_IN_CASES: PainCase[] = [
     difficulty: "Fácil",
     patient: { name: "Marcos Silva", age: 45, weight: 82, sex: "M", comorbidities: [] },
     painType: "aguda",
-    scenario: "Paciente 45 anos, pós-colecistectomia videolaparoscópica há 6h. EVA 7/10 em repouso, piora à mobilização. Sem comorbidades. Prescrição atual: dipirona 1g EV 6/6h isolada, sem melhora. O aluno deve escalonar a analgesia seguindo a escada da OMS, associando não-opioide + opioide fraco (Degrau 2).",
+    scenario: "Paciente 45 anos, pós-colecistectomia videolaparoscópica há 6h. EVA 7/10 em repouso, piora à mobilização. Sem comorbidades, função renal e hepática normais. Prescrição atual: dipirona 1 g EV 6/6h isolada, sem melhora. O aluno deve escalonar a analgesia seguindo a escada da OMS, mantendo o não-opioide e associando um opioide fraco (Degrau 2).",
     initialEVA: 7,
+    painBaseline: 9,
     expectedDrug: "Tramadol",
     expectedAdjuvant: "Nenhum",
-    clinicalTip: "Na dor aguda pós-operatória, a analgesia multimodal (AINE + opioide fraco) é superior à monoterapia. A dipirona isolada tem efeito-teto. O tramadol 50-100mg EV 6/6h é opção adequada no Degrau 2. Evitar AINEs se risco renal ou sangramento.",
+    expectedNonOpioid: "Dipirona 1 g 6/6 h",
+    clinicalTip: "Na dor aguda pós-operatória, a analgesia multimodal (não-opioide + opioide fraco) é superior à monoterapia. A dipirona isolada tem efeito-teto: subir a dose não ajuda, associar outro mecanismo ajuda. O tramadol 50-100 mg 6/6h (máximo 400 mg/dia) é opção adequada no Degrau 2. Evitar AINEs se risco renal ou sangramento.",
     references: ["OMS – Escada Analgésica", "Kehlet H, Dahl JB. Lancet 2003"],
   },
   {
@@ -87,11 +112,12 @@ const BUILT_IN_CASES: PainCase[] = [
     difficulty: "Médio",
     patient: { name: "João Pedro", age: 62, weight: 95, sex: "M", comorbidities: ["HAS", "Obesidade", "Depressão"] },
     painType: "neuropatica",
-    scenario: "Paciente 62 anos, HAS, obeso, com depressão em tratamento. Lombalgia crônica com irradiação para MID, parestesia em dermátomo L5. EVA 6/10, tipo queimação. Em uso de paracetamol 4g/dia há 3 meses sem melhora. O paracetamol em dose máxima já ultrapassou o efeito-teto e há risco hepatotóxico. O aluno deve reconhecer a dor neuropática e iniciar adjuvante (gabapentinoides ou antidepressivos duais).",
+    scenario: "Paciente 62 anos, HAS, obeso, com depressão em tratamento. Lombalgia crônica com irradiação para MID, parestesia em dermátomo L5. EVA 6/10, tipo queimação. Em uso de paracetamol 1 g 6/6h (4 g/dia) há 3 meses sem melhora. O paracetamol já está no máximo diário e há risco hepatotóxico com uso crônico. O aluno deve reconhecer a dor neuropática e iniciar adjuvante (gabapentinoides ou antidepressivos duais).",
     initialEVA: 6,
+    painBaseline: 6.5,
     expectedDrug: "Paracetamol",
     expectedAdjuvant: "Duloxetina 60mg",
-    clinicalTip: "A dor neuropática responde mal a analgésicos comuns e AINEs. A duloxetina é primeira linha (NNT ~6) e trata também a depressão comórbida. Gabapentina/pregabalina são alternativas. A dose máxima de paracetamol (4g/dia) não deve ser mantida cronicamente por risco hepático.",
+    clinicalTip: "A dor neuropática responde mal a analgésicos comuns e AINEs. A duloxetina é primeira linha (NNT ~6) e trata também a depressão comórbida. Gabapentina/pregabalina são alternativas. O paracetamol em 4 g/dia não deve ser mantido cronicamente por risco hepático: reduza para o menor que baste.",
     references: ["Finnerup NB et al. Lancet Neurol 2015", "NICE CG173 – Neuropathic Pain"],
   },
   {
@@ -99,7 +125,7 @@ const BUILT_IN_CASES: PainCase[] = [
     difficulty: "Médio",
     patient: { name: "Ana Beatriz", age: 38, weight: 64, sex: "F", comorbidities: ["Insônia", "Síndrome do intestino irritável"] },
     painType: "fibromialgia",
-    scenario: "Mulher 38 anos, dor difusa há >3 meses em ≥4 de 5 regiões corporais, fadiga intensa, sono não-reparador. Tender points positivos. WPI=12, SSS=8 (critérios ACR 2016). Já usou ibuprofeno e tramadol sem melhora relevante. O aluno deve reconhecer que opioides são contraindicados na fibromialgia (sensibilização central, não periférica) e que o tratamento farmacológico ideal combina duloxetina ou pregabalina com medidas não-farmacológicas.",
+    scenario: "Mulher 38 anos, dor difusa há >3 meses em ≥4 de 5 regiões corporais, fadiga intensa, sono não-reparador. Tender points positivos. WPI=12, SSS=8 (critérios ACR 2016). Já usou ibuprofeno e tramadol sem melhora relevante. O aluno deve reconhecer que opioides são ineficazes na fibromialgia (sensibilização central, não periférica) e que o tratamento farmacológico ideal combina duloxetina ou pregabalina com medidas não-farmacológicas.",
     initialEVA: 5,
     expectedDrug: "Dipirona",
     expectedAdjuvant: "Pregabalina 75mg",
@@ -111,10 +137,12 @@ const BUILT_IN_CASES: PainCase[] = [
     difficulty: "Difícil",
     patient: { name: "Luciana Vieira", age: 58, weight: 68, sex: "F", comorbidities: ["Carcinoma pulmonar estágio IV", "Metástases ósseas"] },
     painType: "oncologica",
-    scenario: "Paciente 58 anos, carcinoma pulmonar com metástases ósseas (coluna e fêmur). Dor mista: nociceptiva somática (óssea, contínua, EVA 8/10) + componente neuropático (queimação em hemitórax direito por invasão pleural). Em uso de tramadol 100mg 6/6h + paracetamol sem controle adequado. O aluno deve escalonar para Degrau 3 (morfina ou equivalente) e associar adjuvante para componente neuropático.",
+    scenario: "Paciente 58 anos, carcinoma pulmonar com metástases ósseas (coluna e fêmur). Dor mista: nociceptiva somática (óssea, contínua, EVA 8/10) + componente neuropático (queimação em hemitórax direito por invasão pleural). Em uso de tramadol 100mg 6/6h + paracetamol 1 g 6/6h sem controle adequado. Função renal normal. O aluno deve escalonar para Degrau 3 (morfina ou equivalente) e associar adjuvante para componente neuropático.",
     initialEVA: 8,
+    painBaseline: 10,
     expectedDrug: "Morfina",
     expectedAdjuvant: "Gabapentina 300mg",
+    expectedNonOpioid: "Paracetamol 1 g 6/6 h",
     clinicalTip: "Na dor oncológica, não se deve hesitar em escalonar para opioides fortes (Degrau 3 OMS) quando o Degrau 2 falha. Morfina VO é o padrão-ouro inicial. A dose é titulada individualmente ('by the patient'). Gabapentina/pregabalina devem ser adicionadas para o componente neuropático. Laxantes profiláticos são obrigatórios com opioides.",
     references: ["OMS – Cancer Pain Relief (1986/1996)", "NCCN Guidelines – Adult Cancer Pain"],
   },
@@ -123,11 +151,13 @@ const BUILT_IN_CASES: PainCase[] = [
     difficulty: "Difícil",
     patient: { name: "Luciana Vieira (continuação)", age: 58, weight: 68, sex: "F", comorbidities: ["Carcinoma pulmonar estágio IV", "Metástases ósseas", "Uso crônico de opioides"] },
     painType: "oncologica",
-    scenario: "Continuação do caso anterior: após 8 semanas com morfina 30mg VO 4/4h (180mg/dia), a paciente desenvolveu tolerância. EVA voltou a 7/10 apesar de aumento da dose. Apresenta mioclonias e náuseas intensas. O aluno deve realizar rotação de opioide para fentanil TD ou metadona, calcular a dose equianalgésica com redução de 25-50% pela tolerância cruzada incompleta.",
+    scenario: "Continuação do caso anterior: após 8 semanas com morfina 30 mg VO 4/4h (180 mg/dia), a paciente desenvolveu tolerância. EVA voltou a 7/10 apesar de aumento da dose. Apresenta mioclonias e náuseas intensas. O aluno deve realizar rotação de opioide para fentanil TD ou metadona, calculando a dose equianalgésica com redução de 25-50% pela tolerância cruzada incompleta.",
     initialEVA: 7,
+    painBaseline: 9,
     expectedDrug: "Fentanil TD",
     expectedAdjuvant: "Gabapentina 300mg",
-    clinicalTip: "A rotação de opioides é indicada quando há tolerância, efeitos adversos intratáveis ou dor refratária. Morfina 180mg/dia VO ≈ Fentanil TD 75mcg/h (com redução de 25-50% por tolerância cruzada incompleta). A metadona é alternativa potente (antagonista NMDA), mas requer experiência pela meia-vida longa e variável. Nunca interromper opioides abruptamente: risco de síndrome de abstinência.",
+    tolerance: { drug: "Morfina", level: 0.75, cross: 0.5 },
+    clinicalTip: "A rotação de opioides é indicada quando há tolerância, efeitos adversos intratáveis ou dor refratária. Morfina 180mg/dia VO ≈ Fentanil TD 75mcg/h; com redução de 25-50% por tolerância cruzada incompleta, o ponto de partida é 37-56 mcg/h. A metadona é alternativa potente (antagonista NMDA), mas requer experiência pela meia-vida longa e variável. Nunca interromper opioides abruptamente: risco de síndrome de abstinência.",
     references: ["Mercadante S, Bruera E. Cancer Treat Rev 2006", "Fine PG, Portenoy RK. J Pain Symptom Manage 2009"],
   },
 ];
@@ -146,136 +176,156 @@ interface SimOptions {
   route?: string;
   renalInsufficiency?: boolean;
   hepaticInsufficiency?: boolean;
+  nonOpioid?: string;
+  tolerance?: PainCase["tolerance"];
+}
+
+const CP_SCALE = 40; // u.a. por unidade de exposição (dose/doseRef)
+const OME_REF = 180; // mg/dia de morfina oral equivalentes a "exposição 1" dos opioides
+
+// Concentração plasmática (u.a.) hora a hora, 0-72 h, de um regime de um fármaco
+function cpSeries(drug: Drug, dose: number, interval: number, route: string, opts?: { renal?: boolean; hepatic?: boolean }) {
+  const doseFraction = dose / drug.doseRef;
+  // biodisponibilidade relativa à via padrão do fármaco (VO = 1; EV da morfina = 3,3); a fração já embute a via padrão
+  const bioDefault = drug.bioavailability;
+  const bioRoute = route === "EV" ? 1.0 : route === "SC" ? 0.9 : bioDefault * (opts?.hepatic ? 1.3 : 1.0);
+  const relBio = bioRoute / bioDefault;
+  const tmax = route === "EV" ? 0.05 : route === "SC" ? drug.tmax * 0.5 : drug.tmax;
+  let halfLife = drug.halfLife;
+  if (opts?.renal) halfLife *= 2.5;
+  if (opts?.hepatic) halfLife *= 2.0;
+  const out: number[] = [];
+  for (let h = 0; h <= 72; h++) {
+    let cp = 0;
+    if (route === "TD") {
+      // adesivo: infusão de ordem zero; Cp = 1 − e^(−ke·t) enquanto ligado; decai depois de retirado
+      const nPatches = Math.floor(h / interval) + 1;
+      for (let d = 0; d < nPatches; d++) {
+        const t = h - d * interval;
+        if (t < 0) continue;
+        const on = Math.min(t, interval);
+        const ke = 0.693 / halfLife;
+        const decay = t - on > 0 ? Math.exp(-ke * (t - on)) : 1;
+        cp += relBio * (1 - Math.exp(-ke * on)) * decay;
+      }
+    } else {
+      const nDoses = Math.floor(h / interval) + 1;
+      for (let d = 0; d < nDoses; d++) {
+        const t = h - d * interval;
+        if (t < 0) continue;
+        cp += relBio * (1 - Math.exp(-t / tmax)) * Math.exp(-0.693 * t / halfLife);
+      }
+    }
+    out.push(cp * doseFraction * CP_SCALE);
+  }
+  return out;
+}
+
+// Fração da dor removida pelo fármaco, a partir da Cp efetiva (a tolerância desloca a curva para a direita)
+function painReduction(drug: Drug, cp: number, painType: string, tolCp: number) {
+  const typeMultiplier = painType === "fibromialgia" && drug.class === "Opioide forte" ? 0.15
+    : painType === "fibromialgia" && drug.class === "Opioide fraco" ? 0.2
+    : painType === "fibromialgia" ? 0.4 // analgésicos simples/AINEs rendem pouco na sensibilização central
+    : painType === "neuropatica" && drug.class === "Não-opioide" ? 0.2
+    : painType === "neuropatica" && drug.class === "AINE" ? 0.15
+    : painType === "oncologica" && !drug.class.startsWith("Opioide forte") ? 0.4 // dor oncológica intensa: degraus 1-2 não bastam
+    : 1;
+  // Efeito-teto: não-opioides e opioides fracos saturam cedo; opioides fortes seguem a Cp
+  const cpRatio = Math.min((cp * tolCp) / (drug.ceilingEffect ? 25 : 30), 1);
+  return drug.analgesicPotency * typeMultiplier * cpRatio;
 }
 
 function computeSimulation(drug: Drug, dose: number, interval: number, adjuvant: typeof ADJUVANTS[number], painType: string, initialEVA: number, options?: SimOptions) {
-  const hours = Array.from({ length: 73 }, (_, i) => i);
-  const doseFraction = dose / drug.doseMax;
   const isMixedOncologicPain = painType === "oncologica";
+  const route = options?.route || drug.routes[0];
+  const renal = !!options?.renalInsufficiency;
+  const hepatic = !!options?.hepaticInsufficiency;
 
-  // Potency: drug's inherent analgesic power + adjuvant bonus
-  // Dose dependency comes solely from Cp curve (doseFraction already in cp calc line 201)
+  // Adjuvante: bônus que depende do tipo de dor (soma-se à potência do fármaco principal)
   const adjBonus = adjuvant.potencyBonus
     + (painType === "neuropatica" ? adjuvant.neuropathicBonus : 0)
     + (isMixedOncologicPain ? adjuvant.neuropathicBonus * 0.75 : 0)
     + (painType === "fibromialgia" ? adjuvant.fibroBonus : 0);
-  const totalPotency = drug.analgesicPotency + adjBonus;
+  const mixedPainAdjuvantRelief = isMixedOncologicPain ? adjuvant.neuropathicBonus * 0.35 : 0;
 
-  // Pain reduction effectiveness by pain type
-  const typeMultiplier = painType === "fibromialgia" && drug.class === "Opioide forte" ? 0.15
-    : painType === "fibromialgia" && drug.class === "Opioide fraco" ? 0.2
-    : painType === "neuropatica" && drug.class === "Não-opioide" && adjuvant.name === "Nenhum" ? 0.2
-    : painType === "neuropatica" && drug.class === "AINE" ? 0.15
-    : 1;
+  // Tolerância opioide (opcional por caso): desloca a curva dose-resposta para a direita (a Cp efetiva cai a
+  // `1 − level` para o opioide em uso e a `1 − level × cross` para os demais; dose maior vence a tolerância, com mais toxicidade)
+  const tol = options?.tolerance;
+  const tolCp = tol && drug.class.startsWith("Opioide") ? (drug.name === tol.drug ? 1 - tol.level : 1 - tol.level * tol.cross) : 1;
 
-  // Route modifiers
-  const route = options?.route || drug.routes[0];
-  const effectiveBio = route === "EV" ? 1.0 : route === "SC" ? 0.9 : drug.bioavailability * (options?.hepaticInsufficiency ? 1.3 : 1.0);
-  const effectiveTmax = route === "EV" ? 0.05 : route === "SC" ? drug.tmax * 0.5 : drug.tmax;
+  const cpMain = cpSeries(drug, dose, interval, route, { renal, hepatic });
 
-  // Insufficiency modifiers on half-life
-  let effectiveHalfLife = drug.halfLife;
-  if (options?.renalInsufficiency) effectiveHalfLife *= 2.5;
-  if (options?.hepaticInsufficiency) effectiveHalfLife *= 2.0;
-
-  // Fixed Cp threshold — NOT bio-dependent so route differences matter in EVA
-  const cpThreshold = 25;
+  // Não-opioide associado (regime fixo)
+  const assoc = NON_OPIOIDS.find(n => n.name === options?.nonOpioid);
+  const assocDrug = assoc && assoc.drug && assoc.drug !== drug.name ? DRUGS.find(d => d.name === assoc.drug) : undefined;
+  const cpAssoc = assocDrug && assoc ? cpSeries(assocDrug, assoc.dose, assoc.interval, assocDrug.routes[0], { renal, hepatic }) : undefined;
 
   const evaData: { hour: number; eva: number; cp: number; toxicLimit: number; therapeuticMin: number; therapeuticMax: number }[] = [];
-
-  const isTD = route === "TD";
-
-  for (const h of hours) {
-    let cp = 0;
-
-    if (isTD) {
-      // Transdermal patch: zero-order (constant rate) infusion model
-      // Cp approaches Css = F * Rate / CL; approach: Cp = Css * (1 - e^(-ke*t))
-      // ke = 0.693 / halfLife; Css normalised so doseFraction * 100 at plateau
-      const nPatches = Math.floor(h / interval) + 1;
-      for (let d = 0; d < nPatches; d++) {
-        const tSincePatch = h - d * interval;
-        if (tSincePatch < 0) continue;
-        const patchDuration = Math.min(tSincePatch, interval); // patch active for up to 72h
-        const ke = 0.693 / effectiveHalfLife;
-        // While patch is on: Css*(1-e^(-ke*t_on))
-        const cpOnPatch = effectiveBio * (1 - Math.exp(-ke * patchDuration));
-        // After patch removed: decay from level at removal
-        const tAfterRemoval = tSincePatch - patchDuration;
-        const decay = tAfterRemoval > 0 ? Math.exp(-ke * tAfterRemoval) : 1;
-        cp += cpOnPatch * decay;
-      }
-      cp = cp * doseFraction * 100;
-    } else {
-      // Standard first-order absorption model for oral/EV/SC
-      const nDoses = Math.floor(h / interval) + 1;
-      for (let d = 0; d < nDoses; d++) {
-        const tSinceDose = h - d * interval;
-        if (tSinceDose < 0) continue;
-        const absorption = effectiveBio * (1 - Math.exp(-tSinceDose / effectiveTmax));
-        const elimination = Math.exp(-0.693 * tSinceDose / effectiveHalfLife);
-        cp += absorption * elimination;
-      }
-      cp = cp * doseFraction * 100;
-    }
-
-    // Ceiling effect: cap cpRatio so increasing dose/Cp stops adding analgesia
-    let cpRatio = Math.min(cp / cpThreshold, 1);
-    if (drug.ceilingEffect) cpRatio = Math.min(cpRatio, 0.35);
-
-    const mixedPainAdjuvantRelief = isMixedOncologicPain ? adjuvant.neuropathicBonus * 0.35 : 0;
-    const reduction = Math.min(totalPotency * typeMultiplier * cpRatio + mixedPainAdjuvantRelief, 0.92);
+  for (let h = 0; h <= 72; h++) {
+    // adjuvante: efeito próprio, independente da Cp do analgésico; instala-se em ~24 h (na prática leva dias a semanas)
+    const rAdj = (adjBonus + mixedPainAdjuvantRelief) * Math.min(h / 24, 1);
+    const rMain = Math.min(painReduction(drug, cpMain[h], painType, tolCp) + rAdj, 0.92);
+    const rAssoc = cpAssoc && assocDrug ? painReduction(assocDrug, cpAssoc[h], painType, 1) : 0;
+    const reduction = Math.min(1 - (1 - rMain) * (1 - rAssoc), 0.92);
     const eva = Math.max(0, initialEVA - initialEVA * reduction * 0.95);
-
-    evaData.push({
-      hour: h,
-      eva: Math.round(eva * 10) / 10,
-      cp: Math.round(cp * 10) / 10,
-      toxicLimit: 120,
-      therapeuticMin: 30,
-      therapeuticMax: 100,
-    });
+    evaData.push({ hour: h, eva: Math.round(eva * 10) / 10, cp: Math.round(cpMain[h] * 10) / 10, toxicLimit: 120, therapeuticMin: 30, therapeuticMax: 100 });
   }
 
-  // Side effects
-  const doseRatio = doseFraction;
-  const se = { ...drug.sideEffects };
-  Object.keys(adjuvant.sideEffects).forEach(k => {
-    (se as any)[k] = ((se as any)[k] || 0) + (adjuvant.sideEffects as any)[k];
-  });
-
-  // Route EV amplifies acute toxicity
+  // ── Efeitos adversos: pela exposição diária (dose × frequência), não pela dose isolada
+  const bioDefault = drug.bioavailability;
+  const bioRoute = route === "EV" ? 1.0 : route === "SC" ? 0.9 : bioDefault * (hepatic ? 1.3 : 1.0);
+  const bioRatio = bioRoute / bioDefault;
   const routeToxMult = route === "EV" ? 1.3 : 1.0;
-  // Bio ratio: how much more drug exposure vs default oral route
-  const bioRatio = effectiveBio / drug.bioavailability;
+  const exposure = (dose / drug.doseRef) * (drug.intervalMin / interval); // 1 = dose diária máxima/equivalente de referência
+  const dailyDose = drug.doseUnit === "mcg/h" ? dose : Math.round(dose * 24 / interval * 10) / 10;
+  const isOpioid = drug.class.startsWith("Opioide");
 
-  // Insufficiency amplifies specific toxicities
-  const renalToxBonus = options?.renalInsufficiency ? 0.3 : 0;
-  const hepaticToxBonus = options?.hepaticInsufficiency ? 0.4 : 0;
+  const se: Record<string, number> = { ...drug.sideEffects } as any;
+  Object.keys(adjuvant.sideEffects).forEach(k => { se[k] = (se[k] || 0) + (adjuvant.sideEffects as any)[k]; });
+  // Interação serotoninérgica (tramadol + duloxetina/amitriptilina): risco neurológico adicional
+  const serotoninInteraction = !!(drug.serotonergic && (adjuvant as any).serotonergic);
+  const renalToxBonus = renal ? 0.3 * Math.min(1, (se.nephrotox || 0) / 0.2) : 0; // insuficiência renal pesa mais em quem já é nefrotóxico
+  const hepaticToxBonus = hepatic ? 0.4 * Math.min(1, (se.hepatotox || 0) / 0.2) : 0;
+  const renalMetaboliteMult = renal && drug.renalMetabolite ? 2 : 1;
 
+  const risk = (k: string, mult = 1) => (se[k] || 0) * exposure * 100 * mult;
   const sideEffectData = [
-    { name: "Constipação", risco: Math.round(Math.min(se.constipation * doseRatio * 100 * routeToxMult * bioRatio, 100)) },
-    { name: "Náusea", risco: Math.round(Math.min(se.nausea * doseRatio * 100 * routeToxMult * bioRatio, 100)) },
-    { name: "Dep. Resp.", risco: Math.round(Math.min((se.respiratoryDep * doseRatio * routeToxMult * bioRatio + (options?.renalInsufficiency ? 0.15 : 0)) * 100, 100)) },
-    { name: "Nefrotox.", risco: Math.round(Math.min((se.nephrotox * doseRatio * bioRatio + renalToxBonus) * 100, 100)) },
-    { name: "Hepatotox.", risco: Math.round(Math.min((se.hepatotox * doseRatio * bioRatio + hepaticToxBonus) * 100, 100)) },
-    { name: "Sedação", risco: Math.round(Math.min((se.sedation || 0) * doseRatio * 100 * routeToxMult * bioRatio, 100)) },
+    { name: "Constipação", risco: Math.round(Math.min(risk("constipation", routeToxMult * bioRatio), 100)) },
+    { name: "Náusea", risco: Math.round(Math.min(risk("nausea", routeToxMult * bioRatio), 100)) },
+    { name: "Dep. Resp.", risco: Math.round(Math.min(risk("respiratoryDep", routeToxMult * bioRatio) + (renal && isOpioid ? 15 : 0), 100)) },
+    { name: "Nefrotox.", risco: Math.round(Math.min(risk("nephrotox", bioRatio) + renalToxBonus * 100, 100)) },
+    { name: "Hepatotox.", risco: Math.round(Math.min(risk("hepatotox", bioRatio) + hepaticToxBonus * 100, 100)) },
+    { name: "Sedação", risco: Math.round(Math.min(risk("sedation", routeToxMult * bioRatio), 100)) },
+    { name: "Neurotox.", risco: Math.round(Math.min(risk("neurotox", bioRatio) * renalMetaboliteMult + (serotoninInteraction ? 25 : 0), 100)) },
+    { name: "Risco CV/PA", risco: Math.round(Math.min(risk("cardiovascular", bioRatio), 100)) },
   ];
+  // Associado: soma o risco do próprio regime (só os eixos relevantes dos não-opioides)
+  if (assocDrug && assoc) {
+    const e2 = (assoc.dose / assocDrug.doseRef) * (assocDrug.intervalMin / assoc.interval);
+    const add = (name: string, key: string) => {
+      const row = sideEffectData.find(r => r.name === name);
+      if (row) row.risco = Math.min(100, row.risco + Math.round(((assocDrug.sideEffects as any)[key] || 0) * e2 * 100));
+    };
+    add("Náusea", "nausea"); add("Nefrotox.", "nephrotox"); add("Hepatotox.", "hepatotox"); add("Sedação", "sedation"); add("Risco CV/PA", "cardiovascular");
+  }
 
-  // Vital signs — use actual peak Cp and bioRatio for realistic response
   const peakCp = Math.max(...evaData.map(d => d.cp));
   const lastEVA = evaData[evaData.length - 1]?.eva ?? initialEVA;
-  const cpExposure = Math.min(peakCp / (effectiveBio * 80), 1); // normalized drug exposure 0-1
-  const respDep = se.respiratoryDep * doseRatio * routeToxMult * bioRatio + (options?.renalInsufficiency ? 0.15 : 0);
+  const respDep = (se.respiratoryDep || 0) * exposure * routeToxMult * bioRatio + (renal && isOpioid ? 0.15 : 0);
   const vitals = {
     fc: Math.round(72 + (lastEVA / 10) * 20 - respDep * 15),
-    pas: Math.round(120 + (lastEVA / 10) * 15 + (drug.class === "AINE" ? doseRatio * 10 : 0)),
+    pas: Math.round(120 + (lastEVA / 10) * 15 + (drug.class === "AINE" ? exposure * 10 : 0)),
     pad: Math.round(80 + (lastEVA / 10) * 8),
     fr: Math.round(Math.max(6, 16 - respDep * 12)),
     spo2: Math.round(Math.max(82, 98 - respDep * 15)),
   };
+  // média do EVA nas últimas 24 h (mais estável que o ponto final, que cai no vale entre doses)
+  const last24 = evaData.slice(48).map(d => d.eva);
+  const meanEVA = Math.round((last24.reduce((a, b) => a + b, 0) / last24.length) * 10) / 10;
+  const troughCp = Math.min(...evaData.slice(72 - Math.min(interval, 24)).map(d => d.cp));
+  const ome = isOpioid ? Math.round(exposure * bioRatio * OME_REF) : undefined;
 
-  return { evaData, sideEffectData, vitals, finalEVA: lastEVA };
+  return { evaData, sideEffectData, vitals, finalEVA: lastEVA, meanEVA, peakCp, troughCp, exposure, dailyDose, maxDaily: drug.maxDaily, ome };
 }
 
 export default function SimuladorManejoDor() {
@@ -299,6 +349,7 @@ export default function SimuladorManejoDor() {
   const [dose, setDose] = useState(500);
   const [interval, setInterval_] = useState(6);
   const [adjuvantIdx, setAdjuvantIdx] = useState(0);
+  const [nonOpioidIdx, setNonOpioidIdx] = useState(0);
   const [selectedRoute, setSelectedRoute] = useState("VO");
   const [renalInsufficiency, setRenalInsufficiency] = useState(false);
   const [hepaticInsufficiency, setHepticInsufficiency] = useState(false);
@@ -341,6 +392,9 @@ export default function SimuladorManejoDor() {
         initialEVA: cd.initialEVA ?? 6,
         expectedDrug: cd.expectedDrug ?? "",
         expectedAdjuvant: cd.expectedAdjuvant ?? "Nenhum",
+        expectedNonOpioid: cd.expectedNonOpioid,
+        painBaseline: cd.painBaseline,
+        tolerance: cd.tolerance,
         clinicalTip: cd.clinicalTip ?? "",
         references: cd.references ?? [],
       });
@@ -354,6 +408,7 @@ export default function SimuladorManejoDor() {
       setDose(DRUGS[defaultIdx].doseMin);
       setInterval_(DRUGS[defaultIdx].intervalMin);
       setAdjuvantIdx(0);
+      setNonOpioidIdx(0);
       setSelectedRoute(DRUGS[defaultIdx].routes[0]);
       setRenalInsufficiency(false);
       setHepticInsufficiency(false);
@@ -373,18 +428,17 @@ export default function SimuladorManejoDor() {
     }
   }, [selectedDrugIdx]);
 
-  const doseStep = useMemo(() => {
-    if (drug.doseUnit === "mcg/h") return 12.5;
-    return Math.max(1, Math.round((drug.doseMax - drug.doseMin) / 40));
-  }, [drug]);
+  const doseStep = drug.doseStep;
 
   const simulation = useMemo(() =>
-    computeSimulation(drug, dose, interval, adjuvant, activeCase?.painType ?? "aguda", activeCase?.initialEVA ?? 6, {
+    computeSimulation(drug, dose, interval, adjuvant, activeCase?.painType ?? "aguda", activeCase?.painBaseline ?? activeCase?.initialEVA ?? 6, {
       route: selectedRoute,
       renalInsufficiency,
       hepaticInsufficiency,
+      nonOpioid: NON_OPIOIDS[nonOpioidIdx].name,
+      tolerance: activeCase?.tolerance,
     }),
-    [drug, dose, interval, adjuvant, activeCase?.painType, activeCase?.initialEVA, selectedRoute, renalInsufficiency, hepaticInsufficiency]
+    [drug, dose, interval, adjuvant, activeCase?.painType, activeCase?.painBaseline, activeCase?.initialEVA, activeCase?.tolerance, selectedRoute, renalInsufficiency, hepaticInsufficiency, nonOpioidIdx]
   );
 
   const displayedEvaData = useMemo(() =>
@@ -408,8 +462,9 @@ export default function SimuladorManejoDor() {
     if (!activeCase || submitted) return 0;
     const drugOk = drug.name === activeCase.expectedDrug;
     const adjOk = !activeCase.expectedAdjuvant || adjuvant.name === activeCase.expectedAdjuvant || (activeCase.expectedAdjuvant === "Nenhum" && adjuvantIdx === 0);
-    const evaReduced = simulation.finalEVA <= activeCase.initialEVA * 0.5;
-    const s = (drugOk ? 40 : 0) + (adjOk ? 30 : 0) + (evaReduced ? 30 : 0);
+    const nonOpOk = !activeCase.expectedNonOpioid || NON_OPIOIDS[nonOpioidIdx].name === activeCase.expectedNonOpioid || NON_OPIOIDS[nonOpioidIdx].drug === drug.name;
+    const evaReduced = simulation.meanEVA <= 4; // faixa "Controle adequado" do gráfico, pela média das últimas 24 h
+    const s = (drugOk ? 40 : 0) + ((adjOk && nonOpOk) ? 30 : 0) + (evaReduced ? 30 : 0);
     setLastScore(s);
     const decisions: SimDecision[] = [
       { label: "Fármaco selecionado", userChoice: drug.name, idealChoice: activeCase.expectedDrug, correct: drugOk, category: "Seleção" },
@@ -417,11 +472,12 @@ export default function SimuladorManejoDor() {
       { label: "Dose", userChoice: `${dose} ${drug.doseUnit}`, idealChoice: `Faixa: ${drug.doseMin}-${drug.doseMax} ${drug.doseUnit}`, correct: dose >= drug.doseMin && dose <= drug.doseMax, category: "Posologia" },
       { label: "Intervalo", userChoice: `${interval}h`, idealChoice: `${drug.intervalMin}-${drug.intervalMax}h`, correct: interval >= drug.intervalMin && interval <= drug.intervalMax, category: "Posologia" },
       { label: "Adjuvante", userChoice: adjuvant.name, idealChoice: activeCase.expectedAdjuvant || "Nenhum", correct: adjOk, category: "Terapia adjuvante", explanation: !adjOk ? "Adjuvante inadequado para este tipo de dor" : undefined },
-      { label: "Redução da EVA", userChoice: `EVA final: ${simulation.finalEVA.toFixed(1)}`, idealChoice: `EVA ≤ ${(activeCase.initialEVA * 0.5).toFixed(1)}`, correct: evaReduced, category: "Desfecho clínico" },
+      { label: "Não-opioide associado", userChoice: NON_OPIOIDS[nonOpioidIdx].name, idealChoice: activeCase.expectedNonOpioid || "Sem exigência", correct: nonOpOk, category: "Terapia adjuvante" },
+      { label: "Controle da dor", userChoice: `EVA média (48–72 h): ${simulation.meanEVA.toFixed(1)}`, idealChoice: "EVA média ≤ 4", correct: evaReduced, category: "Desfecho clínico" },
     ];
     submitResults({ score: s, actions: buildSimulatorDecisions("manejo-dor", decisions) });
     return s;
-  }, [activeCase, drug, dose, interval, adjuvant, adjuvantIdx, simulation.finalEVA, submitted, submitResults]);
+  }, [activeCase, drug, dose, interval, adjuvant, adjuvantIdx, nonOpioidIdx, simulation.meanEVA, submitted, submitResults]);
 
   useEffect(() => {
     if (challengeCompleted && !submitted && activeCase) {
@@ -443,7 +499,7 @@ export default function SimuladorManejoDor() {
     patient: c.patient ?? { name: "Paciente", age: 50, weight: 70, sex: "M", comorbidities: [] },
     painType: c.painType ?? "aguda", scenario: c.scenario ?? "",
     initialEVA: c.initialEVA ?? 6, expectedDrug: c.expectedDrug ?? "",
-    expectedAdjuvant: c.expectedAdjuvant ?? "Nenhum", clinicalTip: c.clinicalTip ?? "",
+    expectedAdjuvant: c.expectedAdjuvant ?? "Nenhum", expectedNonOpioid: c.expectedNonOpioid, painBaseline: c.painBaseline, tolerance: c.tolerance, clinicalTip: c.clinicalTip ?? "",
     references: c.references ?? [],
   });
 
@@ -496,7 +552,7 @@ export default function SimuladorManejoDor() {
           scenario={activeCase.scenario}
           extra={<>
             {activeCase.patient.comorbidities.length > 0 && <p className="text-xs"><span className="text-muted-foreground">Comorbidades:</span> {activeCase.patient.comorbidities.join(", ")}</p>}
-            <p className="text-xs"><span className="text-muted-foreground">EVA inicial:</span> <span className="font-mono font-semibold text-status-crit">{activeCase.initialEVA}/10</span></p>
+            <p className="text-xs"><span className="text-muted-foreground">EVA atual (com o tratamento descrito):</span> <span className="font-mono font-semibold text-status-crit">{activeCase.initialEVA}/10</span></p>
           </>}
         />
       </>}
@@ -507,7 +563,7 @@ export default function SimuladorManejoDor() {
           </div>
         </ShellPanel>
 
-        <ShellPanel title="Escala Visual Analógica (EVA) em 72 h">
+        <ShellPanel title="Escala Visual Analógica (EVA) em 72 h" aside={<span className="text-[11px] text-muted-foreground">EVA média 48–72 h: <b className="font-mono text-foreground">{simulation.meanEVA.toFixed(1)}</b> · EVA em 72 h (vale): <b className="font-mono text-foreground">{simulation.finalEVA.toFixed(1)}</b></span>}>
           <ResponsiveContainer width="100%" height={220}>
             <LineChart data={displayedEvaData}>
               <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
@@ -589,6 +645,11 @@ export default function SimuladorManejoDor() {
               <div className="flex justify-between text-xs"><span className="text-muted-foreground">Dose</span><span className="font-mono font-semibold text-primary">{dose} {drug.doseUnit}</span></div>
               <Slider value={[dose]} onValueChange={([v]) => setDose(v)} min={drug.doseMin} max={drug.doseMax} step={doseStep} />
               <div className="flex justify-between text-[10px] text-muted-foreground"><span>{drug.doseMin}</span><span>{drug.doseMax} {drug.doseUnit}</span></div>
+              <p className="text-[11px] text-muted-foreground">
+                Dose diária: <span className={`font-mono font-semibold ${drug.maxDaily && simulation.dailyDose > drug.maxDaily ? "text-status-crit" : "text-foreground"}`}>{simulation.dailyDose} {drug.doseUnit === "mcg/h" ? "mcg/h" : "mg/dia"}</span>
+                {drug.maxDaily ? ` (máx. ${drug.maxDaily})` : ""}
+                {simulation.ome !== undefined && <> · Equivalente em morfina oral: <span className="font-mono font-semibold text-foreground">{simulation.ome} mg/dia</span></>}
+              </p>
             </div>
             <div className="space-y-2">
               <div className="flex justify-between text-xs"><span className="text-muted-foreground">Intervalo</span><span className="font-mono font-semibold text-primary">{interval} h</span></div>
@@ -599,6 +660,13 @@ export default function SimuladorManejoDor() {
               <Select value={String(adjuvantIdx)} onValueChange={v => setAdjuvantIdx(Number(v))}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>{ADJUVANTS.map((a, i) => <SelectItem key={i} value={String(i)}>{a.name}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs text-muted-foreground">Não-opioide associado (mantido ao subir de degrau)</label>
+              <Select value={String(nonOpioidIdx)} onValueChange={v => setNonOpioidIdx(Number(v))}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>{NON_OPIOIDS.map((n, i) => <SelectItem key={i} value={String(i)}>{n.name}</SelectItem>)}</SelectContent>
               </Select>
             </div>
             <div className="space-y-2.5 border-t border-border pt-3">
@@ -614,13 +682,22 @@ export default function SimuladorManejoDor() {
         <SimulatorChallengeMode
           challengeSet={getManejoDorChallenges(activeCaseIndex)}
           customChallengeSet={aiChallengeSet}
-          simulatorState={{ drug: drug.name, drugClass: drug.class, dose, interval, adjuvant: adjuvant.name, painType: activeCase.painType, finalEVA: simulation.finalEVA, vitals: simulation.vitals, gastroprotection: !!(adjuvant.name !== "Nenhum"), route: selectedRoute, renalInsufficiency, hepaticInsufficiency }}
+          simulatorState={{
+            drug: drug.name, drugClass: drug.class, dose, interval, adjuvant: adjuvant.name, nonOpioid: NON_OPIOIDS[nonOpioidIdx].name,
+            painType: activeCase.painType, route: selectedRoute, renalInsufficiency, hepaticInsufficiency,
+            finalEVA: simulation.finalEVA, meanEVA: simulation.meanEVA, vitals: simulation.vitals,
+            evaAt: { h6: simulation.evaData[6]?.eva, h12: simulation.evaData[12]?.eva, h24: simulation.evaData[24]?.eva, h48: simulation.evaData[48]?.eva, h72: simulation.evaData[72]?.eva },
+            cpAt: { h12: simulation.evaData[12]?.cp, h24: simulation.evaData[24]?.cp, h48: simulation.evaData[48]?.cp, h72: simulation.evaData[72]?.cp },
+            peakCp: simulation.peakCp, troughCp: simulation.troughCp, dailyDose: simulation.dailyDose, ome: simulation.ome,
+            risks: Object.fromEntries(simulation.sideEffectData.map((e: { name: string; risco: number }) => [e.name, e.risco])),
+          }}
           onResetForChallenge={() => {
             const defaultIdx = 0;
             setSelectedDrugIdx(defaultIdx);
             setDose(DRUGS[defaultIdx].doseMin);
             setInterval_(DRUGS[defaultIdx].intervalMin);
             setAdjuvantIdx(0);
+            setNonOpioidIdx(0);
             setSelectedRoute(DRUGS[defaultIdx].routes[0]);
             setRenalInsufficiency(false);
             setHepticInsufficiency(false);
