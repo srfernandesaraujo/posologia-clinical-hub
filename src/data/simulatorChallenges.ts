@@ -2550,20 +2550,162 @@ export function getInflamacaoAINEsChallenges(caseIndex?: number): ChallengeSet {
 // ═══════════════════════════════════════════════════════════════════════════════
 
 export function getInfeccoesAntibioticosChallenges(caseIndex?: number): ChallengeSet {
+  // Padrão 'mexe → lê → interpreta → decide em grupo' (revisão de 2026-12). Motor (SimuladorInfeccoesAntibioticos.tsx): cobertura do agente por caso
+  // (adequada ×1, parcial ×0,4, inadequada ×0; semAlvo = sem agente bacteriano), nitrofurantoína e fosfomicina não alcançam o parênquima (pielonefrite),
+  // meia-vida urinária (siteHalfLife) nos fármacos de ITU, interruptor 'Evolução' (Caso 4), 'Suspender clindamicina' (Caso 5: com o causador mantido a carga
+  // estaciona em 3,5), SRO hidrata, FC corrigida. Eixo do tempo: 168 h; 'erradicação' = carga < 3 log10.
+  // Números conferidos contra computeSimulation:
+  //  Caso 1 (E. coli sensível; Amoxicilina parcial): Nitrofurantoína 100/6 h → erradica em 8 h, Tendinite 0, Disbiose 15, QT 0, GI 45, Nefro 22 | Cipro 500/12 h → 15 h, Tendinite 45, Disbiose 52, QT 22, GI 38, Nefro 15
+  //    Amox 500/8 h → 74 h (1000 mg → 38 h) | DRC: Nitro 100/6 → pico 55,5 (sem DRC 370), 153 h, Nefro 56; Fosfomicina DRC → pico 136, 16,5 h, Nefro 13 | Cefalexina 500/6 h → 14 h; 500/24 h → oscila 4,95–6;
+  //    1000/24 h → oscila 3,5–5,7 (pico 176 × 88) | Nitro 100/24 h → oscila 4,1–6 (10 h/dia acima da MIC) | Fosfomicina 3 g → pico 136, 96 h acima da MIC (25), 16,5 h
+  //  Caso 2 (ESBL; adequada: Ertapenem, Nitrofurantoína, Fosfomicina): Cipro 500/12 → carga 7,5, pico 54 | Ceftriaxona 2 g → carga 7,5, pico 86, Disbiose 45, Nefro 15 | Nitro 100/6 → pico 37 (MIC 20), 7,5 | Fosfo → pico 14 (MIC 25), 7,5
+  //    Ertapenem 1 g → erradica em 39 h (24 h = 5,65; 72 h = 2,25), Disbiose 35 | hidratação: FC 86 → 74, T 36,5 → 36,4, carga igual
+  //  Caso 3 (gestante; todos adequados): Cefalexina 500/6 → 12 h | SMX-TMP 400/12 → 25 h, Teratogen 95 | Cipro 500 → 13 h, Teratogen 100; Cipro 250 → 24,5 h, Teratogen 95 | SMX-TMP 800 → Teratogen 100
+  //    Amox 250/8 → 5,5 (sem queda) | 500/12 → oscila 3,4–4,2 | 500/8 → 25,5 h | 1000/8 → 13 h | Nitro 100/6 → 7 h, sem Teratogen
+  //  Caso 4 (aquosa: semAlvo; evolução: Shigella, adequada Azitro/Cipro): SRO → T 37,0, FC 84, carga 4 | Cipro 500/12 → T 37,1, FC 95, carga 4, Tendinite 45, Disbiose 52, QT 22
+  //    Evolução: Cipro 250/12 → pico 13, carga 6,5 | Cipro 500/12 → pico 26, 55,5 h | Azitro 500/24 → 12,5 h, QT 30, GI 30, Disbiose 22 | Cipro idoso → Tendinite 90 | Metronidazol → pico 112, 6,5 | SMX-TMP 800 → pico 6, 6,5 | Azitro 500: FC 86 → 74 com hidratação
+  //  Caso 5 (grave; adequada Vanco oral, parcial Metronidazol; causador Clindamicina): Vanco 125/6 com causador → carga 3,5, T 38,0, leuc 13.750, PCR 92,5 | suspendendo → 5,5 h, T 36,5, leuc 5.000, PCR 5 | Vanco 500 → pico 1711 (125 → 428), GI 22/Disbiose 8 (15/5)
+  //    Metronidazol 500/8 → parcial, 34,5 h, plasma 89, GI 45 | Cipro 500 (idoso) → carga 6,5, Tendinite 90, Disbiose 52 | hidratação: FC 86 → 74
+  const sel = (s: Record<string, any>, nome: string): number => (s.sideEffectData ?? []).find((x: any) => x.name === nome)?.risco ?? 0;
   const caseSets: Record<number, ChallengeSet> = {
     // ══════════════════════════════════════════════════════════════════════════
     // Caso 1: Cistite em Mulher Jovem — Vanessa, 20a
     // ══════════════════════════════════════════════════════════════════════════
     0: {
       title: "Desafio: Cistite — Seleção de Antibiótico",
-      description: "Use o simulador para ajustar antibióticos, observar gráficos de concentração, carga bacteriana e painéis de risco. Interprete os resultados antes de responder.",
+      description: "Mexa na prescrição (fármaco, dose, intervalo, DRC), leia a carga bacteriana, a concentração na urina e as barras de risco, e decida em grupo.",
       challenges: [
-        { type: "mcq", question: "Selecione Nitrofurantoína e inicie a simulação. Observe o gráfico de Concentração: a curva 'Sítio-alvo' (urina) atinge picos muito maiores que a curva 'Plasma' — a urina concentra o fármaco várias vezes acima do plasma. Agora imagine que esta paciente retorne com febre 39°C, dor lombar e Giordano positivo (pielonefrite). Baseado nessa discrepância gráfica, por que manter Nitrofurantoína seria um erro crítico na pielonefrite?", context: "Instrução: mantenha Nitrofurantoína selecionada e observe a discrepância: o sítio-alvo (urina) está muito acima do plasma — quase todo o fármaco vai para a urina.", options: ["Porque a Nitrofurantoína sofre inativação pelo pH ácido no parênquima renal", "Porque a concentração plasmática/tissular é muito baixa em comparação à urinária — o fármaco não atinge níveis terapêuticos no parênquima renal e atua apenas como antisséptico no lúmen vesical", "Porque a carga bacteriana na pielonefrite é exponencialmente maior, esgotando as moléculas do fármaco", "Porque o fármaco possui alta ligação às proteínas plasmáticas, não conseguindo atravessar a cápsula renal"], correctIndex: 1, explanation: "O aluno deve inferir visualmente que um fármaco com Cp plasmática muito menor que a urinária não serve para tratar infecções profundas de órgãos. A Nitrofurantoína é rapidamente excretada na urina, atingindo concentrações urinárias muito altas (>100× MIC), mas concentrações plasmáticas/tissulares insuficientes. É restrita à ITU não-complicada (cistite).", reference: "Aula 12 – Tratando a ITU; IDSA Guidelines 2011" },
-        { type: "mcq", question: "Troque o antibiótico para Ciprofloxacino. Observe o gráfico de Carga Bacteriana — ela cai rapidamente. Porém, observe agora as barras do painel 'Risco de Efeitos Adversos': compare os valores de Tendinite, Disbiose e QT com os da Nitrofurantoína. Qual conceito de uso racional justifica NÃO usar fluoroquinolona na cistite não-complicada?", context: "Instrução: compare Nitrofurantoína vs Ciprofloxacino nas barras de EA. Note que ambos erradicam a infecção, mas os perfis de risco são drasticamente diferentes.", options: ["O antagonismo bactericida, onde o uso excessivo de quinolonas inativa a flora protetora permanentemente", "O risco de Dano Colateral: um fármaco de amplo espectro e alta penetração tecidual para uma infecção superficial (cistite) expõe o paciente a toxicidades graves e desnecessárias, além de selecionar resistência bacteriana", "O Efeito Inóculo, indicando que quinolonas só funcionam quando a carga bacteriana é baixa", "A toxicidade dose-independente, provando que qualquer dose de quinolona causará ruptura de tendão"], correctIndex: 1, explanation: "O aluno deve ver que a eficácia (queda da carga bacteriana) é semelhante, mas as barras de Tendinite, Disbiose e QT se elevam significativamente com o Ciprofloxacino. Isso demonstra o conceito de 'dano colateral': usar um antibiótico de amplo espectro para infecção simples gera risco desnecessário e pressão seletiva para resistência.", reference: "Aula 12; FDA Black Box Warning 2018" },
-        { type: "mcq", question: "Mantenha Nitrofurantoína selecionada. Agora ative o toggle 'DRC' (Doença Renal Crônica) no grupo especial. Observe o que acontece com o gráfico de 'Concentração no Sítio-alvo' e com a linha de 'Carga Bacteriana'. A infecção deixa de ser erradicada. Qual mecanismo farmacocinético explica esse fracasso terapêutico?", context: "Instrução: compare Nitrofurantoína com e sem DRC ativada. Observe a concentração no sítio-alvo e a carga bacteriana.", options: ["O fígado metaboliza a Nitrofurantoína mais rapidamente na DRC", "A uremia destrói a parede celular da bactéria, impedindo a ação do antibiótico", "Com TFG reduzida, ocorre falha de filtração e secreção tubular — a Nitrofurantoína não atinge a concentração mínima inibitória (MIC) no lúmen vesical, acumulando-se no plasma sem eficácia local", "A DRC causa alcalinização severa da urina, inativando a Nitrofurantoína"], correctIndex: 2, explanation: "O aluno deve ver a curva 'Sítio-alvo' despencando ao ativar DRC. Sem filtração renal adequada, o fármaco não é excretado na urina e não atinge a MIC no local da infecção. A concentração plasmática pode até subir (acúmulo tóxico sem eficácia). Nitrofurantoína é contraindicada quando TFG < 30 mL/min.", reference: "Aula 13 – ITU em Grupos Especiais" },
-        { type: "mcq", question: "Selecione Cefalexina (um betalactâmico com t½ = 1h). Agora aumente o intervalo de administração para 24h. Observe a curva de Concentração (Cp) e a Carga Bacteriana ao longo de 7 dias. A carga bacteriana volta a crescer entre as doses. O que este padrão gráfico ensina sobre a farmacodinâmica dos betalactâmicos?", context: "Instrução: configure Cefalexina com intervalo de 24h e observe a Cp e a carga bacteriana. Note o recrescimento entre as doses.", options: ["São fármacos concentração-dependentes (Cmax/MIC), exigindo apenas um pico alto por dia", "São fármacos tempo-dependentes (T > MIC) — intervalos longos deixam a concentração abaixo da MIC por muito tempo, permitindo recrescimento bacteriano independentemente da altura do pico", "Possuem Efeito Pós-Antibiótico (EPA) extremamente prolongado que impede recrescimento", "Induzem resistência enzimática (beta-lactamases) nas primeiras 12 horas"], correctIndex: 1, explanation: "O aluno deve ver ondas de Cp com picos seguidos de longos vales abaixo da linha MIC. Na fenda entre os picos (quando Cp < MIC), a carga bacteriana volta a subir. Betalactâmicos são tempo-dependentes: a eficácia depende do tempo que a concentração permanece ACIMA da MIC (T > MIC > 40-60% do intervalo), não da altura do pico.", reference: "Aula 12; Craig WA. Clin Infect Dis 1998" },
-        { type: "mcq", question: "Selecione Fosfomicina (dose única de 3g). Observe o gráfico de Concentração no Sítio: um pico gigante inicial que decai lentamente ao longo de 48-72h, mantendo-se acima da linha MIC. A carga bacteriana é erradicada com uma ÚNICA dose. Qual característica farmacocinética justifica essa eficácia em dose única?", context: "Instrução: selecione Fosfomicina e observe o comportamento da curva no sítio-alvo (urina). Note que é dose única.", options: ["Ela se liga permanentemente ao urotélio, liberando fármaco por 30 dias", "A Fosfomicina altera o pH urinário para níveis letais à bactéria", "Após excreção renal, atinge concentrações urinárias extremamente altas que decaem lentamente, mantendo-se acima da MIC por 48-72h com uma única ingestão", "É um pró-fármaco que leva 7 dias para ser ativado pelo fígado"], correctIndex: 2, explanation: "O gráfico da Fosfomicina mostra um pico único no sítio-alvo (urina) que desce em uma rampa suave ao longo dos dias. A concentração urinária se mantém >128 µg/mL por 48-72h após dose única de 3g, muito acima da MIC da maioria das E. coli. Isso elimina a necessidade de doses repetidas e garante >90% de erradicação.", reference: "Aula 12; Falagas ME et al. Lancet Infect Dis 2010" },
-        { type: "mcq", question: "Imagine que Vanessa informa estar grávida de 12 semanas. Selecione SMX-TMP e ative o toggle 'Gestante'. Observe os avisos clínicos e a nova barra 'Teratogenicidade' no painel de Risco de EA. Do ponto de vista do mecanismo de ação, por que o SMX-TMP no 1º trimestre gera um alerta vermelho?", context: "Instrução: selecione SMX-TMP e ative Gestante. Observe os warnings e a barra de Teratogenicidade.", options: ["Porque inibe a síntese de parede celular do feto", "Porque as sulfonamidas causam contrações uterinas via ocitocina", "Porque o fármaco antagoniza o metabolismo do ácido fólico (inibindo a diidrofolato redutase), essencial para a síntese de DNA e fechamento do tubo neural do embrião", "Porque na gravidez a TFG cai pela metade, causando toxicidade materna"], correctIndex: 2, explanation: "O SMX-TMP é um antifolato duplo: o SMX inibe a di-hidropteroato sintase e o TMP inibe a diidrofolato redutase. No 1º trimestre, o ácido fólico é crítico para a síntese de DNA e o fechamento do tubo neural (dias 21-28). A deficiência relativa de folato causada pelo fármaco aumenta o risco de defeitos do tubo neural (espinha bífida, anencefalia). No 3º trimestre, desloca bilirrubina da albumina → risco de kernicterus neonatal.", reference: "Aula 13; NICE Antenatal Care Guidelines" },
+        {
+          type: "adjust",
+          context: "Onde fica cada coisa: o seletor 'Antibiótico' e os deslizadores 'Dose' e 'Intervalo' estão no card 'Prescrição' (coluna de controles). A linha vermelha de 'Carga bacteriana (log₁₀ UFC/mL) em 7 dias' mostra a infecção (faixa verde 'Erradicação' abaixo de 3). As barras GI, Tendinite, Nefro, Disbiose, Fotosens. e QT ficam em 'Risco de efeitos adversos (%)'. Ao trocar de fármaco, confira de novo Dose e Intervalo.",
+          question: "Vanessa (20 anos, sem comorbidades) tem disúria e polaciúria há 2 dias, com nitrito e esterase positivos. Um colega propõe ciprofloxacino: 'é mais potente e a paciente toma só duas vezes ao dia'.\n\nNo card 'Prescrição', teste Nitrofurantoína 100 mg a cada 6 h e depois Ciprofloxacino 500 mg a cada 12 h. Em cada teste, leia no gráfico de carga bacteriana se a infecção chega à faixa de erradicação e compare as barras Tendinite, Disbiose e QT. Discutam em grupo e deixem a Nitrofurantoína 100 mg a cada 6 h selecionada. O que os dois testes sustentam sobre a escolha?",
+          targetParams: {},
+          validator: (s) => {
+            if (s.drug !== "Nitrofurantoína" || s.dose !== 100 || s.interval !== 6) return { correct: false, feedback: "Deixe a Nitrofurantoína em 100 mg a cada 6 h selecionada (Dose 100 e Intervalo 6)." };
+            if (s.finalBacterialLoad >= 3) return { correct: false, feedback: "Com 100 mg a cada 6 h a carga deveria entrar na faixa de erradicação; confira Dose e Intervalo." };
+            return { correct: true, feedback: `Nitrofurantoína 100 mg a cada 6 h: carga ${s.finalBacterialLoad}, Tendinite ${sel(s, "Tendinite")}%, Disbiose ${sel(s, "Disbiose")}% e QT ${sel(s, "QT")}%.` };
+          },
+          options: [
+            "As duas erradicam, mas a ciprofloxacino tem espectro maior e acaba sendo a mais segura; os riscos de Tendinite (45%) e QT (22%) só pesam em idosos e em quem usa corticoide, e não nesta paciente.",
+            "As duas erradicam e os perfis de risco são parecidos, então a escolha depende só da posologia: duas tomadas por dia em vez de quatro favorecem a adesão e justificam preferir a ciprofloxacino.",
+            "As duas erradicam; a ciprofloxacino não traz ganho de eficácia e soma Tendinite (45%), Disbiose (52%) e QT (22%), por isso fica reservada para as infecções complicadas em que não há alternativa.",
+            "As duas erradicam, mas a nitrofurantoína tem risco maior em GI (45% contra 38%) e Nefro (22% contra 15%), então a ciprofloxacino é a opção mais segura e a nitrofurantoína fica de reserva.",
+          ],
+          correctIndex: 2,
+          explanation: "Nitrofurantoína 100 mg a cada 6 h: a carga entra na faixa de erradicação em cerca de 8 h; Tendinite 0%, Disbiose 15%, QT 0%. Ciprofloxacino 500 mg a cada 12 h também erradica (cerca de 15 h), mas com Tendinite 45%, Disbiose 52% e QT 22%. As duas curam; o que muda é o custo. GI (45% × 38%) e Nefro (22% × 15%) são maiores com a nitrofurantoína, mas são efeitos leves e transitórios em 5 dias, e não equivalem a tendinopatia, QT longo e seleção de resistência. Fluoroquinolona fica reservada para ITU complicada e pielonefrite (Caso 2); gastá-la na cistite queima uma opção que o paciente complicado vai precisar.",
+          reference: "Gupta K et al. Clin Infect Dis 2011;52:e103-e120 (IDSA/ESCMID); FDA Drug Safety Communication, 2016 (fluoroquinolonas em infecções não complicadas)",
+        },
+        {
+          type: "adjust",
+          context: "Onde fica cada coisa: o card 'Cobertura do agente (antibiograma)', logo acima do 'Painel clínico', diz se o antibiótico age sobre o agente do caso. No gráfico de carga bacteriana, passe o mouse sobre a linha para ler a hora em que ela cruza a faixa verde (abaixo de 3). O seletor 'Antibiótico' e os deslizadores 'Dose' e 'Intervalo' estão em 'Prescrição'.",
+          question: "Um residente quer amoxicilina na cistite de Vanessa: 'é barata, segura e eu uso em tudo'. Na região, a resistência da E. coli à amoxicilina é alta.\n\nNo card 'Prescrição', selecione Amoxicilina 500 mg a cada 8 h e leia o card de cobertura. No gráfico de carga bacteriana, anote a hora em que a linha cruza a faixa de erradicação. Depois selecione Nitrofurantoína 100 mg a cada 6 h e repita a leitura. Discutam em grupo e deixem a Amoxicilina 500 mg a cada 8 h selecionada. O que a diferença sustenta?",
+          targetParams: {},
+          validator: (s) => {
+            if (s.drug !== "Amoxicilina" || s.dose !== 500 || s.interval !== 8) return { correct: false, feedback: "Deixe a Amoxicilina em 500 mg a cada 8 h selecionada." };
+            return s.cobertura === "parcial"
+              ? { correct: true, feedback: "Amoxicilina com cobertura parcial: a carga só cruza a faixa de erradicação em cerca de 74 h (nitrofurantoína: cerca de 8 h)." }
+              : { correct: false, feedback: "O card de cobertura deveria marcar cobertura parcial para a amoxicilina neste caso." };
+          },
+          options: [
+            "A cobertura parcial deixa a erradicação para cerca de 74 h, contra cerca de 8 h da nitrofurantoína; com 3 dias de sintomas e mais seleção de resistência, a amoxicilina não deve ser a escolha empírica aqui.",
+            "A cobertura parcial só atrasa a erradicação (cerca de 74 h, contra 8 h da nitrofurantoína); como a carga acaba em zero em 7 dias, a amoxicilina é equivalente e a escolha se faz por custo e tolerância.",
+            "A cobertura parcial se corrige com a dose: ao subir de 500 para 1000 mg a cada 8 h a erradicação passa a cerca de 8 h, igual à da nitrofurantoína, e a amoxicilina vira uma boa escolha empírica.",
+            "A demora de 74 h vem do espectro estreito da amoxicilina (40%), e não da resistência; trocar por cefalexina (espectro 45%) resolveria, e o gráfico mostra essa troca erradicando em cerca de 14 h.",
+          ],
+          correctIndex: 0,
+          explanation: "O card marca cobertura parcial (a E. coli local é frequentemente resistente à amoxicilina): a morte bacteriana cai a 40%. Amoxicilina 500 mg a cada 8 h cruza a faixa de erradicação só em cerca de 74 h (3 dias); a nitrofurantoína, em cerca de 8 h. Dobrar a dose para 1000 mg encurta para cerca de 38 h, ainda 5 vezes mais lento. A cefalexina erradica em 14 h por ter cobertura adequada, e não por ter espectro 5 pontos maior. Na cistite, o objetivo é aliviar sintomas em poucos dias; atrasar 3 dias e expor a flora a mais um antibiótico é perder nos dois lados. A escolha empírica segue a resistência local, e não o hábito.",
+          reference: "Gupta K et al. Clin Infect Dis 2011;52:e103-e120 (IDSA/ESCMID); Aula 12 – Tratando a ITU",
+        },
+        {
+          type: "adjust",
+          context: "Onde fica cada coisa: as chaves de 'Grupo especial do paciente' ficam no fim do card 'Prescrição'; ative 'DRC' para simular filtração glomerular reduzida. A linha 'Sítio-alvo' do gráfico 'Concentração no sítio' é a concentração na urina (a tracejada é a MIC). A barra Nefro está em 'Risco de efeitos adversos (%)'.",
+          question: "Para o ensino, imaginem agora uma paciente como Vanessa, mas com doença renal crônica (TFG reduzida) e a mesma cistite.\n\nEm 'Grupo especial do paciente', ative 'DRC'. No card 'Prescrição', teste Nitrofurantoína 100 mg a cada 6 h e depois Fosfomicina 3000 mg (dose única); em cada teste, leia o pico da linha 'Sítio-alvo', a hora em que a carga cruza a faixa de erradicação e a barra Nefro. Discutam em grupo e deixem a Fosfomicina selecionada, com DRC ativada. Por que os dois fármacos se comportam de modo diferente?",
+          targetParams: {},
+          validator: (s) => {
+            if (!s.specialGroups?.drc) return { correct: false, feedback: "Ative a chave 'DRC' em 'Grupo especial do paciente'." };
+            if (s.drug !== "Fosfomicina") return { correct: false, feedback: "Deixe a Fosfomicina selecionada, com DRC ativada." };
+            return s.finalBacterialLoad < 3
+              ? { correct: true, feedback: `Fosfomicina com DRC: carga ${s.finalBacterialLoad}, Nefro ${sel(s, "Nefro")}%. A nitrofurantoína com DRC cruza a faixa de erradicação só em cerca de 153 h e a Nefro sobe a 56%.` }
+              : { correct: false, feedback: "Com a Fosfomicina em dose única a carga deveria entrar na faixa de erradicação; confira a Dose (3000 mg)." };
+          },
+          options: [
+            "Na DRC o fígado metaboliza a nitrofurantoína mais rápido e o pico urinário cai; a fosfomicina não depende do fígado, e por isso a carga chega à erradicação em cerca de 16 h, com Nefro de 13%.",
+            "Na DRC a uremia inativa a nitrofurantoína dentro da urina e a Nefro sobe a 56%; a fosfomicina resiste à uremia, e por isso a carga chega à erradicação em cerca de 16 h, com pico de 136.",
+            "Na DRC as duas perdem concentração urinária pela menor filtração, mas a fosfomicina compensa com a dose maior (3000 mg); a Nefro sobe nas duas (56% e 13%), o que não muda a escolha entre elas.",
+            "Com a TFG reduzida a nitrofurantoína chega pouco à urina (pico de 55, contra 370 sem DRC) e a Nefro sobe a 56%; a fosfomicina mantém o pico urinário (136) e erradica a carga em cerca de 16 h.",
+          ],
+          correctIndex: 3,
+          explanation: "A nitrofurantoína só age se for filtrada e concentrada na urina. Com DRC o simulador reduz esse fator a 15%: o pico urinário cai de 370 (função normal) para 55, a carga só cruza a faixa de erradicação em cerca de 153 h (6 dias) e a barra Nefro sobe de 22% para 56%. A fosfomicina é marcada como segura na DRC: o pico urinário permanece em 136 (MIC 25), a carga erradica em cerca de 16 h e a Nefro vai a 13%. Na prática, nitrofurantoína fica contraindicada com TFG < 30 mL/min (critérios de Beers: < 30), e a fosfomicina é uma das alternativas de dose única. Desliguem a chave 'DRC' antes do próximo desafio.",
+          reference: "Gupta K et al. Clin Infect Dis 2011;52:e103-e120; American Geriatrics Society Beers Criteria 2023",
+        },
+        {
+          type: "adjust",
+          context: "Onde fica cada coisa: o deslizador 'Intervalo' (horas entre doses) fica logo abaixo de 'Dose' no card 'Prescrição'; ao trocar de fármaco, ele volta para dentro dos limites do novo fármaco, então escolha o fármaco antes do intervalo. No gráfico 'Concentração no sítio', a linha 'Sítio-alvo' é a concentração na urina e a tracejada é a MIC: a carga bacteriana só cai enquanto a curva está acima dela. Deixe 'DRC' desligada.",
+          question: "O residente quer simplificar: 'cefalexina uma vez ao dia, a paciente não esquece'. A cefalexina é um β-lactâmico com t½ de 1 h.\n\nNo card 'Prescrição', selecione Cefalexina 500 mg e teste o intervalo de 6 h e o de 24 h; em cada um, leia quanto tempo a linha 'Sítio-alvo' fica acima da MIC e o que a carga bacteriana faz. Teste também Cefalexina 1000 mg a cada 24 h. Discutam em grupo e deixem a Cefalexina 500 mg a cada 6 h selecionada, com DRC desligada. O que o resultado ensina sobre este antibiótico?",
+          targetParams: {},
+          validator: (s) => {
+            if (s.specialGroups?.drc) return { correct: false, feedback: "Desligue a chave 'DRC' (ela ficou ativada do desafio anterior)." };
+            if (s.drug !== "Cefalexina") return { correct: false, feedback: "Deixe a Cefalexina selecionada." };
+            if (s.interval > 8) return { correct: false, feedback: "Deixe o intervalo em 6 h: com 24 h a carga não chega à faixa de erradicação." };
+            return s.finalBacterialLoad < 3
+              ? { correct: true, feedback: `Cefalexina ${s.dose} mg a cada ${s.interval} h: carga ${s.finalBacterialLoad}. Com 500 mg a cada 24 h a carga oscila entre 5 e 6; com 1000 mg, entre 3,5 e 5,7.` }
+              : { correct: false, feedback: "Com intervalo curto a carga deveria entrar na faixa de erradicação; confira a Dose (500 mg)." };
+          },
+          options: [
+            "É concentração-dependente: o que mata é o pico, e a falha com 24 h se corrige com dose maior; 1000 mg a cada 24 h, com pico de 176 contra 88, é o regime que o grupo deve adotar.",
+            "É tempo-dependente: o que mata é o tempo acima da MIC; com 24 h a curva fica abaixo dela por boa parte do dia e a carga volta a subir, e dobrar a dose (pico 176 contra 88) muda pouco.",
+            "A falha com 24 h vem do pico baixo, e não do tempo: a cefalexina precisa de 1000 mg para ter pico acima da MIC, e 500 mg a cada 6 h só funciona porque soma quatro picos de 88 até 176.",
+            "A falha com 24 h indica resistência da E. coli, e não farmacocinética: o card de cobertura mostra cobertura parcial, e por isso a carga não cai; a cada 6 h só funcionaria por acúmulo de dose.",
+          ],
+          correctIndex: 1,
+          explanation: "Cefalexina 500 mg a cada 6 h: a curva do sítio fica sempre acima da MIC (14) e a carga cruza a faixa de erradicação em cerca de 14 h. Com 500 mg a cada 24 h a curva fica acima da MIC cerca de 9 h por dia e a carga oscila entre 5 e 6, sem chegar a erradicar. Com 1000 mg a cada 24 h o pico dobra (176 contra 88) e a curva fica acima da MIC cerca de 11 h por dia: a carga ainda oscila entre 3,5 e 5,7. Dobrar o pico compra poucas horas; o parâmetro que mede o β-lactâmico é o tempo acima da MIC (T > MIC), e o ajuste é encurtar o intervalo. O card de cobertura marca adequada, descartando resistência.",
+          reference: "Craig WA. Clin Infect Dis 1998;26:1-10 (farmacodinâmica); Aula 12 – Tratando a ITU",
+        },
+        {
+          type: "adjust",
+          context: "Onde fica cada coisa: no card 'Prescrição', selecione o fármaco e use 'Dose' e 'Intervalo'; a fosfomicina tem dose única (3000 mg). No gráfico 'Concentração no sítio', a linha 'Sítio-alvo' é a concentração na urina e a tracejada é a MIC. No gráfico de carga bacteriana, passe o mouse sobre a linha para ler a hora em que cruza a faixa verde. Deixe 'DRC' desligada.",
+          question: "Vanessa mora longe, trabalha em turnos e diz: 'não consigo tomar remédio de 6 em 6 horas'. O grupo precisa de uma opção com poucas tomadas.\n\nNo card 'Prescrição', selecione Nitrofurantoína 100 mg e coloque o Intervalo em 24 h: veja a carga bacteriana. Depois selecione Fosfomicina 3000 mg e veja a linha 'Sítio-alvo' e a hora em que a carga cruza a faixa de erradicação. Discutam em grupo e deixem a Fosfomicina selecionada. Por que uma única tomada de um fármaco funciona e uma tomada diária do outro, não?",
+          targetParams: {},
+          validator: (s) => {
+            if (s.specialGroups?.drc) return { correct: false, feedback: "Desligue a chave 'DRC' (ela ficou ativada de um desafio anterior)." };
+            if (s.drug !== "Fosfomicina") return { correct: false, feedback: "Deixe a Fosfomicina selecionada (3000 mg, dose única)." };
+            return s.finalBacterialLoad < 3
+              ? { correct: true, feedback: "Fosfomicina em dose única: pico urinário 136, acima da MIC (25) por cerca de 96 h, e a carga cruza a faixa de erradicação em cerca de 17 h." }
+              : { correct: false, feedback: "A Fosfomicina deveria erradicar a carga; confira se a Dose está em 3000 mg." };
+          },
+          options: [
+            "O que decide é o pico urinário: o da fosfomicina é o maior da lista, e por isso uma dose basta; a nitrofurantoína a cada 24 h tem pico menor e não alcança a MIC, então a carga fica entre 4 e 6 ao longo da semana.",
+            "A fosfomicina age por acúmulo no parênquima renal, que a mantém ativa por 4 dias; a nitrofurantoína não acumula, e a concentração fica acima da MIC por cerca de 10 h por dia, com carga entre 4 e 6.",
+            "A fosfomicina (t½ urinária de cerca de 36 h) fica acima da MIC por cerca de 4 dias com uma dose e erradica em cerca de 17 h; a nitrofurantoína passa da MIC por cerca de 10 h por dia, e a carga volta a subir.",
+            "A fosfomicina erradica por ter ação bactericida maior (espectro de 40%, contra 30% da nitrofurantoína); com intervalo de 24 h a nitrofurantoína falha por espectro menor, e o intervalo não teria papel na diferença observada no gráfico.",
+          ],
+          correctIndex: 2,
+          explanation: "Nitrofurantoína 100 mg a cada 24 h: o pico urinário é alto (312, MIC 20), mas a concentração cai em poucas horas (t½ urinária curta) e fica acima da MIC só cerca de 10 h por dia; a carga oscila entre 4,1 e 6, sem sustentar a faixa de erradicação. A fosfomicina tem eliminação urinária lenta: com 3000 mg o pico é 136 e a concentração fica acima da MIC (25) por cerca de 96 h; a carga cruza a faixa de erradicação em cerca de 17 h. O pico maior da nitrofurantoína (312 contra 136) não ajuda, porque o que sustenta o efeito é o tempo acima da MIC. Com a nitrofurantoína a 100 mg a cada 6 h o problema desaparece (Desafio 1), então a adesão é um fator real na escolha entre as duas.",
+          reference: "Gupta K et al. Clin Infect Dis 2011;52:e103-e120; Aula 12 – Tratando a ITU",
+        },
+        {
+          type: "adjust",
+          context: "Onde fica cada coisa: tudo se testa no card 'Prescrição': 'Antibiótico', 'Dose' e 'Intervalo'. A carga está em 'Carga bacteriana (log₁₀ UFC/mL) em 7 dias' (faixa verde abaixo de 3). Deixe 'DRC' desligada.",
+          question: "Revisão de prescrição. A equipe registrou para Vanessa: 'Nitrofurantoína 100 mg, uma tomada ao dia, por 5 dias; urocultura de controle ao fim do tratamento'. Um colega diz que 'uma tomada por dia melhora a adesão e o resto está certo'.\n\nNo card 'Prescrição', teste a prescrição registrada (Nitrofurantoína 100 mg a cada 24 h) e depois a alternativa com intervalo de 6 h, lendo a carga bacteriana. Discutam em grupo e deixem selecionado o esquema que o grupo defende. Qual é a prescrição revisada?",
+          targetParams: {},
+          validator: (s) => {
+            if (s.specialGroups?.drc) return { correct: false, feedback: "Desligue a chave 'DRC' (ela ficou ativada de um desafio anterior)." };
+            if (s.drug !== "Nitrofurantoína" || s.dose !== 100) return { correct: false, feedback: "Deixe a Nitrofurantoína em 100 mg selecionada." };
+            if (s.interval > 8) return { correct: false, feedback: "Com uma tomada por dia a carga oscila entre 4 e 6 e não erradica; deixe o intervalo em 6 h." };
+            return s.finalBacterialLoad < 3
+              ? { correct: true, feedback: `Nitrofurantoína 100 mg a cada ${s.interval} h: carga ${s.finalBacterialLoad}.` }
+              : { correct: false, feedback: "A carga deveria entrar na faixa de erradicação; confira a Dose e o Intervalo." };
+          },
+          options: [
+            "Nitrofurantoína 100 mg a cada 6 h. Duração de 5 dias. Urocultura de controle só se os sintomas persistirem.",
+            "Nitrofurantoína 100 mg a cada 24 h. Duração de 5 dias. Urocultura de controle só se os sintomas persistirem.",
+            "Nitrofurantoína 100 mg a cada 6 h. Duração de 14 dias. Urocultura de controle só se os sintomas persistirem.",
+            "Nitrofurantoína 100 mg a cada 6 h. Duração de 5 dias. Urocultura de controle sistemática ao fim do tratamento.",
+          ],
+          correctIndex: 0,
+          explanation: "A prescrição original erra no intervalo: nitrofurantoína a cada 24 h deixa a carga oscilando entre 4,1 e 6 (a concentração urinária passa da MIC só cerca de 10 h por dia); a cada 6 h a carga entra na faixa de erradicação em cerca de 8 h. Duração: 5 dias bastam na cistite não-complicada (14 dias só somam GI e risco pulmonar/hepático da nitrofurantoína, sem benefício). Urocultura de controle em mulher assintomática depois do tratamento não muda conduta e só dispara tratamento de bacteriúria assintomática; ela fica para persistência ou recorrência dos sintomas.",
+          reference: "Gupta K et al. Clin Infect Dis 2011;52:e103-e120; Nicolle LE et al. Clin Infect Dis 2019;68:e83-e110",
+        },
       ],
     },
     // ══════════════════════════════════════════════════════════════════════════
@@ -2571,29 +2713,261 @@ export function getInfeccoesAntibioticosChallenges(caseIndex?: number): Challeng
     // ══════════════════════════════════════════════════════════════════════════
     1: {
       title: "Desafio: Pielonefrite ESBL — Escalonamento",
-      description: "Interprete gráficos de PK/PD, carga bacteriana e perfis de EA para tomar decisões sobre escalonamento e step-down de antibióticos.",
+      description: "Interprete cobertura, concentração no sítio e carga bacteriana para escalonar o tratamento de uma pielonefrite por E. coli ESBL.",
       challenges: [
-        { type: "mcq", question: "Configure Ciprofloxacino 500mg, intervalo 12h. Observe a carga bacteriana ao longo de 7 dias. Neste caso de ESBL, a bactéria é resistente ao ciprofloxacino — a carga bacteriana NÃO cai adequadamente (estagna ou cai muito pouco). Qual conceito clínico este gráfico demonstra?", context: "Instrução: configure Ciprofloxacino na pielonefrite ESBL e observe que a carga bacteriana praticamente não reduz.", options: ["A dose está baixa demais — basta aumentar para 750mg", "O gráfico demonstra falha terapêutica empírica: a bactéria é resistente ao antibiótico escolhido, independentemente da concentração atingida — o antibiograma mostra resistência, exigindo escalonamento para outro agente", "O Ciprofloxacino não atinge concentração urinária adequada", "A pielonefrite nunca responde a fluoroquinolonas"], correctIndex: 1, explanation: "O aluno deve observar que mesmo com Cp acima da MIC teórica, a carga bacteriana não responde adequadamente. Isso simula a resistência bacteriana: na ESBL, mecanismos enzimáticos (beta-lactamases de espectro estendido) e mutações em DNA girase conferem resistência a múltiplas classes. O antibiograma é indispensável para guiar a terapia.", reference: "Aula 12 – Tratando a ITU; Aula 13 – ITU ESBL" },
-        { type: "mcq", question: "Troque para Ceftriaxona 1000mg EV, intervalo 24h. Observe a curva Cp: a via EV gera biodisponibilidade de 100% com pico rápido. A t½ de 8h mantém a concentração acima da MIC por grande parte do intervalo. A carga bacteriana agora cai consistentemente. Por que a Ceftriaxona funciona com intervalo de 24h sendo um betalactâmico tempo-dependente?", context: "Instrução: configure Ceftriaxona EV 24/24h e observe a Cp e a carga bacteriana. Compare com a Cefalexina 24/24h do caso anterior.", options: ["Porque a Ceftriaxona é concentração-dependente, diferente de outros betalactâmicos", "Porque com t½ = 8h, a Ceftriaxona mantém concentrações acima da MIC por ~60-70% do intervalo de 24h, atendendo ao critério T > MIC necessário para betalactâmicos — a Cefalexina (t½ = 1h) só mantém T > MIC por ~15% do intervalo de 24h", "Porque a via EV elimina a necessidade de T > MIC", "Porque a Ceftriaxona não é um betalactâmico — é um glicopeptídeo"], correctIndex: 1, explanation: "O aluno deve comparar: Cefalexina t½ = 1h com 24h de intervalo → T > MIC ≈ 15% (insuficiente); Ceftriaxona t½ = 8h com 24h de intervalo → T > MIC ≈ 65% (adequado). Ambos são betalactâmicos tempo-dependentes, mas a t½ longa da Ceftriaxona permite intervalos maiores sem comprometer a eficácia.", reference: "Craig WA. Clin Infect Dis 1998; Aula 12" },
-        { type: "mcq", question: "Compare Ceftriaxona (cefalosporina 3ª geração, espectro 75%) com Cefalexina (cefalosporina 1ª geração, espectro 45%). Observe as barras de EA, especialmente 'Disbiose'. A Ceftriaxona mostra disbiose significativamente maior. Qual é o trade-off clínico entre espectro amplo e dano colateral à microbiota?", context: "Instrução: compare barras de Disbiose entre Ceftriaxona e Cefalexina.", options: ["Espectro amplo não tem relação com disbiose", "Antibióticos de espectro amplo como a Ceftriaxona destroem mais bactérias comensais intestinais (disbiose), aumentando o risco de infecção por C. difficile e seleção de resistência — o espectro mais estreito da Cefalexina causa menor dano colateral", "A Cefalexina é sempre superior à Ceftriaxona em qualquer cenário", "A disbiose é causada exclusivamente pela via de administração, não pelo espectro"], correctIndex: 1, explanation: "O aluno deve ver que a barra de Disbiose da Ceftriaxona (~30%) é 3× maior que a da Cefalexina (~10%). Antibióticos de amplo espectro eliminam mais bactérias comensais, abrindo nichos ecológicos para patógenos oportunistas (C. difficile, Candida). Este é o princípio do stewardship: usar o espectro mais estreito eficaz.", reference: "Aula 12; Paterson DL. Clin Infect Dis 2006" },
-        { type: "mcq", question: "Após 72h de Ceftriaxona EV, o paciente está afebril por 48h. Os sinais vitais mostram temperatura normal (36.8°C) e leucócitos normalizados. Qual é a conduta farmacológica recomendada neste momento?", context: "Instrução: observe os sinais vitais após 72h de Ceftriaxona EV — temperatura e leucócitos normalizaram.", options: ["Manter Ceftriaxona EV por mais 14 dias para garantir erradicação", "Realizar step-down: trocar a via EV para VO com antibiótico oral guiado pelo antibiograma, completando o tratamento ambulatorialmente — critério: afebril por 48h + tolerância oral", "Suspender o antibiótico imediatamente — se está afebril, a infecção acabou", "Trocar para fluoroquinolona oral independentemente do antibiograma"], correctIndex: 1, explanation: "O step-down (switch therapy) é uma estratégia-chave do stewardship: após melhora clínica (afebril 48h, VO tolerada, marcadores em queda), trocar EV → VO reduz custos, tempo de internação e risco de infecções de cateter. A escolha do antibiótico oral deve ser guiada pelo antibiograma da urocultura.", reference: "Aula 12; Mertz D et al. J Antimicrob Chemother 2009" },
-        { type: "mcq", question: "Ative a comorbidade 'DRC' e configure Ceftriaxona em dose máxima (2000mg). Observe a barra de 'Nefro' no painel de risco. Compare com a barra de Nefro da Nitrofurantoína nas mesmas condições. Qual antibiótico apresenta MENOR risco nefrotóxico neste paciente com DRC?", context: "Instrução: compare barras de Nefro entre Ceftriaxona e Nitrofurantoína com DRC ativada.", options: ["Ambos têm o mesmo risco renal", "A Ceftriaxona, apesar de dose mais alta, apresenta risco nefrotóxico menor que a Nitrofurantoína em DRC — a Ceftriaxona é excretada tanto por via renal quanto biliar, enquanto a Nitrofurantoína é contraindicada na DRC (TFG < 30) por acúmulo tóxico sem eficácia", "A Nitrofurantoína é mais segura na DRC por ser excretada pelo fígado", "O risco renal depende exclusivamente da via de administração"], correctIndex: 1, explanation: "O aluno deve ver que a barra Nefro da Ceftriaxona com DRC é moderada, enquanto a Nitrofurantoína mostra tanto risco Nefro alto quanto falha terapêutica (curva Sítio-alvo zerada). A Ceftriaxona tem dupla via de excreção (renal + biliar), sendo mais segura na DRC. A Nitrofurantoína depende 100% da filtração renal.", reference: "Aula 13; IDSA Guidelines" },
-        { type: "mcq", question: "Compare Ciprofloxacino (espectro 70%, t½ = 4h) com Ceftriaxona (espectro 75%, t½ = 8h) na pielonefrite. Embora ambos atinjam concentrações urinárias adequadas, o Ciprofloxacino mostra barras de Tendinite e QT significativamente maiores. Em um paciente idoso, qual risco é especialmente amplificado com fluoroquinolonas?", context: "Instrução: compare barras de EA entre Ciprofloxacino e Ceftriaxona. Ative 'Idoso' se necessário.", options: ["A Ceftriaxona tem maior risco de tendinite em idosos", "As fluoroquinolonas dobram o risco de tendinopatia/ruptura de tendão de Aquiles em idosos (>65 anos), especialmente em uso concomitante com corticoides — esta é a razão da restrição de uso (FDA Black Box Warning)", "O risco de tendinite é igual para todas as classes de antibióticos", "A idade não influencia o perfil de efeitos adversos dos antibióticos"], correctIndex: 1, explanation: "O aluno deve ver a barra de Tendinite do Ciprofloxacino dobrar ao ativar 'Idoso'. As fluoroquinolonas causam degeneração do colágeno tendinoso por inibição da topoisomerase tipo II em fibroblastos. Idosos (>65a), uso concomitante de corticoides e transplantados renais são grupos de risco aumentado. O FDA emitiu Black Box Warning em 2018.", reference: "Aula 12; FDA Black Box Warning 2018" },
+        {
+          type: "adjust",
+          context: "Onde fica cada coisa: o card 'Cobertura do agente (antibiograma)' fica acima do 'Painel clínico e monitoramento'. No gráfico 'Concentração no sítio', a linha 'Sítio-alvo' é a concentração no local da infecção e a tracejada é a MIC. A carga está em 'Carga bacteriana (log₁₀ UFC/mL) em 7 dias'. O seletor 'Antibiótico', 'Dose' e 'Intervalo' estão no card 'Prescrição'.",
+          question: "Marcos (35 anos, pielonefrite) segue febril após 48 h de ciprofloxacino, e a urocultura mostra E. coli ESBL resistente a ciprofloxacino, SMX-TMP e ceftriaxona. O residente sugere: 'aumenta a dose, passa a ceftriaxona para 2 g, o dobro do usual'.\n\nNo card 'Prescrição', teste Ciprofloxacino 500 mg a cada 12 h e depois Ceftriaxona 2000 mg a cada 24 h. Em cada teste, leia o card de cobertura, compare o pico da linha 'Sítio-alvo' com a MIC e veja a carga bacteriana. Discutam em grupo e deixem a Ceftriaxona 2000 mg selecionada. O que o resultado sustenta?",
+          targetParams: {},
+          validator: (s) => {
+            if (s.drug !== "Ceftriaxona" || s.dose !== 2000) return { correct: false, feedback: "Deixe a Ceftriaxona em 2000 mg selecionada." };
+            return s.cobertura === "inadequada"
+              ? { correct: true, feedback: `Ceftriaxona 2 g: cobertura inadequada, carga ${s.finalBacterialLoad}, Disbiose ${sel(s, "Disbiose")}% e Nefro ${sel(s, "Nefro")}%, sem nenhum ganho.` }
+              : { correct: false, feedback: "A ceftriaxona deveria aparecer sem atividade contra a ESBL neste caso." };
+          },
+          options: [
+            "A linha de MIC do gráfico vale para qualquer cepa; como o pico de 86 passa muito dela, a falha da ceftriaxona vem da absorção, e a carga em 7,5 se corrige trocando a via EV por IM.",
+            "A linha de MIC é a de uma cepa sensível; como a ESBL é resistente, o pico passa da linha (86, contra 6) e a carga fica em 7,5: dose maior só soma Disbiose (45%) e Nefro (15%), e o ajuste é trocar de classe.",
+            "A ESBL destrói a ceftriaxona antes do pico, mas doses altas saturam a enzima; o ajuste é aumentar a dose até a carga cair, monitorando Disbiose (45%) e Nefro (15%) como custo do escalonamento.",
+            "As duas falham por resistência, mas a da ceftriaxona é parcial: com 2 g a carga deveria cair devagar, e o ajuste é manter 2 g por 14 dias e reavaliar, aceitando Disbiose de 45% como custo.",
+          ],
+          correctIndex: 1,
+          explanation: "ESBL (β-lactamase de espectro estendido) hidrolisa penicilinas e cefalosporinas, inclusive a ceftriaxona, por isso o card marca falta de atividade. Ciprofloxacino 500 mg: pico 54 (MIC 8) e carga em 7,5; ceftriaxona 2 g: pico 86 (MIC 6) e a mesma carga de 7,5, com T 39,2 °C e PCR 166 no Painel clínico. A MIC desenhada no gráfico é a de uma cepa sensível; na cepa resistente o MIC real está acima do pico, e a concentração 'passar da linha' não significa efeito. Aumentar a dose só soma efeito adverso (Disbiose 30% → 45%, Nefro 10% → 15%). O antibiograma manda trocar de classe: carbapenêmico.",
+          reference: "Tamma PD et al. Clin Infect Dis 2022 (IDSA, guia de bactérias resistentes); Harris PNA et al. JAMA 2018;320:984-994 (MERINO)",
+        },
+        {
+          type: "adjust",
+          context: "Onde fica cada coisa: no card 'Prescrição', 'Antibiótico', 'Dose' e 'Intervalo'. O card 'Cobertura do agente (antibiograma)' fica acima do 'Painel clínico'. A linha 'Sítio-alvo' do gráfico 'Concentração no sítio' é a concentração no local da infecção (a tracejada é a MIC). A carga está no gráfico 'Carga bacteriana (log₁₀ UFC/mL) em 7 dias'.",
+          question: "A urocultura de Marcos também mostra sensibilidade à nitrofurantoína e à fosfomicina. Um colega propõe poupar o carbapenêmico: 'o antibiograma diz S, é só trocar para uma delas, por via oral'.\n\nNo card 'Prescrição', teste Nitrofurantoína 100 mg a cada 6 h e depois Fosfomicina 3000 mg: leia o card de cobertura, o pico da linha 'Sítio-alvo' contra a MIC e a carga. Teste também Ertapenem 1000 mg a cada 24 h. Discutam em grupo e deixem a Nitrofurantoína 100 mg a cada 6 h selecionada. O que o resultado sustenta?",
+          targetParams: {},
+          validator: (s) => {
+            if (s.drug !== "Nitrofurantoína" || s.dose !== 100 || s.interval !== 6) return { correct: false, feedback: "Deixe a Nitrofurantoína em 100 mg a cada 6 h selecionada." };
+            if (s.cobertura !== "adequada") return { correct: false, feedback: "A nitrofurantoína deveria aparecer com cobertura adequada (sensível no antibiograma) neste caso." };
+            return s.finalBacterialLoad >= 6.5
+              ? { correct: true, feedback: `Cobertura adequada, mas carga ${s.finalBacterialLoad}: a nitrofurantoína não chega ao parênquima renal (pico 37, contra 370 na cistite).` }
+              : { correct: false, feedback: "A carga deveria ficar sem queda na pielonefrite; confira o fármaco." };
+          },
+          options: [
+            "O pico de 37 da nitrofurantoína passa da MIC (20), então a falha vem do intervalo de 6 h, que deixa a concentração cair; a fosfomicina falha porque a dose única de 3000 mg é baixa para uma infecção febril.",
+            "A sensibilidade do antibiograma é suficiente para escolher o fármaco no sítio da infecção; a carga em 7,5 mostra que 7 dias de simulação são curtos, e o uso oral dos dois é aceitável para poupar o carbapenêmico.",
+            "A nitrofurantoína e a fosfomicina falham porque a ESBL as inativa durante o tratamento; o antibiograma deu S in vitro, e por isso a carga em 7,5 persiste, o que um carbapenêmico como o ertapenem resolve.",
+            "A sensibilidade in vitro não garante efeito no sítio: os dois se concentram na urina e na bexiga, mas no parênquima renal o pico cai (37 e 14, contra 370 e 136 na cistite) e a carga fica em 7,5.",
+          ],
+          correctIndex: 3,
+          explanation: "O card marca cobertura adequada para os dois: o antibiograma é sensível. Mesmo assim, na pielonefrite, o simulador reduz a concentração de nitrofurantoína e fosfomicina a 10% (eles se concentram na urina e na bexiga, e não alcançam o parênquima renal): nitrofurantoína 100 mg a cada 6 h chega a pico 37 (370 na cistite do Caso 1; MIC 20), fosfomicina a pico 14 (136 na cistite; MIC 25), e a carga fica em 7,5, com T 39,2 °C no painel. O ertapenem 1000 mg tem pico 38 (MIC 6) e cruza a faixa de erradicação em cerca de 39 h. Antibiograma diz se o fármaco mata a bactéria; só a farmacocinética diz se ele chega ao sítio. Fosfomicina oral e nitrofurantoína não são tratamento de pielonefrite.",
+          reference: "Gupta K et al. Clin Infect Dis 2011;52:e103-e120; Tamma PD et al. Clin Infect Dis 2022 (IDSA)",
+        },
+        {
+          type: "adjust",
+          context: "Onde fica cada coisa: no card 'Prescrição', 'Antibiótico', 'Dose' e 'Intervalo'. As barras de risco ficam em 'Risco de efeitos adversos (%)' (GI, Tendinite, Nefro, Disbiose, Fotosens., QT). O card 'Cobertura do agente (antibiograma)' e a carga bacteriana mostram se o fármaco funciona.",
+          question: "O residente de infectologia hesita: 'carbapenêmico destrói a flora; vamos evitar e ficar com a ciprofloxacino ou a ceftriaxona'. A preceptora lembra que 'espectro é um custo, mas só vale discutir custo de quem funciona'.\n\nNo card 'Prescrição', teste Ertapenem 1000 mg a cada 24 h, Ceftriaxona 1000 mg a cada 24 h e Ciprofloxacino 500 mg a cada 12 h. Em cada um, leia a barra Disbiose, o card de cobertura e a carga. Discutam em grupo e deixem o Ertapenem selecionado. Que leitura os números sustentam?",
+          targetParams: {},
+          validator: (s) => {
+            if (s.drug !== "Ertapenem") return { correct: false, feedback: "Deixe o Ertapenem selecionado." };
+            return s.cobertura === "adequada" && s.finalBacterialLoad < 3
+              ? { correct: true, feedback: `Ertapenem: cobertura adequada, carga ${s.finalBacterialLoad}, Disbiose ${sel(s, "Disbiose")}%.` }
+              : { correct: false, feedback: "O ertapenem deveria erradicar a carga neste caso; confira a Dose (1000 mg)." };
+          },
+          options: [
+            "O ertapenem tem Disbiose de 35%, contra 30% da ceftriaxona e 52% da ciprofloxacino; só o ertapenem erradica, e o custo ecológico é aceito aqui porque as alternativas têm Disbiose parecida e carga em 7,5.",
+            "O ertapenem tem Disbiose de 35%, a maior do grupo; a ciprofloxacino (52%) e a ceftriaxona (30%) são mais seguras, e como as três chegam a erradicar, a escolha deveria recair sobre a ceftriaxona.",
+            "O ertapenem tem Disbiose de 35%, contra 30% da ceftriaxona e 52% da ciprofloxacino; o custo ecológico é irrelevante em infecção grave, e por isso deve-se manter o ertapenem por 14 dias sem reavaliar.",
+            "O ertapenem tem Disbiose de 35%, contra 30% da ceftriaxona e 52% da ciprofloxacino; o custo é maior que o dos outros dois e só se justifica se o paciente tiver DRC, o que o simulador não aplica aqui.",
+          ],
+          correctIndex: 0,
+          explanation: "Disbiose: ertapenem 35%, ceftriaxona 30%, ciprofloxacino 52%. A ciprofloxacino e a ceftriaxona não têm atividade contra a ESBL deste caso (carga em 7,5 e T 39,2 °C), então o custo ecológico delas não compra nada; o ertapenem é o único que erradica (cerca de 39 h), com a mesma ordem de custo ecológico. Espectro é um custo a pagar quando há ganho: aqui há. O ertapenem não é 'o mais amplo possível': é o carbapenêmico de espectro mais estreito e o indicado na ESBL sem instabilidade grave. Desescalonar é obrigação quando houver cultura que permita (neste caso a cultura já mostra que não há alternativa oral ativa no parênquima).",
+          reference: "Harris PNA et al. JAMA 2018;320:984-994 (MERINO); Tamma PD et al. Clin Infect Dis 2022 (IDSA)",
+        },
+        {
+          type: "adjust",
+          context: "Onde fica cada coisa: a chave 'Hidratação (SRO/EV)' fica no card 'Prescrição', abaixo de 'Intervalo'. FC e Temperatura estão em 'Painel clínico e monitoramento' (valores no 7º dia); a carga está no gráfico 'Carga bacteriana (log₁₀ UFC/mL) em 7 dias'.",
+          question: "Marcos vomita desde ontem e não consegue hidratar-se por VO. A enfermagem pergunta se a hidratação endovenosa 'muda alguma coisa para a infecção'.\n\nNo card 'Prescrição', selecione Ertapenem 1000 mg a cada 24 h e compare a chave 'Hidratação (SRO/EV)' desligada e ligada, lendo FC e Temperatura no 'Painel clínico' e a hora em que a carga cruza a faixa de erradicação. Discutam em grupo e deixem a chave ligada. O que a hidratação muda, e o que ela não muda?",
+          targetParams: {},
+          validator: (s) => {
+            if (s.drug !== "Ertapenem") return { correct: false, feedback: "Deixe o Ertapenem selecionado." };
+            if (!s.hydration) return { correct: false, feedback: "Ligue a chave 'Hidratação (SRO/EV)'." };
+            return s.finalBacterialLoad < 3
+              ? { correct: true, feedback: `Com hidratação: FC ${s.vitals?.fc} e Temperatura ${s.vitals?.temp} °C; a carga é a mesma de antes (erradica em cerca de 39 h).` }
+              : { correct: false, feedback: "A carga deveria erradicar com o ertapenem; confira a Dose." };
+          },
+          options: [
+            "A hidratação acelera a erradicação: com a chave ligada a carga cruza a faixa verde antes de 39 h, porque a diurese maior melhora a concentração urinária do ertapenem e reduz o tempo de febre.",
+            "A hidratação não muda FC nem carga (FC 86 nos dois testes); ela só é necessária em quem não tolera VO, e como o ertapenem é EV, a chave fica redundante e pode ficar desligada no simulador.",
+            "A erradicação (cerca de 39 h) e a carga são as mesmas; a hidratação só baixa a FC (de 86 para 74) e a temperatura em 0,1 °C: dá suporte a quem vomita, mas não substitui o antibiótico ativo.",
+            "A hidratação baixa a FC (de 86 para 74) e por isso permite uma dose menor de ertapenem: com a chave ligada a carga também cairia com metade da dose, o que reduziria a Disbiose de 35% e o custo.",
+          ],
+          correctIndex: 2,
+          explanation: "Ertapenem 1000 mg a cada 24 h cruza a faixa de erradicação em cerca de 39 h nas duas condições; a carga e o PCR do 7º dia são idênticos. A chave de hidratação muda só o suporte: FC de 86 para 74 e temperatura de 36,5 para 36,4 °C. Na prática, o vômito com hipovolemia na pielonefrite pede reposição de volume para a perfusão renal e para a tolerância ao tratamento, mas o que trata a infecção é o antibiótico com cobertura (Desafios 1 a 3). A dose do ertapenem é fixa em 1000 mg: o simulador não permite reduzi-la, e reduzi-la não seria apoiado pelo gráfico.",
+          reference: "Gupta K et al. Clin Infect Dis 2011;52:e103-e120; Aula 13 – ITU em Grupos Especiais",
+        },
+        {
+          type: "mcq",
+          question: "Marcos recebe ertapenem 1000 mg a cada 24 h. O simulador mostra cobertura adequada, pico no sítio de 38 (MIC 6) e carga de 2,25 em 72 h (de 7 no início). Na prática, porém, ele segue com febre de 38,6 °C e dor lombar às 72 h.\n\nO residente propõe trocar o ertapenem por um antibiótico de espectro ainda maior 'porque não respondeu'. Qual é a conduta?",
+          options: [
+            "Trocar para o de espectro maior: sem melhora da febre em 72 h, o tratamento falhou, e o espectro amplo cobre bactérias que o antibiograma não detectou, o que dispensa novos exames e uma nova urocultura.",
+            "Manter o ertapenem e pedir imagem (ultrassom ou tomografia): febre persistente com cobertura adequada e carga caindo sugere obstrução ou abscesso, que um antibiótico de espectro maior não drena.",
+            "Suspender o ertapenem: febre às 72 h com carga já baixa indica febre não infecciosa, e o antibiótico adicional só soma Disbiose de 35% sem benefício, devendo-se observar apenas com antitérmicos.",
+            "Associar ciprofloxacino ao ertapenem: a associação de dois antibióticos compensa a falha de resposta em 72 h e reduz o tempo de febre, e o simulador não mostra efeito adverso importante na combinação.",
+          ],
+          correctIndex: 1,
+          explanation: "Cobertura adequada, pico acima da MIC e carga caindo (5,65 em 24 h; 4,01 em 48 h; 2,25 em 72 h): o antibiótico está funcionando in vitro e no sítio. Febre persistente e dor lombar às 72 h com tratamento adequado sugerem foco não drenado (obstrução litiásica, hidronefrose, abscesso renal ou perinefrético), que pede imagem e, se confirmado, drenagem. Espectro maior não resolve foco anatômico; a ciprofloxacino é resistente neste caso; e suspender seria abandonar um paciente com possível abscesso. O que o simulador não mostra (anatomia) é justamente o que a imagem enxerga.",
+          reference: "Gupta K et al. Clin Infect Dis 2011;52:e103-e120; Johnson JR, Russo TA. N Engl J Med 2018;378:48-59",
+        },
+        {
+          type: "adjust",
+          context: "Onde fica cada coisa: no card 'Prescrição', 'Antibiótico', 'Dose' e 'Intervalo'; o card 'Cobertura do agente (antibiograma)' e a carga bacteriana confirmam se o esquema funciona. Deixe 'Hidratação (SRO/EV)' como preferir.",
+          question: "Revisão de prescrição. A residente registra para Marcos: 'Ertapenem 1 g EV a cada 24 h. Step-down oral: ciprofloxacino. Duração: 3 dias. Reavaliação em 48 a 72 h.' A preceptora pede para revisar item por item.\n\nNo card 'Prescrição', teste o item 1 (Ertapenem 1000 mg a cada 24 h) e o item 2 (Ciprofloxacino 500 mg a cada 12 h), lendo a cobertura e a carga. Discutam em grupo e deixem o Ertapenem selecionado. Qual é a prescrição revisada?",
+          targetParams: {},
+          validator: (s) => {
+            if (s.drug !== "Ertapenem") return { correct: false, feedback: "Deixe o Ertapenem selecionado." };
+            return s.cobertura === "adequada" && s.finalBacterialLoad < 3
+              ? { correct: true, feedback: `Ertapenem: cobertura adequada e carga ${s.finalBacterialLoad}; a ciprofloxacino fica sem atividade (carga 7,5).` }
+              : { correct: false, feedback: "O ertapenem deveria erradicar a carga neste caso; confira a Dose (1000 mg)." };
+          },
+          options: [
+            "Ertapenem 1 g a cada 24 h. Sem step-down oral, pois nenhum oral ativo chega ao parênquima. Duração de 7 a 14 dias. Reavaliação em 48 a 72 h.",
+            "Ceftriaxona 2 g a cada 24 h. Sem step-down oral, pois nenhum oral ativo chega ao parênquima. Duração de 7 a 14 dias. Reavaliação em 48 a 72 h.",
+            "Ertapenem 1 g a cada 24 h. Step-down para nitrofurantoína, sensível no antibiograma. Duração de 7 a 14 dias. Reavaliação em 48 a 72 h.",
+            "Ertapenem 1 g a cada 24 h. Sem step-down oral, pois nenhum oral ativo chega ao parênquima. Duração de 3 dias. Reavaliação em 48 a 72 h.",
+          ],
+          correctIndex: 0,
+          explanation: "Item 1: ertapenem 1 g/24 h está certo (cobertura adequada, erradica em cerca de 39 h). Item 2: a ciprofloxacino é resistente neste caso (carga em 7,5 e T 39,2 °C), e a nitrofurantoína e a fosfomicina, apesar de sensíveis, não alcançam o parênquima (Desafio 2): não há step-down oral ativo e com boa penetração; completa-se o ertapenem (EV ou IM, inclusive ambulatorial). Item 3: pielonefrite pede 7 a 14 dias; 3 dias é duração de cistite. Item 4: reavaliar em 48 a 72 h está certo (e se persistir febre, imagem: Desafio 5). Na ESBL com resposta lenta a duração tende ao limite superior.",
+          reference: "Tamma PD et al. Clin Infect Dis 2022 (IDSA); Gupta K et al. Clin Infect Dis 2011;52:e103-e120",
+        },
       ],
     },
     // ══════════════════════════════════════════════════════════════════════════
-    // Caso 3: ITU na Gestação — Ana Luísa, 28a
+    // Caso 3: ITU na Gestação — Ana Luísa, 28a, 24 semanas
     // ══════════════════════════════════════════════════════════════════════════
     2: {
       title: "Desafio: ITU na Gestação — Antibióticos Seguros",
-      description: "Avalie a segurança de antibióticos na gestação. Use os toggles de grupo especial e observe warnings e barras de teratogenicidade.",
+      description: "Com a chave 'Gestante' já ligada, compare segurança fetal, posologia e seguimento em uma bacteriúria assintomática.",
       challenges: [
-        { type: "mcq", question: "Selecione Cefalexina e ative o toggle 'Gestante'. Observe: NÃO há avisos de segurança e NÃO aparece barra de 'Teratogenicidade'. Agora troque para SMX-TMP mantendo Gestante ativo. O que muda nos avisos e barras de risco?", context: "Instrução: compare Cefalexina vs SMX-TMP com toggle Gestante ativo. Observe warnings e painel de EA.", options: ["Ambos são igualmente seguros na gestação", "O SMX-TMP gera aviso de contraindicação na gestação e a barra 'Teratogenicidade' aparece com risco alto — como antifolato, interfere no fechamento do tubo neural no 1º trimestre e compete com bilirrubina no 3º trimestre", "O SMX-TMP é mais seguro que a Cefalexina na gestação", "Apenas o aviso aparece, sem impacto no painel de risco"], correctIndex: 1, explanation: "O aluno deve ver que ao trocar para SMX-TMP com Gestante ativo, surge um warning vermelho e uma barra 'Teratogenicidade' no painel de EA. A Cefalexina (betalactâmico, FDA Cat B) é segura. O SMX-TMP é contraindicado no 1º trimestre (antifolato → defeitos do tubo neural) e no 3º trimestre (deslocamento de bilirrubina → kernicterus neonatal).", reference: "Aula 13 – ITU em Grupos Especiais" },
-        { type: "mcq", question: "Selecione Ciprofloxacino com toggle 'Gestante' ativo. Observe o aviso de contraindicação e a barra de Teratogenicidade. Qual é o mecanismo pelo qual as fluoroquinolonas são contraindicadas na gestação?", context: "Instrução: configure Ciprofloxacino com Gestante ativada. Observe warnings e barras de EA.", options: ["As fluoroquinolonas causam hipoglicemia fetal grave", "As fluoroquinolonas inibem a síntese de DNA bacteriano via topoisomerase — em tecidos fetais em desenvolvimento (cartilagem), causam artropatia e lesão condral irreversível, documentada em modelos animais", "As fluoroquinolonas são seguras na gestação se usadas por menos de 3 dias", "O risco é apenas de aborto espontâneo, sem malformações"], correctIndex: 1, explanation: "O aluno deve ver o warning e a barra de Teratogenicidade. As fluoroquinolonas acumulam-se na cartilagem fetal em desenvolvimento, causando erosão e necrose condral (artropatia). Isso foi demonstrado em estudos com animais jovens. São contraindicadas em gestantes e em crianças/adolescentes.", reference: "Aula 13; Briggs Drugs in Pregnancy and Lactation" },
-        { type: "mcq", question: "Mantendo Gestante ativa, compare Nitrofurantoína e Cefalexina nas barras de EA. A Nitrofurantoína tem perfil de EA semelhante (sem aviso de teratogenicidade) durante o 2º trimestre. Porém, na CLÍNICA, há uma ressalva temporal importante para a Nitrofurantoína na gestação que o simulador não modela. Qual é essa ressalva e por quê?", context: "Instrução: compare os perfis de EA de Nitrofurantoína vs Cefalexina com Gestante ativa. Note que ambas são consideradas seguras pelo simulador no 2º trimestre — a ressalva é puramente temporal/clínica.", options: ["A Nitrofurantoína é contraindicada durante toda a gestação", "A Nitrofurantoína é segura até a 36ª semana — após isso, deve ser evitada pelo risco de anemia hemolítica neonatal (o neonato prematuro tem baixos estoques de glutationa eritrocitária)", "A Nitrofurantoína não tem restrições temporais na gestação", "A Cefalexina é contraindicada no 3º trimestre"], correctIndex: 1, explanation: "Embora ambas sejam seguras no 2º trimestre, a Nitrofurantoína deve ser evitada após 36 semanas (próximo ao parto). Neonatos prematuros têm deficiência fisiológica de glutationa nos eritrócitos, e a Nitrofurantoína, como agente oxidante, pode causar hemólise neonatal. A Cefalexina não tem essa restrição temporal.", reference: "Aula 13; NICE Antenatal Care" },
-        { type: "mcq", question: "Configure Cefalexina 500mg de 6/6h e inicie a simulação. Observe a carga bacteriana cair ao longo dos dias. Agora aumente o intervalo para 24h (mantendo 500mg) e simule de novo. O que acontece com a carga bacteriana entre as doses, e o que isso ensina sobre a posologia ideal na bacteriúria gestacional?", context: "Instrução: simule Cefalexina 500mg 6/6h vs 500mg 24/24h. Compare o gráfico de carga bacteriana e a curva Cp.", options: ["Não há diferença — qualquer intervalo funciona em betalactâmicos", "Com intervalo de 24h, a Cp fica abaixo da MIC durante a maior parte do dia e a carga bacteriana volta a crescer entre as doses; com 6/6h o tempo acima da MIC é suficiente para erradicar — betalactâmicos são tempo-dependentes (T > MIC), por isso o regime padrão na gestante é 500mg 6/6h por 7 dias", "O intervalo de 24h é melhor porque reduz exposição materna", "A carga bacteriana cai mais rápido com intervalos longos"], correctIndex: 1, explanation: "O aluno deve ver que com 6/6h a Cp se mantém acima da MIC por boa parte do tempo e a carga bacteriana cai consistentemente; com 24/24h, longos vales abaixo da MIC permitem recrescimento. Cefalexina (t½ = 1h) é tempo-dependente — exige administrações frequentes. Na bacteriúria gestacional, o regime padrão é 500mg 6/6h por 7 dias para garantir T > MIC adequado.", reference: "Aula 13; NICE Antenatal Care; Craig WA. CID 1998" },
-        { type: "mcq", question: "Compare Cefalexina (t½ = 1h, intervalo 6/6h) com Amoxicilina (t½ = 1h, intervalo 8/8h). Ambas são betalactâmicos seguros na gestação. Observe as curvas Cp de cada uma: ambas têm t½ curta e ondas semelhantes. Qual critério clínico diferencia a escolha entre as duas na gestante?", context: "Instrução: simule Cefalexina 6/6h e Amoxicilina 8/8h. Compare curvas Cp e perfis.", options: ["A escolha é aleatória — ambas são idênticas", "A Cefalexina tem espectro ligeiramente mais amplo para gram-negativos urinários e melhor cobertura contra E. coli; a Amoxicilina (8/8h) oferece regime mais simples mas pode ter maior resistência bacteriana local — a escolha deve considerar o perfil de sensibilidade local (antibiograma comunitário)", "A Amoxicilina é sempre superior por ter intervalo maior", "A Cefalexina é contraindicada na gestação após 20 semanas"], correctIndex: 1, explanation: "Ambas são betalactâmicos seguros com t½ semelhante. A diferenciação clínica depende do perfil de resistência local: em muitas regiões, E. coli tem >30% de resistência à amoxicilina, mas <10% à cefalexina. O regime de 8/8h da amoxicilina pode ser mais conveniente. A decisão ideal usa o antibiograma da urocultura.", reference: "Aula 13; Gupta K et al. CID 2011" },
-        { type: "mcq", question: "Configure Amoxicilina 250mg e observe a carga bacteriana — a redução é lenta. Agora aumente para 1000mg — a carga bacteriana cai mais rapidamente. A curva Cp é proporcionalmente mais alta. Na gestante com bacteriúria assintomática, qual é o regime posológico recomendado da amoxicilina?", context: "Instrução: compare Amoxicilina 250mg vs 1000mg. Observe a diferença na curva Cp e na velocidade de erradicação.", options: ["250mg uma vez ao dia por 3 dias", "500mg 8/8h por 7 dias — dose suficiente para T > MIC adequado sem exposição desnecessária; o aluno deve ver que a dose intermediária (500mg) mantém Cp acima da MIC por tempo adequado sem os picos excessivos da dose máxima", "1000mg 12/12h por 14 dias", "Dose única de 3g (como a fosfomicina)"], correctIndex: 1, explanation: "O aluno deve ver que 250mg gera Cp marginal (T > MIC insuficiente) enquanto 1000mg gera picos altos com margem de segurança excessiva. A dose de 500mg 8/8h × 7 dias é o regime padrão: mantém T > MIC adequado para betalactâmicos e curso de 7 dias garante erradicação na gestante (cursos de 3 dias têm maior recorrência na gestação).", reference: "Aula 13; NICE Antenatal Care" },
+        {
+          type: "adjust",
+          context: "Onde fica cada coisa: as chaves de 'Grupo especial do paciente' ficam no fim do card 'Prescrição' ('Gestante' já vem ligada neste caso). Os avisos vermelhos aparecem no topo da área central; a barra 'Teratogen.' surge em 'Risco de efeitos adversos (%)' quando o fármaco não é seguro na gestação. A carga bacteriana está no gráfico 'Carga bacteriana (log₁₀ UFC/mL) em 7 dias'.",
+          question: "Ana Luísa (24 semanas) tem bacteriúria assintomática por E. coli sensível a todos os fármacos testados. O grupo tem três propostas: cefalexina, SMX-TMP ('mais barato') e ciprofloxacino ('mais rápido').\n\nNo card 'Prescrição', teste Cefalexina 500 mg a cada 6 h, SMX-TMP 400 mg a cada 12 h e Ciprofloxacino 500 mg a cada 12 h, com 'Gestante' ligada. Em cada teste, leia a hora em que a carga cruza a faixa de erradicação, os avisos e a barra Teratogen. Discutam em grupo e deixem a Cefalexina 500 mg a cada 6 h selecionada. O que decide a escolha?",
+          targetParams: {},
+          validator: (s) => {
+            if (!s.specialGroups?.gestante) return { correct: false, feedback: "Ligue a chave 'Gestante' em 'Grupo especial do paciente'." };
+            if (s.drug !== "Cefalexina" || s.dose !== 500 || s.interval !== 6) return { correct: false, feedback: "Deixe a Cefalexina em 500 mg a cada 6 h selecionada." };
+            return s.warnings?.length === 0 && s.finalBacterialLoad < 3
+              ? { correct: true, feedback: "Cefalexina: sem avisos, sem barra Teratogen e carga na faixa de erradicação em cerca de 12 h." }
+              : { correct: false, feedback: "A cefalexina deveria erradicar sem avisos; confira Dose e Intervalo." };
+          },
+          options: [
+            "Os três erradicam (12, 25 e 13 h): a eficácia não decide; a barra Teratogen (95% e 100%) e os avisos separam os fármacos, e a cefalexina, sem aviso, é a escolha segura entre os testados.",
+            "Os três erradicam (12, 25 e 13 h), mas o Teratogen de 100% da ciprofloxacino é efeito só da dose: com 250 mg o risco cai a zero e ela, a mais rápida dos contraindicados, serviria.",
+            "Os três erradicam (12, 25 e 13 h) e a barra Teratogen indica só risco potencial: se a urocultura é sensível, o SMX-TMP, o mais barato e com menos tomadas, é aceitável no 2º trimestre.",
+            "Os três erradicam (12, 25 e 13 h), mas só o SMX-TMP tem Teratogen alto (95%); a ciprofloxacino aparece com 100% por efeito de dose, e a cefalexina, de t½ curta, é a menos adequada por exigir quatro tomadas.",
+          ],
+          correctIndex: 0,
+          explanation: "Cefalexina 500 mg a cada 6 h erradica em cerca de 12 h, sem aviso e sem barra Teratogen. SMX-TMP 400 mg a cada 12 h erradica em cerca de 25 h e gera aviso de contraindicação, com Teratogen 95%. Ciprofloxacino 500 mg a cada 12 h erradica em cerca de 13 h, com dois avisos e Teratogen 100%. A urocultura é sensível aos três: sem diferença de eficácia, a decisão é segurança fetal. SMX-TMP: antifolato no 1º trimestre (defeitos de tubo neural) e risco de kernicterus no 3º; fluoroquinolonas: artropatia no modelo animal e uso evitado na gestação. Na prática, a dose não corrige a contraindicação (Desafio 4).",
+          reference: "Nicolle LE et al. Clin Infect Dis 2019;68:e83-e110 (IDSA); ACOG Committee Opinion 717, 2017",
+        },
+        {
+          type: "adjust",
+          context: "Onde fica cada coisa: no card 'Prescrição', 'Antibiótico', 'Dose' e 'Intervalo'. A carga está em 'Carga bacteriana (log₁₀ UFC/mL) em 7 dias' (faixa verde 'Erradicação' abaixo de 3); passe o mouse sobre a linha para ler horas e valores. Ao trocar de fármaco, confira de novo Dose e Intervalo. Deixe 'Gestante' ligada.",
+          question: "A equipe do pré-natal escolhe amoxicilina por ser segura, mas debate o regime: 250 mg a cada 8 h ('dose menor, mais segura'), 500 mg a cada 12 h ('menos tomadas') ou 500 mg a cada 8 h.\n\nNo card 'Prescrição', selecione Amoxicilina e teste os três regimes, lendo a carga no último dia (oscilações incluídas) e a hora em que ela cruza a faixa de erradicação. Teste também 1000 mg a cada 8 h. Discutam em grupo e deixem selecionado o regime que o grupo defende. Qual é o regime mínimo eficaz?",
+          targetParams: {},
+          validator: (s) => {
+            if (s.drug !== "Amoxicilina") return { correct: false, feedback: "Selecione a Amoxicilina." };
+            if (s.dose < 500 || s.interval > 8) return { correct: false, feedback: "250 mg a cada 8 h não reduz a carga (5,5) e 500 mg a cada 12 h oscila entre 3,4 e 4,2; defenda 500 mg a cada 8 h." };
+            return s.finalBacterialLoad < 3
+              ? { correct: true, feedback: `Amoxicilina ${s.dose} mg a cada ${s.interval} h: carga ${s.finalBacterialLoad}; o regime de 500 mg a cada 8 h erradica em cerca de 25 h.` }
+              : { correct: false, feedback: "O regime deixado não erradica a carga; confira Dose e Intervalo." };
+          },
+          options: [
+            "250 mg a cada 8 h erradica em cerca de 3 dias com menos exposição; 500 mg a cada 8 h erradica em 25 h, mas dobra a dose sem ganho clínico, e 500 mg a cada 12 h fica em 4,2: o regime prudente é o de 250 mg.",
+            "500 mg a cada 12 h basta: a carga oscila entre 3,4 e 4,2 e entra na faixa de erradicação a partir do 3º dia, porque a t½ da amoxicilina compensa o intervalo maior, e a adesão melhora com duas tomadas.",
+            "500 mg a cada 8 h é o único regime testado que leva a carga à faixa de erradicação (cerca de 25 h); 250 mg a cada 8 h deixa a carga em 5,5 e 500 mg a cada 12 h oscila entre 3,4 e 4,2, sem T > MIC suficiente.",
+            "1000 mg a cada 8 h é o regime indicado: erradica em cerca de 13 h, quase o dobro de rapidez, e as barras de efeito adverso são as mesmas; na gestante, a rapidez reduz o risco de pielonefrite e justifica a dose.",
+          ],
+          correctIndex: 2,
+          explanation: "Amoxicilina 250 mg a cada 8 h: o pico no sítio é 23 (MIC 12), a curva passa pouco acima da MIC e a carga fica em 5,5, sem queda. 500 mg a cada 12 h: carga oscila entre 3,4 e 4,2 e não chega à faixa de erradicação (< 3). 500 mg a cada 8 h: pico 45, erradica em cerca de 25 h. 1000 mg a cada 8 h erradica em cerca de 13 h, mas as barras ficam iguais (GI 22%, Disbiose 22%) e não há ganho clínico em dobrar a dose: o objetivo é o regime mínimo eficaz (T > MIC), não o mais rápido. O que o simulador mostra aqui é o motivo: o tempo acima da MIC, e não o pico, decide o β-lactâmico.",
+          reference: "Nicolle LE et al. Clin Infect Dis 2019;68:e83-e110 (IDSA); Smaill FM, Vazquez JC. Cochrane Database Syst Rev 2019",
+        },
+        {
+          type: "adjust",
+          context: "Onde fica cada coisa: no card 'Prescrição', 'Antibiótico', 'Dose' e 'Intervalo'; 'Gestante' já vem ligada em 'Grupo especial do paciente'. Os avisos vermelhos ficam no topo da área central, e a barra 'Teratogen.' em 'Risco de efeitos adversos (%)'.",
+          question: "O grupo quer saber se a nitrofurantoína pode ser usada em Ana Luísa, pois ela é muito prescrita na gestação.\n\nNo card 'Prescrição', selecione Nitrofurantoína 100 mg a cada 6 h, com 'Gestante' ligada, e leia os avisos, a barra Teratogen, a barra GI e a hora de erradicação. Discutam em grupo e deixem a Nitrofurantoína 100 mg a cada 6 h selecionada. O simulador não modela a idade gestacional: o que ele mostra, e o que ele não mostra e muda a decisão?",
+          targetParams: {},
+          validator: (s) => {
+            if (!s.specialGroups?.gestante) return { correct: false, feedback: "Ligue a chave 'Gestante'." };
+            if (s.drug !== "Nitrofurantoína" || s.dose !== 100 || s.interval !== 6) return { correct: false, feedback: "Deixe a Nitrofurantoína em 100 mg a cada 6 h selecionada." };
+            return s.warnings?.length === 0 && s.finalBacterialLoad < 3
+              ? { correct: true, feedback: `Nitrofurantoína: sem avisos, sem Teratogen, carga ${s.finalBacterialLoad}, GI ${sel(s, "GI")}%.` }
+              : { correct: false, feedback: "A nitrofurantoína deveria erradicar sem avisos neste caso." };
+          },
+          options: [
+            "Ela é contraindicada na gestação: o simulador mostra GI de 45%, o maior dos fármacos testados, e esse efeito digestivo intenso basta para excluí-la da lista de opções seguras do pré-natal.",
+            "Pode ser usada sem restrição de idade gestacional: o simulador não exibe aviso nem Teratogen, e a ausência de alerta equivale a aprovação do 1º trimestre ao parto, sem ressalvas.",
+            "Só deve ser evitada com TFG reduzida; a idade gestacional não muda a decisão, pois o único risco fetal descrito na bula é o antifolato, que não é o mecanismo desse fármaco.",
+            "O simulador não mostra aviso nem Teratogen, mas não modela a idade gestacional: com 24 semanas é aceita, e deve ser evitada perto do termo e no parto por risco de hemólise neonatal.",
+          ],
+          correctIndex: 3,
+          explanation: "Nitrofurantoína 100 mg a cada 6 h erradica em cerca de 7 h, sem aviso e sem barra Teratogen, com GI de 45% (a maior dos fármacos testados, mas leve). O simulador classifica o fármaco como seguro, sem modelar a idade gestacional. Na prática: aceita no 2º trimestre; no 1º só se não houver alternativa adequada; evitada perto do termo e no trabalho de parto, pelo risco de anemia hemolítica neonatal (imaturidade enzimática do recém-nascido, sobretudo com deficiência de G6PD). A ausência de alerta no simulador não é aprovação irrestrita.",
+          reference: "Nicolle LE et al. Clin Infect Dis 2019;68:e83-e110 (IDSA); ACOG Committee Opinion 717, 2017",
+        },
+        {
+          type: "adjust",
+          context: "Onde fica cada coisa: no card 'Prescrição', 'Antibiótico' e 'Dose'. O aviso vermelho de contraindicação aparece no topo da área central; a barra 'Teratogen.' fica em 'Risco de efeitos adversos (%)'. Deixe 'Gestante' ligada.",
+          question: "Um residente propõe: 'se o SMX-TMP é arriscado, a gente usa a dose mínima e a gestação fica protegida'.\n\nNo card 'Prescrição', selecione SMX-TMP e teste 400 mg e 800 mg (a cada 12 h), lendo a barra Teratogen e o aviso. Teste também Ciprofloxacino 250 mg e 500 mg. Discutam em grupo e deixem SMX-TMP 400 mg selecionado. O que a redução de dose faz com o risco?",
+          targetParams: {},
+          validator: (s) => {
+            if (!s.specialGroups?.gestante) return { correct: false, feedback: "Ligue a chave 'Gestante'." };
+            if (s.drug !== "SMX-TMP" || s.dose !== 400) return { correct: false, feedback: "Deixe o SMX-TMP em 400 mg (a dose mínima) selecionado." };
+            return sel(s, "Teratogen.") >= 85
+              ? { correct: true, feedback: `SMX-TMP 400 mg: Teratogen ${sel(s, "Teratogen.")}% (800 mg: 100%), com aviso de contraindicação mantido.` }
+              : { correct: false, feedback: "A barra Teratogen deveria aparecer com a chave 'Gestante' ligada." };
+          },
+          options: [
+            "Reduzir a dose protege a gestação: Teratogen cai de 100% com 800 mg para 95% com 400 mg e continuaria caindo; com 400 mg o SMX-TMP erradica em 25 h e o risco passa a ser aceitável.",
+            "Reduzir a dose quase não muda o risco: Teratogen 95% com 400 mg e 100% com 800 mg (e 95% e 100% na ciprofloxacino); a contraindicação é da classe, e o ajuste é trocar de fármaco, e não de dose.",
+            "Reduzir a dose não muda o risco do SMX-TMP (95% e 100%), mas muda o da ciprofloxacino: com 250 mg o aviso desaparece, e ela fica utilizável no 2º trimestre, desde que a urocultura seja sensível.",
+            "O Teratogen de 95% a 100% reflete só o 1º trimestre; como Ana Luísa está com 24 semanas, o aviso não se aplica e as duas doses de SMX-TMP são seguras, desde que se suplemente ácido fólico.",
+          ],
+          correctIndex: 1,
+          explanation: "A barra Teratogen parte de 85% e sobe com a dose até o teto de 100%: SMX-TMP 400 mg = 95%, 800 mg = 100%; ciprofloxacino 250 mg = 95%, 500 mg = 100%. Mesmo na dose mínima o aviso de contraindicação continua. O motivo clínico é de classe: SMX-TMP é antifolato (1º trimestre) e desloca bilirrubina (3º trimestre); fluoroquinolona lesa cartilagem no modelo animal. Na prática, reduzir a dose compromete a eficácia sem tirar o risco: o ajuste certo é trocar de classe (cefalexina, amoxicilina, nitrofurantoína com ressalvas, fosfomicina).",
+          reference: "ACOG Committee Opinion 717, 2017; Nicolle LE et al. Clin Infect Dis 2019;68:e83-e110",
+        },
+        {
+          type: "mcq",
+          question: "Ana Luísa tem urocultura com E. coli > 100.000 UFC/mL, nitrito positivo e nenhum sintoma. Na discussão, um aluno pergunta: 'se ela não estivesse grávida, e fosse uma mulher de 28 anos saudável com a mesma urocultura e a mesma ausência de sintomas, o que mudaria?'",
+          options: [
+            "Trataria do mesmo jeito, com nitrofurantoína por 5 dias: urocultura com mais de 100.000 UFC/mL é critério suficiente para tratar, e a ausência de sintomas só reduziria a pressa.",
+            "Trataria apenas se houvesse leucócitos na urina: a piúria na urinálise indica infecção verdadeira e justifica o antibiótico, mesmo em mulher não grávida e sem sintomas urinários.",
+            "Não trataria: a bacteriúria assintomática em mulher não gestante não reduz complicações e só soma efeitos adversos e resistência; a gestação é uma das poucas exceções, ao lado da cirurgia urológica.",
+            "Trataria só se houvesse diabetes: a hiperglicemia aumenta o risco de pielonefrite, o que passa a justificar o antibiótico na bacteriúria assintomática da mulher não grávida e saudável.",
+          ],
+          correctIndex: 2,
+          explanation: "Bacteriúria assintomática: tratar na gestação (risco de pielonefrite e de parto prematuro) e antes de procedimentos urológicos invasivos com sangramento de mucosa. Em mulher não grávida, incluindo diabética, o tratamento não reduz complicações e aumenta efeitos adversos, infecção por C. difficile e resistência: a diretriz recomenda não rastrear nem tratar. Piúria não muda a recomendação. É o contraste com o Caso 1: lá, sintomas e urinálise definem cistite e tratam; aqui, só a gestação justifica tratar a mesma cultura.",
+          reference: "Nicolle LE et al. Clin Infect Dis 2019;68:e83-e110 (IDSA, bacteriúria assintomática)",
+        },
+        {
+          type: "adjust",
+          context: "Onde fica cada coisa: no card 'Prescrição', 'Antibiótico', 'Dose' e 'Intervalo'; 'Gestante' deve ficar ligada. A carga está em 'Carga bacteriana (log₁₀ UFC/mL) em 7 dias'; avisos e a barra 'Teratogen.' mostram a segurança do esquema.",
+          question: "Revisão de prescrição. O pré-natal registrou para Ana Luísa: 'Cefalexina 500 mg a cada 24 h por 7 dias; urocultura de controle 1 a 2 semanas após o fim.' A residente diz que 'uma tomada por dia melhora a adesão'.\n\nNo card 'Prescrição', teste a prescrição registrada (Cefalexina 500 mg a cada 24 h) e a alternativa com intervalo de 6 h, lendo a carga no último dia. Discutam em grupo e deixem selecionado o esquema que o grupo defende. Qual é a prescrição revisada?",
+          targetParams: {},
+          validator: (s) => {
+            if (!s.specialGroups?.gestante) return { correct: false, feedback: "Ligue a chave 'Gestante'." };
+            if (s.drug !== "Cefalexina") return { correct: false, feedback: "Deixe a Cefalexina selecionada." };
+            if (s.interval > 8) return { correct: false, feedback: "Com uma tomada por dia a carga oscila entre 4,5 e 5,5 e não erradica; deixe o intervalo em 6 h." };
+            return s.finalBacterialLoad < 3
+              ? { correct: true, feedback: `Cefalexina ${s.dose} mg a cada ${s.interval} h: carga ${s.finalBacterialLoad}, sem avisos.` }
+              : { correct: false, feedback: "O esquema deixado não erradica a carga; confira Dose e Intervalo." };
+          },
+          options: [
+            "Cefalexina 500 mg a cada 6 h. Duração de 7 dias. Urocultura de controle 1 a 2 semanas após o fim e rastreio periódico até o parto.",
+            "SMX-TMP 400 mg a cada 12 h. Duração de 7 dias. Urocultura de controle 1 a 2 semanas após o fim e rastreio periódico até o parto.",
+            "Cefalexina 500 mg a cada 24 h. Duração de 7 dias. Urocultura de controle 1 a 2 semanas após o fim e rastreio periódico até o parto.",
+            "Cefalexina 500 mg a cada 6 h. Duração de 7 dias. Sem urocultura de controle, pois a carga zero e a ausência de sintomas confirmam a cura.",
+          ],
+          correctIndex: 0,
+          explanation: "A prescrição original erra no intervalo: cefalexina 500 mg a cada 24 h deixa a carga oscilando entre 4,5 e 5,5 (a curva fica acima da MIC só cerca de 9 h por dia), sem erradicar; a cada 6 h a carga erradica em cerca de 12 h. SMX-TMP seria contraindicado (aviso e Teratogen 95%). Urocultura de controle 1 a 2 semanas após o tratamento e rastreio periódico até o parto fazem parte da conduta na gestante, porque a bacteriúria recorre com frequência e pode evoluir para pielonefrite; 'carga zero no simulador' não substitui a cultura.",
+          reference: "Nicolle LE et al. Clin Infect Dis 2019;68:e83-e110 (IDSA); ACOG Committee Opinion 717, 2017",
+        },
       ],
     },
     // ══════════════════════════════════════════════════════════════════════════
@@ -2601,14 +2975,136 @@ export function getInfeccoesAntibioticosChallenges(caseIndex?: number): Challeng
     // ══════════════════════════════════════════════════════════════════════════
     3: {
       title: "Desafio: Diarreia Aquosa vs Disenteria",
-      description: "Diferencie diarreia aquosa de disenteria usando o simulador. Avalie a indicação de antibióticos e compare perfis de concentração intestinal.",
+      description: "Use o interruptor 'Evolução' para comparar as duas fases do caso: sem agente bacteriano a tratar (aquosa) e com Shigella (disenteria).",
       challenges: [
-        { type: "mcq", question: "Selecione 'SRO (Soro de Reidratação)' como tratamento inicial. A carga bacteriana NÃO cai — isso é esperado. Porém, observe os sinais vitais: FC e temperatura se estabilizam com a hidratação. Por que a SRO é a base do tratamento da diarreia aquosa mesmo SEM reduzir a carga bacteriana?", context: "Instrução: configure SRO e ative a hidratação. Observe que a carga bacteriana não muda, mas os sinais vitais melhoram.", options: ["A SRO mata as bactérias lentamente por osmose", "A SRO explora o co-transporte Na⁺-glicose (SGLT1) no intestino delgado, que permanece funcional durante a diarreia, permitindo absorção de água e eletrólitos — o objetivo é corrigir a DESIDRATAÇÃO (causa de mortalidade), não a infecção, que é autolimitada na diarreia aquosa", "A SRO tem efeito bacteriostático indireto pelo pH", "A SRO é apenas um complemento — o antibiótico é sempre necessário"], correctIndex: 1, explanation: "O aluno deve ver que a carga bacteriana permanece estável, mas os sinais vitais (FC, temperatura) melhoram com SRO + hidratação. Na diarreia aquosa (viral ou toxigênica), a infecção é autolimitada (3-5 dias). A causa de mortalidade é a desidratação, não a infecção. A SRO reduziu a mortalidade por diarreia em >90% globalmente.", reference: "Aula 14; WHO ORS Guidelines 2005" },
-        { type: "mcq", question: "Agora troque a SRO por Ciprofloxacino 500mg 12/12h na diarreia aquosa (SEM sangue, SEM febre). A carga bacteriana cai, mas observe as barras de EA — Tendinite, Disbiose e QT se elevam. Qual é o problema clínico de usar antibiótico na diarreia aquosa não-complicada?", context: "Instrução: compare SRO vs Ciprofloxacino na diarreia aquosa. Observe que ambos 'resolvem' o caso, mas com perfis de risco diferentes.", options: ["O antibiótico acelera a cura e deve sempre ser prescrito", "Na diarreia aquosa não-complicada, o antibiótico não é indicado — a infecção é autolimitada; usar fluoroquinolona expõe o paciente a efeitos adversos desnecessários (tendinite, disbiose, QT), seleciona resistência bacteriana e aumenta risco de C. difficile iatrogênico", "O Ciprofloxacino é indicado em qualquer tipo de diarreia", "A SRO é contraindicada quando se usa antibiótico"], correctIndex: 1, explanation: "O aluno deve comparar: com SRO, os sinais vitais melhoram sem barras de EA. Com Ciprofloxacino, a carga bacteriana cai mas as barras de EA se acendem. O princípio: não prescrever antibiótico quando não há indicação. A diarreia aquosa sem sinais de alarme é autolimitada — antibiótico só na disenteria (sangue + febre + tenesmo).", reference: "Aula 14; WHO Guidelines" },
-        { type: "mcq", question: "Compare a concentração no sítio-alvo (intestino) de Azitromicina (conc. intestinal 80%) vs Nitrofurantoína (conc. intestinal 5%). O gráfico da Azitromicina mostra curva de Sítio-alvo alta, enquanto a Nitrofurantoína mal aparece no sítio intestinal. O que isso demonstra sobre a importância do compartimento-alvo?", context: "Instrução: simule Azitromicina e depois Nitrofurantoína para uma infecção intestinal. Compare as curvas de Sítio-alvo.", options: ["A concentração no sítio é irrelevante — só importa a dose", "A eficácia de um antibiótico depende de atingir concentração adequada no LOCAL da infecção — a Azitromicina tem alta concentração intestinal (sítio da diarreia), enquanto a Nitrofurantoína concentra-se na urina (sítio da ITU); usar o fármaco errado para o compartimento resulta em falha terapêutica", "A Nitrofurantoína funciona bem para diarreia em doses altas", "A concentração intestinal não importa para infecções entéricas"], correctIndex: 1, explanation: "O aluno deve visualizar que a curva Sítio-alvo da Azitromicina é muito alta no intestino, enquanto a da Nitrofurantoína é quase zerada. Cada antibiótico tem um 'endereço' farmacocinético: Nitrofurantoína → urina; Azitromicina → tecidos/intestino. Escolher o antibiótico errado para o compartimento resulta em concentração subterapêutica no local da infecção.", reference: "Aula 12; Rang & Dale — Distribuição tecidual" },
-        { type: "mcq", question: "Compare Azitromicina (t½ = 68h, dose única diária) com Metronidazol (t½ = 8h, 8/8h). Observe as curvas Cp: a Azitromicina mantém concentração estável por dias com uma única dose diária, enquanto o Metronidazol apresenta ondas frequentes. Qual vantagem PK/PD a Azitromicina oferece para tratamento da disenteria?", context: "Instrução: compare curvas Cp de Azitromicina 24/24h vs Metronidazol 8/8h.", options: ["O Metronidazol é sempre superior por ter mais doses diárias", "A t½ ultralonga da Azitromicina (68h) permite regime de dose única diária com concentrações sustentadas no tecido — isso melhora a adesão (3 doses totais vs 9 doses de Metronidazol em 3 dias) e mantém T > MIC prolongado sem grandes oscilações", "Ambos têm o mesmo perfil farmacocinético", "A Azitromicina é inferior porque tem menos picos"], correctIndex: 1, explanation: "O aluno deve ver que a curva da Azitromicina é uma rampa suave que desce lentamente (t½ = 68h), enquanto o Metronidazol oscila 3× ao dia. A Azitromicina também se acumula em macrófagos e tecidos, atingindo concentrações teciduais 10-100× superiores à plasmática. Para disenteria: 500mg/dia × 3 dias (3 doses) vs Metronidazol 500mg 8/8h × 7 dias (21 doses).", reference: "Aula 15; Craig WA. Diagn Microbiol Infect Dis 1996" },
-        { type: "mcq", question: "O caso evolui: após 2 dias, João retorna com fezes sanguinolentas, febre 38.5°C e tenesmo — agora é disenteria (invasão bacteriana). Compare os sinais vitais com e sem antibiótico. Qual antibiótico é mais indicado para disenteria por Shigella/Campylobacter?", context: "Instrução: considere a evolução clínica de diarreia aquosa → disenteria. Agora o antibiótico É indicado.", options: ["SRO continua sendo suficiente — a disenteria é autolimitada", "Azitromicina 500mg/dia × 3 dias ou Ciprofloxacino 500mg 12/12h × 3 dias — ambos cobrem Shigella e Campylobacter; a Azitromicina é preferida quando há resistência a fluoroquinolonas ou em crianças/gestantes", "Nitrofurantoína 100mg 6/6h", "Metronidazol isolado é suficiente para toda disenteria"], correctIndex: 1, explanation: "Na disenteria (diarreia invasiva com sangue + febre), antibiótico É indicado. Azitromicina é 1ª linha (dose única diária, cobre Shigella + Campylobacter, segura em crianças e gestantes). Ciprofloxacino é alternativa em adultos (cuidado com resistência crescente de Campylobacter). Metronidazol cobre anaeróbios/parasitas mas não Shigella.", reference: "Aula 15; WHO Guidelines for Dysentery" },
-        { type: "mcq", question: "Compare Doxiciclina e Azitromicina para diarreia do viajante. Observe as barras de EA: a Doxiciclina mostra barra 'Fotossensibilidade' alta (35%), enquanto a Azitromicina mostra barra 'QT' elevada (20%). Qual informação essencial deve ser dada ao paciente com cada prescrição?", context: "Instrução: compare barras de EA entre Doxiciclina e Azitromicina. Identifique os EA específicos de cada classe.", options: ["Os efeitos adversos são idênticos — não há orientação específica", "Doxiciclina: orientar evitar exposição solar intensa (fotossensibilidade dose-dependente por acúmulo na pele); Azitromicina: monitorar em pacientes com QT longo ou em uso de outros fármacos que prolongam QT — cada classe tem um perfil de EA que exige orientação específica", "Ambos causam fotossensibilidade na mesma intensidade", "Nenhum dos dois tem efeitos adversos clinicamente relevantes"], correctIndex: 1, explanation: "O aluno deve ver trade-offs: Doxiciclina (tetraciclina) → fotossensibilidade alta (erupção fototóxica com exposição UV); Azitromicina (macrolídeo) → prolongamento do QT (risco arritmogênico). As orientações são: Doxiciclina → usar protetor solar, evitar sol intenso; Azitromicina → cuidado em pacientes cardiopatas ou com polifarmácia (interações com QT).", reference: "Aula 15; Rang & Dale — Tetraciclinas e Macrolídeos" },
+        {
+          type: "adjust",
+          context: "Onde fica cada coisa: no card 'Prescrição', 'Antibiótico' (a SRO é a última opção), 'Dose', 'Intervalo' e, mais abaixo, o interruptor 'Evolução: dia 3 (2 dias depois)' (desligado nesta fase). O card 'Cobertura do agente (antibiograma)' diz se há agente bacteriano a tratar. FC e Temperatura estão em 'Painel clínico e monitoramento'; as barras Tendinite, Disbiose e QT, em 'Risco de efeitos adversos (%)'.",
+          question: "João (45 anos) voltou de viagem com diarreia aquosa há 3 dias (6 a 8 evacuações), sem sangue e sem febre; desidratação leve. O colega propõe ciprofloxacino 'para encurtar a diarreia do viajante'.\n\nCom 'Evolução: dia 3' desligado, selecione no card 'Prescrição' a SRO (Soro de Reidratação) e depois Ciprofloxacino 500 mg a cada 12 h. Em cada teste, leia o card de cobertura, a carga bacteriana, FC e Temperatura e as barras Tendinite, Disbiose e QT. Discutam em grupo e deixem a SRO selecionada. O que o antibiótico acrescenta nesta fase?",
+          targetParams: {},
+          validator: (s) => {
+            if (s.evoluiu) return { correct: false, feedback: "Desligue o interruptor 'Evolução: dia 3': este desafio é da fase aquosa." };
+            if (!String(s.drug).startsWith("SRO")) return { correct: false, feedback: "Deixe a SRO (Soro de Reidratação) selecionada." };
+            return s.cobertura === "semAlvo"
+              ? { correct: true, feedback: `Fase aquosa: sem agente bacteriano (carga ${s.finalBacterialLoad} fixa); com SRO, FC ${s.vitals?.fc} e Temperatura ${s.vitals?.temp} °C.` }
+              : { correct: false, feedback: "O card de cobertura deveria marcar 'sem agente bacteriano a tratar' nesta fase." };
+          },
+          options: [
+            "A carga fica em 4 nos dois testes porque o ciprofloxacino foi subdosado; com 750 mg ela cairia e o antibiótico passaria a compensar os riscos de Tendinite e Disbiose em quem viajou.",
+            "A carga fica em 4 nos dois testes, mas a FC só melhora com o ciprofloxacino (95, contra 84 com a SRO), então o antibiótico acelera a recuperação e justifica a Disbiose de 52% na diarreia do viajante.",
+            "A carga fica em 4 nos dois testes e o antibiótico é neutro: não ajuda nem atrapalha, e a escolha entre a SRO e o ciprofloxacino se faz por preferência do paciente e pelo custo de cada um.",
+            "A carga fica em 4 nos dois testes (sem agente bacteriano a tratar) e a FC é menor com a SRO (84, contra 95), por hidratar; o ciprofloxacino só soma Tendinite 45%, Disbiose 52% e QT 22%, sem benefício.",
+          ],
+          correctIndex: 3,
+          explanation: "O card marca 'sem agente bacteriano a tratar' (quadro aquoso: vírus ou E. coli toxigênica): a carga fica em 4 com qualquer antibiótico e com a SRO, e os marcadores (PCR 42,5; leucócitos 8,8k) não mudam. A SRO hidrata: FC 84 e Temperatura 37,0 °C. O ciprofloxacino 500 mg não hidrata (FC 95, T 37,1 °C) e soma Tendinite 45%, Disbiose 52%, QT 22%, Fotosens. 30%. Doses maiores não ajudam: sem alvo, o antibiótico só tem risco. Diarreia aquosa do viajante leve a moderada autolimitada é tratada com hidratação; antibiótico é reservado para casos graves e para disenteria.",
+          reference: "Riddle MS et al. Am J Gastroenterol 2016;111:602-622 (ACG); Shane AL et al. Clin Infect Dis 2017;65:e45-e80 (IDSA)",
+        },
+        {
+          type: "adjust",
+          context: "Onde fica cada coisa: ligue o interruptor 'Evolução: dia 3 (2 dias depois)' no card 'Prescrição' (abaixo de 'Intervalo'): o texto da coprocultura aparece logo abaixo. O card 'Cobertura do agente (antibiograma)' passa a mostrar o agente da disenteria. 'Antibiótico', 'Dose' e 'Intervalo' estão em 'Prescrição'; a linha 'Sítio-alvo' do gráfico 'Concentração no sítio' é a concentração no intestino (a tracejada é a MIC).",
+          question: "Dois dias depois, João volta com fezes sanguinolentas, febre de 38,5 °C e tenesmo; a coprocultura mostra Shigella sonnei, sensível a azitromicina e ciprofloxacino. O residente prescreve ciprofloxacino 250 mg a cada 12 h 'por ser dose leve para um viajante'.\n\nLigue 'Evolução: dia 3'. No card 'Prescrição', teste Ciprofloxacino 250 mg e 500 mg a cada 12 h; em cada um, leia o card de cobertura, compare o pico da linha 'Sítio-alvo' com a MIC e veja a carga bacteriana. Discutam em grupo e deixem Ciprofloxacino 500 mg a cada 12 h selecionado, com a chave 'Hidratação (SRO/EV)' ligada. O que o teste ensina sobre a dose?",
+          targetParams: {},
+          validator: (s) => {
+            if (!s.evoluiu) return { correct: false, feedback: "Ligue o interruptor 'Evolução: dia 3 (2 dias depois)'." };
+            if (s.drug !== "Ciprofloxacino" || s.dose !== 500) return { correct: false, feedback: "Deixe o Ciprofloxacino em 500 mg a cada 12 h selecionado." };
+            if (!s.hydration) return { correct: false, feedback: "Ligue a chave 'Hidratação (SRO/EV)': a reidratação continua sendo parte do tratamento." };
+            return s.cobertura === "adequada" && s.finalBacterialLoad < 3
+              ? { correct: true, feedback: `Ciprofloxacino 500 mg: cobertura adequada e carga ${s.finalBacterialLoad}; com 250 mg a carga fica em 6,5.` }
+              : { correct: false, feedback: "O ciprofloxacino 500 mg deveria erradicar a carga na disenteria; confira Dose e Intervalo." };
+          },
+          options: [
+            "Com cobertura adequada qualquer dose erradica, e a diferença é só de velocidade: a carga com 250 mg cai mais devagar e chega a erradicar em 7 dias, o que basta para uma disenteria com febre de 38,5 °C.",
+            "Cobertura adequada não basta: com 250 mg o pico (13) passa da MIC (8) só por poucas horas e a carga fica em 6,5; com 500 mg o pico é 26 e a carga cruza a faixa de erradicação em cerca de 56 h.",
+            "Com 250 mg a cobertura passa a parcial, como o card mostra, e só com 500 mg ela volta a adequada e a carga cai; o pico de 13, contra 26, é consequência da cobertura, e não da dose.",
+            "A ciprofloxacino é inferior à azitromicina na disenteria: já com 250 mg a azitromicina erradica em cerca de 25 h, e a ciprofloxacino, mesmo com 500 mg, leva cerca de 56 h; ela deve ser abandonada.",
+          ],
+          correctIndex: 1,
+          explanation: "A cobertura é adequada nas duas doses (o card continua marcando 'cobertura adequada'), mas a exposição não é a mesma: ciprofloxacino 250 mg a cada 12 h tem pico de 13 no intestino (MIC 8), fica acima da MIC só por poucas horas por dose e a carga permanece em 6,5, com T 39,2 °C e PCR 167,5 no 7º dia. Com 500 mg o pico é 26 e a carga cruza a faixa de erradicação em cerca de 56 h. O mesmo vale para a azitromicina 500 mg a cada 24 h (cerca de 13 h), que é mais rápida, mas isso não faz a ciprofloxacino ser 'inferior': com a dose certa, ela erradica. Cobertura é condição; exposição é o que faz o fármaco funcionar.",
+          reference: "Shane AL et al. Clin Infect Dis 2017;65:e45-e80 (IDSA); Riddle MS et al. Am J Gastroenterol 2016;111:602-622 (ACG)",
+        },
+        {
+          type: "adjust",
+          context: "Onde fica cada coisa: 'Evolução: dia 3 (2 dias depois)' e as chaves de 'Grupo especial do paciente' (inclusive 'Idoso (>65a)') ficam no card 'Prescrição'. Os avisos vermelhos aparecem no topo da área central; as barras Tendinite e QT, em 'Risco de efeitos adversos (%)'.",
+          question: "Para o ensino, imagine o mesmo quadro de disenteria por Shigella sensível em um paciente de 70 anos. Deixe a 'Evolução: dia 3' ligada.\n\nNo card 'Prescrição', ligue 'Idoso (>65a)' e teste Ciprofloxacino 500 mg a cada 12 h e depois Azitromicina 500 mg a cada 24 h, comparando avisos e as barras Tendinite e QT. Discutam em grupo e deixem a Azitromicina 500 mg a cada 24 h selecionada, com 'Idoso (>65a)' ligado. Que leitura os números sustentam sobre a escolha no idoso?",
+          targetParams: {},
+          validator: (s) => {
+            if (!s.evoluiu) return { correct: false, feedback: "Mantenha 'Evolução: dia 3' ligada." };
+            if (!s.specialGroups?.idoso) return { correct: false, feedback: "Ligue 'Idoso (>65a)' em 'Grupo especial do paciente'." };
+            if (s.drug !== "Azitromicina" || s.dose !== 500 || s.interval !== 24) return { correct: false, feedback: "Deixe a Azitromicina em 500 mg a cada 24 h selecionada." };
+            return s.finalBacterialLoad < 3
+              ? { correct: true, feedback: `Azitromicina no idoso: carga ${s.finalBacterialLoad}, Tendinite ${sel(s, "Tendinite")}%, QT ${sel(s, "QT")}%. O ciprofloxacino no idoso tem Tendinite 90% e um aviso.` }
+              : { correct: false, feedback: "A azitromicina 500 mg deveria erradicar a carga; confira Dose e Intervalo." };
+          },
+          options: [
+            "No idoso o ciprofloxacino dobra a Tendinite (45 para 90%) e gera aviso; a azitromicina evita isso, mas tem o maior QT (30%, contra 22%) e exige checar o QT e as interações antes de prescrever.",
+            "No idoso o ciprofloxacino dobra a Tendinite (45 para 90%) e a azitromicina não muda; a azitromicina é a escolha segura e dispensa checagem, porque o QT de 30% é pouco relevante diante de uma tendinopatia.",
+            "No idoso a Tendinite do ciprofloxacino fica em 90%, mas a azitromicina erradica mais devagar (cerca de 56 h, contra 13 h), e por isso o ciprofloxacino segue como escolha, com orientação sobre o tendão.",
+            "No idoso o ciprofloxacino mantém a Tendinite em 45%: só o aviso vermelho muda; azitromicina e ciprofloxacino ficam equivalentes, e a escolha depende apenas de a coprocultura ter sido colhida ou não.",
+          ],
+          correctIndex: 0,
+          explanation: "Idoso multiplica a Tendinite por 2: ciprofloxacino 45% → 90%, com aviso de risco aumentado. A azitromicina 500 mg a cada 24 h não tem tendinopatia, erradica em cerca de 13 h (o ciprofloxacino, em cerca de 56 h), mas tem GI 30%, Disbiose 22% e o maior QT da lista (30%, contra 22%). A fluoroquinolona também prolonga o QT, então a conclusão é nuançada: no idoso, a azitromicina evita o dobro do risco de tendão, mas precisa de ECG e revisão de interações (antiarrítmicos, antipsicóticos, ondansetrona). Na prática, em áreas com resistência alta a fluoroquinolonas, a azitromicina já é a primeira escolha para disenteria. Desliguem a chave 'Idoso (>65a)' antes do próximo desafio.",
+          reference: "Shane AL et al. Clin Infect Dis 2017;65:e45-e80 (IDSA); FDA Drug Safety Communication, 2013 (azitromicina e QT)",
+        },
+        {
+          type: "adjust",
+          context: "Onde fica cada coisa: 'Evolução: dia 3 (2 dias depois)' e 'Grupo especial do paciente' ficam em 'Prescrição'. O card 'Cobertura do agente (antibiograma)' diz se o antibiótico age sobre a Shigella do caso; a linha 'Sítio-alvo' do gráfico 'Concentração no sítio' é a concentração no intestino (a tracejada é a MIC).",
+          question: "Um residente do plantão pensa em amebíase ('diarreia com sangue em viajante') e prescreve metronidazol 500 mg a cada 8 h; outro prefere SMX-TMP 800 mg a cada 12 h 'porque é barato'. A coprocultura de João mostra Shigella sonnei resistente a SMX-TMP.\n\nCom 'Evolução: dia 3' ligada e 'Idoso (>65a)' desligado, teste os dois no card 'Prescrição'; em cada teste, leia o card de cobertura, compare o pico da linha 'Sítio-alvo' com a MIC e veja a carga. Discutam em grupo e deixem o Metronidazol 500 mg selecionado. O que o resultado sustenta?",
+          targetParams: {},
+          validator: (s) => {
+            if (!s.evoluiu) return { correct: false, feedback: "Ligue o interruptor 'Evolução: dia 3 (2 dias depois)'." };
+            if (s.specialGroups?.idoso) return { correct: false, feedback: "Desligue 'Idoso (>65a)' (ficou ligado do desafio anterior)." };
+            if (s.drug !== "Metronidazol") return { correct: false, feedback: "Deixe o Metronidazol selecionado." };
+            return s.cobertura === "inadequada"
+              ? { correct: true, feedback: `Metronidazol: sem atividade contra a Shigella do caso, carga ${s.finalBacterialLoad}, GI ${sel(s, "GI")}%.` }
+              : { correct: false, feedback: "O metronidazol deveria aparecer sem atividade contra a Shigella do caso." };
+          },
+          options: [
+            "O metronidazol falha por dose baixa: o pico (112) passa da MIC (10) só por pouco tempo, e a SMX-TMP falha por pico baixo (6); com doses maiores os dois erradicariam, mas a coprocultura segue pedindo cobertura.",
+            "Os dois falham por resistência adquirida na viagem, e não por espectro: o card marca falta de atividade em ambos, e o metronidazol, com GI de 45%, deve ser trocado pela ciprofloxacino, que tem GI menor.",
+            "Os dois não têm atividade contra a Shigella do caso (a SMX-TMP por resistência; o metronidazol por estar fora do espectro): a carga fica em 6,5 mesmo com pico de 112, e só a coprocultura orienta a troca.",
+            "O metronidazol falha porque a Shigella é anaeróbia e a SMX-TMP porque é Gram-positiva; por isso os dois ficam sem atividade e a carga permanece em 6,5, e a troca por azitromicina ou ciprofloxacino corrige o problema.",
+          ],
+          correctIndex: 2,
+          explanation: "A carga fica em 6,5 com os dois, e o Painel clínico segue com T 39,2 °C e PCR 167,5. Metronidazol 500 mg a cada 8 h tem pico de 112 no intestino (MIC 10): a concentração passa da linha, mas Shigella não é anaeróbia e fica fora do seu espectro; a barra GI é 45%, a maior do grupo. SMX-TMP 800 mg tem pico de 6 (MIC 15): a coprocultura mostra resistência. 'Pico acima da MIC' só vale quando há cobertura (Caso 2). O metronidazol trata amebíase e giardíase, mas a amebíase é diagnosticada pela pesquisa de trofozoítos nas fezes, e não por suposição. A Shigella é Gram-negativa e facultativa.",
+          reference: "Shane AL et al. Clin Infect Dis 2017;65:e45-e80 (IDSA); Aula 15 – Disenteria vs Diarreia",
+        },
+        {
+          type: "adjust",
+          context: "Onde fica cada coisa: 'Evolução: dia 3 (2 dias depois)' e a chave 'Hidratação (SRO/EV)' ficam no card 'Prescrição'. FC e Temperatura estão em 'Painel clínico e monitoramento' (valores do 7º dia); a carga está em 'Carga bacteriana (log₁₀ UFC/mL) em 7 dias'. Deixe 'Idoso (>65a)' desligado.",
+          question: "João já está medicado: Azitromicina 500 mg a cada 24 h. A enfermagem pergunta se ainda precisa 'ficar dando soro' agora que o antibiótico está em curso.\n\nCom 'Evolução: dia 3' ligada, selecione Azitromicina 500 mg a cada 24 h e compare a chave 'Hidratação (SRO/EV)' desligada e ligada, lendo FC, Temperatura e a hora em que a carga cruza a faixa de erradicação. Discutam em grupo e deixem a chave ligada. O que a hidratação ainda muda quando já há antibiótico?",
+          targetParams: {},
+          validator: (s) => {
+            if (!s.evoluiu) return { correct: false, feedback: "Ligue o interruptor 'Evolução: dia 3 (2 dias depois)'." };
+            if (s.specialGroups?.idoso) return { correct: false, feedback: "Desligue 'Idoso (>65a)'." };
+            if (s.drug !== "Azitromicina" || s.dose !== 500 || s.interval !== 24) return { correct: false, feedback: "Deixe a Azitromicina em 500 mg a cada 24 h selecionada." };
+            if (!s.hydration) return { correct: false, feedback: "Ligue a chave 'Hidratação (SRO/EV)'." };
+            return s.finalBacterialLoad < 3
+              ? { correct: true, feedback: `Com hidratação: FC ${s.vitals?.fc}, Temperatura ${s.vitals?.temp} °C; a erradicação ocorre no mesmo momento (cerca de 13 h).` }
+              : { correct: false, feedback: "A azitromicina deveria erradicar a carga; confira Dose e Intervalo." };
+          },
+          options: [
+            "A hidratação acelera a erradicação: com a chave ligada a carga cruza a faixa verde antes de 13 h, porque a reposição de volume reduz a toxina e o antibiótico passa a agir mais rápido.",
+            "A hora de erradicação (cerca de 13 h) é a mesma e a FC cai de 86 para 74 com a hidratação: o suporte segue indicado, e o antibiótico não substitui a reposição de volume e eletrólitos.",
+            "A hidratação deixa de ser necessária com o antibiótico: FC e Temperatura são os mesmos (86 e 36,5 °C) com a chave ligada ou desligada, e a SRO só é indicada na fase aquosa, antes da evolução.",
+            "A hidratação reduz a FC (de 86 para 74), mas na disenteria ela é contraindicada, porque a SRO aumenta o volume das evacuações e a perda de sangue, devendo ser suspensa até a coprocultura.",
+          ],
+          correctIndex: 1,
+          explanation: "A azitromicina 500 mg a cada 24 h cruza a faixa de erradicação em cerca de 13 h nas duas condições; a carga e o PCR do 7º dia são iguais. A chave de hidratação baixa a FC de 86 para 74 e a temperatura em 0,1 °C: é suporte, não tratamento antimicrobiano. Na prática, a perda de volume e de eletrólitos continua enquanto houver diarreia, mesmo com o antibiótico em ação; a SRO é segura e indicada na disenteria, e o que se evita é antimotilidade (loperamida). Como lembrete do Desafio 1: sem agente bacteriano, a hidratação era o único tratamento; com agente, ela é o complemento.",
+          reference: "Shane AL et al. Clin Infect Dis 2017;65:e45-e80 (IDSA); WHO. Oral rehydration salts, 2006",
+        },
+        {
+          type: "mcq",
+          question: "Na UPA chegam três pacientes, todos adultos imunocompetentes, sem comorbidades e sem uso recente de antibiótico:\n\nA: diarreia aquosa há 2 dias, 6 evacuações por dia, afebril, sem sangue.\nB: 8 evacuações por dia com sangue e muco, febre de 38,7 °C e tenesmo, há 2 dias.\nC: fezes com sangue visível e dor abdominal intensa há 1 dia, afebril, após churrasco mal passado.\n\nO grupo precisa de uma regra para os três. Qual conduta é a mais adequada?",
+          options: [
+            "A e B recebem antibiótico, porque diarreia de 2 dias ou sangue nas fezes indicam necessidade; C recebe só reidratação, porque, sem febre, a causa não seria uma bactéria invasiva.",
+            "B e C recebem antibiótico, porque o sangue nas fezes indica invasão bacteriana nos dois pacientes; A recebe só reidratação, por ser aquosa e afebril, e a SRO é suficiente.",
+            "Só B recebe antibiótico; A e C recebem apenas SRO, e C não precisa de monitorização, porque a ausência de febre afasta complicações sistêmicas nas 48 h seguintes ao episódio.",
+            "Só B recebe antibiótico, com hidratação; A recebe só reidratação; C também fica sem antibiótico (suspeita de E. coli produtora de toxina Shiga) e é monitorado com creatinina e plaquetas.",
+          ],
+          correctIndex: 3,
+          explanation: "A: aquosa e afebril → sem alvo bacteriano; reidratação (como na fase 1 do caso de João). B: sangue, muco, febre e tenesmo → disenteria; antibiótico indicado (azitromicina ou ciprofloxacino conforme resistência local) mais hidratação (fase 2 do caso). C: sangue visível sem febre após carne malcozida levanta suspeita de E. coli produtora de toxina Shiga (STEC, O157:H7): antibiótico não é indicado, porque pode aumentar a liberação de toxina e o risco de síndrome hemolítico-urêmica; o manejo é hidratação, evitar antimotilidade e monitorizar creatinina, hemoglobina e plaquetas por alguns dias.",
+          reference: "Shane AL et al. Clin Infect Dis 2017;65:e45-e80 (IDSA); Riddle MS et al. Am J Gastroenterol 2016;111:602-622 (ACG)",
+        },
       ],
     },
     // ══════════════════════════════════════════════════════════════════════════
@@ -2616,14 +3112,133 @@ export function getInfeccoesAntibioticosChallenges(caseIndex?: number): Challeng
     // ══════════════════════════════════════════════════════════════════════════
     4: {
       title: "Desafio: C. difficile — Complicações da Antibioticoterapia",
-      description: "Compreenda o tratamento do C. difficile, a importância da via oral da Vancomicina e os fatores de risco da disbiose iatrogênica.",
+      description: "Combine tratamento específico, suspensão do antibiótico causador, dose e suporte, e compare com alternativas de alto risco para disbiose.",
       challenges: [
-        { type: "mcq", question: "Selecione 'Vancomicina oral' 125mg 6/6h. Observe o gráfico de Concentração: a curva 'Plasma' está ZERADA (bio = 0%), mas a curva 'Sítio-alvo' (intestinal) é extremamente alta. A carga bacteriana cai efetivamente. Por que a Vancomicina ORAL é o tratamento de escolha para C. difficile, e por que a via EV NÃO funcionaria?", context: "Instrução: observe as curvas Plasma (zerada) e Sítio-alvo (alta) da Vancomicina oral.", options: ["Porque a Vancomicina EV é mais barata", "Porque a Vancomicina oral NÃO é absorvida pelo TGI — permanece integralmente no lúmen intestinal, atingindo concentrações fecais >1000× a MIC de C. difficile; a via EV, com distribuição sistêmica, não atinge concentrações intestinais terapêuticas (a secreção biliar é insuficiente)", "Porque a via EV causa mais efeitos adversos que a oral", "Porque C. difficile só é sensível à Vancomicina em pH ácido do intestino"], correctIndex: 1, explanation: "O aluno deve ver a curva Plasma = 0 e Sítio-alvo = altíssima. A Vancomicina oral tem biodisponibilidade de 0% — o fármaco inteiro fica no intestino. Isso é uma VANTAGEM neste caso: concentração local máxima sem exposição sistêmica. A Vancomicina EV seria distribuída sistemicamente, com concentração intestinal insuficiente para tratar C. difficile.", reference: "Aula 16; McDonald LC et al. CID 2018" },
-        { type: "mcq", question: "Compare Metronidazol 500mg VO 8/8h com Vancomicina oral 125mg 6/6h. Observe as curvas: o Metronidazol mostra concentração plasmática ALTA (bio = 95%) e concentração intestinal moderada. A Vancomicina oral mostra plasma ZERO e concentração intestinal ALTÍSSIMA. Qual agente é superior no C. difficile grave e por quê?", context: "Instrução: compare Metronidazol vs Vancomicina oral. Observe curvas Plasma e Sítio-alvo de cada um.", options: ["O Metronidazol é sempre superior por ter biodisponibilidade alta", "A Vancomicina oral é superior no C. difficile grave: com bio = 0%, TODA a dose permanece no intestino → concentração local muito maior que o Metronidazol (que é amplamente absorvido, reduzindo a fração intestinal); guidelines recomendam Vancomicina para episódio grave (leucocitose >15.000, creatinina >1.5×)", "São equivalentes em todos os cenários", "O Metronidazol concentra-se mais no intestino"], correctIndex: 1, explanation: "O aluno deve ver que o Metronidazol, por ter bio = 95%, é amplamente absorvido — apenas uma fração residual permanece no intestino. A Vancomicina oral, com bio = 0%, entrega 100% da dose no lúmen intestinal. No C. difficile grave, as concentrações intestinais do Metronidazol podem ser insuficientes. As guidelines IDSA/SHEA 2018 recomendam Vancomicina oral como 1ª linha.", reference: "Aula 16; McDonald LC et al. CID 2018" },
-        { type: "mcq", question: "Ative os toggles 'Idoso' e observe as barras de EA do Ciprofloxacino. A barra de Tendinite DOBRA. Agora observe a barra de Disbiose. As fluoroquinolonas são um fator de risco MAIOR para C. difficile. Qual é a conexão fisiopatológica entre fluoroquinolona e C. difficile?", context: "Instrução: configure Ciprofloxacino com Idoso ativado. Observe barras de Tendinite e Disbiose.", options: ["As fluoroquinolonas tratam o C. difficile — não podem causá-lo", "As fluoroquinolonas, por seu amplo espectro, destroem a flora intestinal protetora (disbiose intensa), criando um nicho ecológico para a proliferação de C. difficile — junto com clindamicina e cefalosporinas de 3ª geração, são os antibióticos com MAIOR risco de C. difficile iatrogênico", "O C. difficile é resistente a todos os antibióticos", "A relação FQ-C. difficile é coincidência epidemiológica"], correctIndex: 1, explanation: "O aluno deve ver que a barra de Disbiose do Ciprofloxacino é alta (~35%). A destruição da microbiota anaerobia protetora (Bacteroides, Clostridium não-toxigênico) remove a 'resistência à colonização', permitindo que esporos de C. difficile germinem e produzam toxinas A e B. A tríade de risco: fluoroquinolonas/clindamicina/cefa3ª + idade >65 + internação.", reference: "Aula 16; Leffler DA, Lamont JT. NEJM 2015" },
-        { type: "mcq", question: "No tratamento do C. difficile, a PRIMEIRA medida antes de iniciar qualquer antibiótico específico é SUSPENDER o antibiótico causador. No caso de Fernando, a clindamicina estava tratando uma pneumonia. Por que suspender o agente causador é parte do tratamento?", context: "Instrução: este é um conceito clínico fundamental. Considere que a clindamicina iniciou a disbiose.", options: ["Suspender o antibiótico nunca é necessário — basta adicionar Vancomicina", "Manter o antibiótico causador perpetua a destruição da flora protetora, impedindo a recolonização e mantendo o nicho ecológico aberto para C. difficile — suspender interrompe o estímulo à disbiose, permitindo que a flora se recupere enquanto a Vancomicina oral ataca o C. difficile", "Suspender a clindamicina piora a pneumonia sem benefício", "A clindamicina e a Vancomicina têm interação medicamentosa"], correctIndex: 1, explanation: "A suspensão do antibiótico causador é a PRIMEIRA medida no protocolo de tratamento do C. difficile. Continuar o agente perpetua a disbiose, impedindo a recuperação da flora e reduzindo a eficácia do tratamento específico. Se o paciente ainda precisa de antibiótico para a infecção primária (pneumonia), trocar para um com menor impacto na flora anaeróbia intestinal.", reference: "McDonald LC et al. CID 2018; Aula 16" },
-        { type: "mcq", question: "Compare Vancomicina oral 125mg 6/6h com 500mg 6/6h. Ambas erradicam o C. difficile com eficácia semelhante. Observe as barras de EA: a dose de 500mg mostra barras ligeiramente maiores? Na prática clínica, qual dose é recomendada para episódio não-fulminante?", context: "Instrução: compare Vancomicina 125mg vs 500mg. Observe eficácia (carga bacteriana) e barras de EA.", options: ["Sempre 500mg — doses maiores são sempre melhores", "A dose de 125mg 6/6h é tão eficaz quanto 500mg para C. difficile não-fulminante — ambas atingem concentrações intestinais muito acima da MIC; a dose de 500mg é reservada para casos fulminantes (megacólon tóxico) e pode ser combinada com vancomicina retal", "A dose de 125mg é insuficiente e causa falha terapêutica", "Não existe diferença de eficácia ou segurança entre as doses"], correctIndex: 1, explanation: "O aluno deve ver que ambas as doses erradicam a infecção (carga bacteriana chega a zero). Como a Vancomicina oral não é absorvida, mesmo 125mg gera concentrações fecais >2000 µg/g (MIC do C. difficile = 0.5-2 µg/mL). A dose de 500mg é reservada para C. difficile fulminante (com íleo → trânsito intestinal reduzido, necessitando dose maior para garantir distribuição).", reference: "McDonald LC et al. CID 2018" },
-        { type: "mcq", question: "Selecione Ceftriaxona (cefalosporina 3ª geração, espectro 75%). Observe a barra de Disbiose: ~30%. Agora compare com Cefalexina (cefa 1ª, espectro 45%): Disbiose ~10%. A Ceftriaxona é excretada parcialmente pela bile, atingindo o intestino e destruindo anaeróbios. Qual é a conexão com o risco de C. difficile?", context: "Instrução: compare barras de Disbiose entre Ceftriaxona e Cefalexina.", options: ["Ambas têm o mesmo risco de C. difficile", "A Ceftriaxona, com espectro amplo e excreção biliar significativa (30%), atinge concentrações intestinais que destroem anaeróbios protetores — isso a torna um dos antibióticos com MAIOR risco de C. difficile iatrogênico; a Cefalexina, com espectro mais estreito e menor excreção biliar, tem risco menor", "A Cefalexina causa mais disbiose que a Ceftriaxona", "O risco de C. difficile é relacionado apenas à via de administração, não ao espectro"], correctIndex: 1, explanation: "O aluno deve ver a barra de Disbiose da Ceftriaxona (30%) 3× maior que a da Cefalexina (10%). As cefalosporinas de 3ª geração são conhecidas como um dos 'Big Three' (junto com fluoroquinolonas e clindamicina) que mais causam C. difficile. A excreção biliar da Ceftriaxona entrega concentrações ativas no intestino, destruindo a flora protetora.", reference: "Aula 16; Owens RC et al. Clin Infect Dis 2008" },
+        {
+          type: "adjust",
+          context: "Onde fica cada coisa: no card 'Prescrição', 'Antibiótico', 'Dose', 'Intervalo' e, abaixo deles, a chave 'Suspender Clindamicina' (desligada no início). A carga está em 'Carga bacteriana (log₁₀ UFC/mL) em 7 dias' (faixa verde 'Erradicação' abaixo de 3); Temperatura, Leucócitos e PCR, em 'Painel clínico e monitoramento' (valores do 7º dia). Neste simulador, com o causador mantido a carga estaciona em 3,5, sem recolonização da flora.",
+          question: "Fernando (72 anos) tem colite por C. difficile com leucócitos de 22.000/mm³ e está no 9º dia de clindamicina para uma pneumonia que melhorou. O residente diz: 'a vancomicina oral resolve, não precisa mexer na clindamicina'.\n\nNo card 'Prescrição', selecione Vancomicina oral 125 mg a cada 6 h e deixe 'Suspender Clindamicina' desligada; leia a carga e o Painel clínico. Depois ligue a chave e leia de novo. Discutam em grupo e deixem 'Suspender Clindamicina' ligada. O que a diferença sustenta?",
+          targetParams: {},
+          validator: (s) => {
+            if (s.drug !== "Vancomicina oral" || s.dose !== 125 || s.interval !== 6) return { correct: false, feedback: "Deixe a Vancomicina oral em 125 mg a cada 6 h selecionada." };
+            if (!s.causadorSuspenso) return { correct: false, feedback: "Ligue a chave 'Suspender Clindamicina'." };
+            return s.finalBacterialLoad < 3
+              ? { correct: true, feedback: `Com a clindamicina suspensa: carga ${s.finalBacterialLoad}, T ${s.vitals?.temp} °C, leucócitos ${s.vitals?.leucocitos}, PCR ${s.vitals?.pcr}. Mantida, a carga estaciona em 3,5 e o painel segue com T 38,0 °C, leucócitos 13.750 e PCR 92,5.` }
+              : { correct: false, feedback: "Com o causador suspenso a vancomicina oral deveria erradicar a carga; confira a Dose." };
+          },
+          options: [
+            "A vancomicina oral chega a pico altíssimo no intestino (428) nos dois testes, e a diferença vem da dose: com 500 mg o problema se resolveria sem suspender a clindamicina, o que se confere trocando a dose.",
+            "Suspender a clindamicina só muda a velocidade: nos dois testes a carga chega a zero em até 7 dias, e a melhora do Painel clínico (T 38,0, contra 36,5) vem de a vancomicina agir por mais tempo.",
+            "Com a clindamicina mantida a carga estaciona em 3,5, acima da faixa de erradicação, e o painel segue alterado (T 38,0; leucócitos 13,8k); ao suspendê-la a carga zera em cerca de 6 h: suspender o causador faz parte do tratamento.",
+            "Com a clindamicina mantida a carga estaciona em 3,5 porque ela inativa a vancomicina no lúmen; ao suspendê-la a vancomicina volta a agir, o que mostra uma interação entre os dois antibióticos, e não efeito sobre a flora.",
+          ],
+          correctIndex: 2,
+          explanation: "Vancomicina oral 125 mg a cada 6 h: pico de 428 no lúmen (plasma 0). Com a clindamicina mantida, o simulador estaciona a carga em 3,5 (acima da faixa de erradicação, < 3): T 38,0 °C, leucócitos 13.750, PCR 92,5. Ao suspender, a carga zera em cerca de 6 h e o painel normaliza (T 36,5 °C, leucócitos 5.000, PCR 5). É uma simplificação do papel da flora: enquanto o antibiótico causador segue em uso, a microbiota protetora não se recompõe, o nicho continua aberto e a recidiva é mais provável. Mudar a dose não corrige isso; a interação não é farmacológica entre os dois antibióticos. A pneumonia melhorou: encerrar o esquema (ou trocar por opção de menor risco, se ainda necessário) é a primeira medida.",
+          reference: "McDonald LC et al. Clin Infect Dis 2018;66:e1-e48 (IDSA/SHEA); Johnson S et al. Clin Infect Dis 2021;73:e1029-e1044",
+        },
+        {
+          type: "adjust",
+          context: "Onde fica cada coisa: no card 'Prescrição', 'Antibiótico', 'Dose', 'Intervalo' e a chave 'Suspender Clindamicina' (deixe-a ligada). O card 'Cobertura do agente (antibiograma)' fica acima do 'Painel clínico'. No gráfico 'Concentração no sítio', as curvas 'Plasma' e 'Sítio-alvo' mostram quanto fármaco chega ao intestino.",
+          question: "Leucócitos de 22.000/mm³, febre e creatinina de 1,2 mg/dL (basal 1,0). O residente diz: 'metronidazol é mais barato e já usamos em colite'.\n\nCom 'Suspender Clindamicina' ligada, teste no card 'Prescrição' Metronidazol 500 mg a cada 8 h e Vancomicina oral 125 mg a cada 6 h. Em cada teste, leia o card de cobertura, as curvas 'Plasma' e 'Sítio-alvo', a hora em que a carga cruza a faixa de erradicação e a barra GI. Discutam em grupo e deixem a Vancomicina oral 125 mg selecionada. Qual é a leitura correta do caso e do fármaco?",
+          targetParams: {},
+          validator: (s) => {
+            if (!s.causadorSuspenso) return { correct: false, feedback: "Ligue a chave 'Suspender Clindamicina'." };
+            if (s.drug !== "Vancomicina oral" || s.dose !== 125) return { correct: false, feedback: "Deixe a Vancomicina oral em 125 mg selecionada." };
+            return s.cobertura === "adequada" && s.finalBacterialLoad < 3
+              ? { correct: true, feedback: "Vancomicina oral: cobertura adequada, plasma 0, pico intestinal 428, erradica em cerca de 6 h; o metronidazol tem cobertura parcial e leva cerca de 35 h." }
+              : { correct: false, feedback: "A vancomicina oral deveria erradicar a carga; confira a Dose e o Intervalo." };
+          },
+          options: [
+            "Episódio grave (leucócitos 22.000, acima de 15.000): a vancomicina oral concentra-se só no lúmen (plasma 0, sítio 428) e erradica em cerca de 6 h; o metronidazol tem cobertura parcial, leva cerca de 35 h e soma GI de 45%.",
+            "Episódio leve a moderado (creatinina 1,2, abaixo de 1,5): o metronidazol bastaria, mas a vancomicina oral, com plasma 0 e sítio 428, erradica mais rápido (6 h contra 35 h) e por isso é a preferida em idosos.",
+            "Episódio grave: a vancomicina oral é preferida porque o plasma 0 evita nefrotoxicidade, e o metronidazol, com plasma de 89, é a pior opção por acumular; a diferença de erradicação (6 h contra 35 h) é secundária.",
+            "Episódio grave: os dois são equivalentes em cobertura, e a vancomicina oral só é preferida pelo plasma zero; como o metronidazol erradica em 35 h e a vancomicina em 6 h, a diferença desaparece em 7 dias.",
+          ],
+          correctIndex: 0,
+          explanation: "Critério de gravidade (IDSA/SHEA): leucócitos ≥ 15.000/mm³ ou creatinina > 1,5 mg/dL. Fernando tem 22.000: episódio grave, mesmo com creatinina de 1,2. Vancomicina oral 125 mg a cada 6 h: cobertura adequada, plasma 0, pico no sítio 428 e erradicação em cerca de 6 h. Metronidazol 500 mg a cada 8 h: cobertura parcial (ação mais fraca contra C. difficile), pico plasmático 89 e no sítio 112, erradica em cerca de 35 h e a barra GI vai a 45%. A vantagem da vancomicina não é só 'plasma zero': ela chega ao local da infecção em concentração que o metronidazol não alcança, e as diretrizes atuais deixaram o metronidazol de lado, reservado a episódio não grave quando vancomicina e fidaxomicina não estão disponíveis.",
+          reference: "McDonald LC et al. Clin Infect Dis 2018;66:e1-e48 (IDSA/SHEA); Johnson S et al. Clin Infect Dis 2021;73:e1029-e1044",
+        },
+        {
+          type: "adjust",
+          context: "Onde fica cada coisa: no card 'Prescrição', 'Antibiótico' e 'Dose' (de 125 a 500 mg); 'Suspender Clindamicina' deve ficar ligada. O pico da curva 'Sítio-alvo' está no gráfico 'Concentração no sítio'; GI e Disbiose, em 'Risco de efeitos adversos (%)'; a carga, em 'Carga bacteriana (log₁₀ UFC/mL) em 7 dias'.",
+          question: "A residente quer 500 mg 'por ser grave': 'dose maior mata mais C. difficile'.\n\nNo card 'Prescrição', selecione Vancomicina oral e teste 125 mg e 500 mg a cada 6 h, com 'Suspender Clindamicina' ligada. Em cada teste, leia o pico da curva 'Sítio-alvo', a hora em que a carga cruza a faixa de erradicação e as barras GI e Disbiose. Discutam em grupo e deixem 125 mg a cada 6 h selecionados. O que o resultado sustenta?",
+          targetParams: {},
+          validator: (s) => {
+            if (!s.causadorSuspenso) return { correct: false, feedback: "Ligue a chave 'Suspender Clindamicina'." };
+            if (s.drug !== "Vancomicina oral" || s.dose !== 125 || s.interval !== 6) return { correct: false, feedback: "Deixe a Vancomicina oral em 125 mg a cada 6 h selecionada." };
+            return s.finalBacterialLoad < 3
+              ? { correct: true, feedback: `Vancomicina 125 mg: carga ${s.finalBacterialLoad}, GI ${sel(s, "GI")}%, Disbiose ${sel(s, "Disbiose")}%. Com 500 mg o pico sobe a 1711 e GI e Disbiose vão a 22% e 8%, sem ganho de tempo.` }
+              : { correct: false, feedback: "A vancomicina oral deveria erradicar a carga; confira a Dose." };
+          },
+          options: [
+            "Os dois erradicam no mesmo tempo (cerca de 6 h), mas 500 mg é a dose do episódio grave, e o pico no sítio (1711, contra 428) garante menor recidiva; GI e Disbiose, em 22% e 8%, são custo aceitável.",
+            "Os dois erradicam no mesmo tempo (cerca de 6 h); com 500 mg o pico no sítio é 4 vezes maior (1711, contra 428), mas GI e Disbiose sobem (22% e 8%) sem ganho, e a dose maior fica para o episódio fulminante.",
+            "Os dois erradicam no mesmo tempo (cerca de 6 h), porque a vancomicina oral é absorvida de forma variável e a dose maior compensa a absorção; GI e Disbiose sobem pouco (22% e 8%), e a dose é preferência.",
+            "Com 500 mg a erradicação é 4 vezes mais rápida, pois o pico no sítio é 4 vezes maior (1711, contra 428); GI e Disbiose sobem pouco (22% e 8%), e o ganho de velocidade justifica a dose maior no episódio grave.",
+          ],
+          correctIndex: 1,
+          explanation: "Com 125 mg a cada 6 h o pico no intestino é 428 (MIC 8, mais de 50 vezes) e a carga erradica em cerca de 6 h; com 500 mg o pico é 1711, mas a erradicação ocorre no mesmo tempo, e GI e Disbiose sobem de 15% para 22% e de 5% para 8%. Dose mais alta só aumenta a exposição do intestino. A vancomicina oral não é absorvida (plasma 0), então a absorção variável não se aplica. As diretrizes usam 125 mg a cada 6 h por 10 dias no episódio inicial grave; 500 mg a cada 6 h fica para o episódio fulminante (hipotensão, íleo ou megacólon), com metronidazol IV associado e via retal se houver íleo.",
+          reference: "McDonald LC et al. Clin Infect Dis 2018;66:e1-e48 (IDSA/SHEA); Johnson S et al. Clin Infect Dis 2021;73:e1029-e1044",
+        },
+        {
+          type: "adjust",
+          context: "Onde fica cada coisa: no card 'Prescrição', 'Antibiótico' e 'Dose'; 'Suspender Clindamicina' deve ficar ligada e 'Idoso (>65a)' já vem ligado (Fernando tem 72 anos). O card 'Cobertura do agente (antibiograma)' e a carga bacteriana mostram se o fármaco age sobre o C. difficile; as barras Tendinite e Disbiose, em 'Risco de efeitos adversos (%)'.",
+          question: "Para 'fechar' a pneumonia sem esperar, o residente sugere trocar a clindamicina por ciprofloxacino: 'é outra classe, então não piora o C. difficile'.\n\nNo card 'Prescrição', selecione Ciprofloxacino 500 mg a cada 12 h, com 'Suspender Clindamicina' ligada e 'Idoso (>65a)' ligado; leia o card de cobertura, a carga e as barras Tendinite e Disbiose. Compare com a Disbiose da Vancomicina oral 125 mg. Discutam em grupo e deixem o Ciprofloxacino 500 mg selecionado. O que os números sustentam?",
+          targetParams: {},
+          validator: (s) => {
+            if (!s.causadorSuspenso) return { correct: false, feedback: "Ligue a chave 'Suspender Clindamicina'." };
+            if (!s.specialGroups?.idoso) return { correct: false, feedback: "Ligue 'Idoso (>65a)' em 'Grupo especial do paciente'." };
+            if (s.drug !== "Ciprofloxacino" || s.dose !== 500) return { correct: false, feedback: "Deixe o Ciprofloxacino em 500 mg selecionado." };
+            return s.cobertura === "inadequada"
+              ? { correct: true, feedback: `Ciprofloxacino: sem atividade contra o C. difficile (carga ${s.finalBacterialLoad}), Disbiose ${sel(s, "Disbiose")}% e Tendinite ${sel(s, "Tendinite")}% no idoso.` }
+              : { correct: false, feedback: "O ciprofloxacino deveria aparecer sem atividade contra o C. difficile neste caso." };
+          },
+          options: [
+            "O ciprofloxacino cobre o C. difficile (cobertura adequada) e fecha a pneumonia: a carga cai no gráfico, e a Tendinite de 90% e a Disbiose de 52% são custo aceitável em idoso internado.",
+            "O ciprofloxacino não cobre o C. difficile (carga em 6,5), mas é o que menos prejudica a flora entre as fluoroquinolonas; Disbiose de 52% e Tendinite de 90% são riscos baixos quando a internação é curta.",
+            "O ciprofloxacino não cobre o C. difficile (carga em 6,5), mas a Disbiose de 52% se compensa com a vancomicina oral associada; a única restrição é a Tendinite de 90%, que no idoso exige reduzir a dose.",
+            "O ciprofloxacino não cobre o C. difficile (carga em 6,5) e tem a maior Disbiose da lista (52%, contra 5% da vancomicina oral) e Tendinite 90% no idoso: trocar por outra classe de alto risco mantém o nicho aberto.",
+          ],
+          correctIndex: 3,
+          explanation: "Ciprofloxacino 500 mg a cada 12 h: o card marca falta de atividade (a carga de C. difficile fica em 6,5, T 39,2 °C e PCR 167,5 no painel), a Disbiose é a maior da lista (52%, contra 5% da vancomicina oral, 30% da ceftriaxona e 15% da cefalexina) e a Tendinite no idoso é de 90% (45% × 2), com aviso vermelho. Fluoroquinolonas e cefalosporinas de amplo espectro estão entre os antibióticos de maior risco de C. difficile; trocar a clindamicina por elas mantém a flora agredida. A pneumonia melhorou: a prioridade é encerrar o esquema; se ainda for necessário, escolher a opção de menor risco e menor duração, sem substituir um fator de risco por outro.",
+          reference: "Johnson S et al. Clin Infect Dis 2021;73:e1029-e1044; Brown KA et al. Antimicrob Agents Chemother 2013;57:2326-2332",
+        },
+        {
+          type: "adjust",
+          context: "Onde fica cada coisa: a chave 'Hidratação (SRO/EV)' fica no card 'Prescrição'. FC e Temperatura estão em 'Painel clínico e monitoramento' (valores do 7º dia). O simulador não modela sódio nem creatinina; leia o que ele mostra e o que não mostra. Deixe 'Suspender Clindamicina' ligada.",
+          question: "Fernando está com FC de 105, hipotensão ortostática e Na⁺ de 132 mEq/L. A residente pergunta se a reposição de volume 'faz parte do tratamento do C. difficile ou é só conforto'.\n\nCom Vancomicina oral 125 mg a cada 6 h e 'Suspender Clindamicina' ligada, compare a chave 'Hidratação (SRO/EV)' desligada e ligada, lendo FC, Temperatura e a hora em que a carga cruza a faixa de erradicação. Discutam em grupo e deixem a chave ligada. O que a hidratação muda, e o que ela não muda?",
+          targetParams: {},
+          validator: (s) => {
+            if (!s.causadorSuspenso) return { correct: false, feedback: "Ligue a chave 'Suspender Clindamicina'." };
+            if (s.drug !== "Vancomicina oral" || s.dose !== 125) return { correct: false, feedback: "Deixe a Vancomicina oral em 125 mg selecionada." };
+            if (!s.hydration) return { correct: false, feedback: "Ligue a chave 'Hidratação (SRO/EV)'." };
+            return s.finalBacterialLoad < 3
+              ? { correct: true, feedback: `Com hidratação: FC ${s.vitals?.fc}, Temperatura ${s.vitals?.temp} °C; a erradicação ocorre no mesmo momento (cerca de 6 h).` }
+              : { correct: false, feedback: "A vancomicina oral deveria erradicar a carga; confira a Dose." };
+          },
+          options: [
+            "A carga e a erradicação (cerca de 6 h) são as mesmas nas duas condições; a hidratação baixa a FC de 86 para 74 e trata a desidratação, mas não o C. difficile; sódio e creatinina seguem monitorados.",
+            "A hidratação acelera a erradicação: com a chave ligada a carga cruza a faixa verde antes de 6 h, porque a reposição de volume reduz a toxina; por isso ela substitui a vancomicina em casos leves.",
+            "A hidratação não muda FC nem Temperatura (86 e 36,5 °C nos dois testes), e a desidratação do idoso se resolve sozinha quando a carga cai; ela só entra no plano se a creatinina subir acima de 1,5.",
+            "A hidratação baixa a FC de 86 para 74 e dispensa a vancomicina oral no episódio com Na⁺ de 132: o desequilíbrio hidroeletrolítico é a causa da diarreia, e a carga bacteriana é só consequência.",
+          ],
+          correctIndex: 0,
+          explanation: "Vancomicina oral 125 mg a cada 6 h com a clindamicina suspensa erradica em cerca de 6 h nas duas condições; o PCR e os leucócitos do 7º dia são iguais. A hidratação muda a FC de 86 para 74 e a temperatura em 0,1 °C, ou seja, o suporte hemodinâmico. Diarreia profusa em idoso internado causa perda de volume, hiponatremia e lesão renal pré-renal; a creatinina conta como critério de gravidade e o sódio de 132 pede monitoramento e reposição. O simulador não modela Na⁺ nem creatinina, mas a lógica é a do Caso 4: a hidratação é o que impede a complicação, e o antibiótico é o que trata a infecção. Reposição de volume e eletrólitos acompanham todo episódio com perda importante.",
+          reference: "McDonald LC et al. Clin Infect Dis 2018;66:e1-e48 (IDSA/SHEA); Surawicz CM et al. Am J Gastroenterol 2013;108:478-498 (ACG)",
+        },
+        {
+          type: "mcq",
+          question: "Fernando completou 10 dias de vancomicina oral 125 mg a cada 6 h, com clindamicina suspensa, e melhorou. Duas semanas depois volta com 6 evacuações aquosas por dia e toxina de C. difficile novamente positiva (primeira recorrência), sem hipotensão, sem íleo, com leucócitos de 11.000/mm³ e creatinina de 1,1 mg/dL.\n\nO residente propõe 'repetir exatamente o que funcionou'. Qual conduta é a mais adequada?",
+          options: [
+            "Repetir a vancomicina oral 125 mg a cada 6 h por 10 dias, no mesmo esquema: a recorrência indica falha de adesão, e não mudança do fármaco; a dose padrão é a preferida em qualquer recorrência.",
+            "Trocar para metronidazol 500 mg a cada 8 h por 10 dias: o fármaco usado no 1º episódio perde eficácia na recorrência, e o metronidazol é mais barato e tem boa resposta documentada na recorrência.",
+            "Usar fidaxomicina 200 mg a cada 12 h por 10 dias (ou esquema estendido), que reduz nova recidiva em relação à vancomicina padrão; metronidazol não entra e antibióticos desnecessários seguem suspensos.",
+            "Usar vancomicina oral 500 mg a cada 6 h por 10 dias, porque a recorrência é sinal de episódio fulminante e exige a dose maior, associada a metronidazol endovenoso para cobrir o risco de colectomia.",
+          ],
+          correctIndex: 2,
+          explanation: "Primeira recorrência não grave: as diretrizes de 2021 preferem fidaxomicina (200 mg a cada 12 h por 10 dias, ou esquema estendido-pulsado), por menor taxa de nova recidiva; alternativas são vancomicina em esquema reduzido e pulsado (taper) ou vancomicina padrão por 10 dias se o 1º episódio foi tratado com metronidazol, e bezlotoxumabe como adjuvante em risco elevado. Recorrência não é episódio fulminante (sem hipotensão, íleo ou megacólon), então 500 mg a cada 6 h não se aplica; metronidazol não é recomendado para recorrência; e repetir o mesmo esquema de vancomicina não é a opção preferida. A fidaxomicina não está entre os fármacos do simulador; o raciocínio é o do caso, com o dado novo (recorrência).",
+          reference: "Johnson S et al. Clin Infect Dis 2021;73:e1029-e1044 (IDSA/SHEA, atualização focada)",
+        },
       ],
     },
   };
@@ -2632,15 +3247,15 @@ export function getInfeccoesAntibioticosChallenges(caseIndex?: number): Challeng
     return caseSets[caseIndex];
   }
 
-  // Fallback: generic challenges when no specific case is active
+  // Conjunto genérico (casos criados por IA e casos sem correspondência): aplicação com dados, sem controles específicos do caso.
   return {
     title: "Desafio: Infecções e Antibioticoterapia",
-    description: "Selecione um caso clínico para acessar os desafios interativos de cada cenário.",
+    description: "Questões de aplicação sobre escolha, posologia e segurança dos antibióticos. Os desafios com ajuste no simulador estão nos casos nativos.",
     challenges: [
-      { type: "mcq", question: "Qual é o antibiótico de 1ª linha para ITU não-complicada (cistite) em mulher jovem?", options: ["Ciprofloxacino", "Nitrofurantoína", "Ceftriaxona", "Amoxicilina"], correctIndex: 1, explanation: "A nitrofurantoína (100mg 6/6h × 5d) é 1ª linha na cistite não-complicada, junto com fosfomicina (dose única) e SMX-TMP (se resistência local <20%). Fluoroquinolonas NÃO são 1ª linha.", reference: "Aula 12 – Tratando a ITU; IDSA Guidelines 2011" },
-      { type: "mcq", question: "Os betalactâmicos são fármacos:", options: ["Concentração-dependentes (Cmax/MIC)", "Tempo-dependentes (T > MIC)", "AUC-dependentes", "Dose-independentes"], correctIndex: 1, explanation: "Betalactâmicos são tempo-dependentes: a eficácia depende do tempo que a concentração permanece acima da MIC (T > MIC > 40-60% do intervalo).", reference: "Craig WA. Clin Infect Dis 1998" },
-      { type: "mcq", question: "Na gestação, qual antibiótico é CONTRAINDICADO no 1º trimestre por risco teratogênico?", options: ["Cefalexina", "Amoxicilina", "SMX-TMP (antifolato)", "Nitrofurantoína"], correctIndex: 2, explanation: "SMX-TMP antagoniza o metabolismo do ácido fólico, essencial para o fechamento do tubo neural no 1º trimestre.", reference: "Aula 13" },
-      { type: "mcq", question: "A Vancomicina ORAL é tratamento de escolha para C. difficile porque:", options: ["É mais barata", "NÃO é absorvida — age localmente no intestino com concentração altíssima", "Tem espectro amplo", "A via EV é equivalente"], correctIndex: 1, explanation: "A Vancomicina oral tem bio = 0%, permanecendo integralmente no lúmen intestinal com concentrações >1000× a MIC de C. difficile.", reference: "Aula 16; McDonald LC et al. CID 2018" },
+      { type: "mcq", question: "Mulher de 22 anos, sem comorbidades, com disúria e polaciúria há 2 dias, sem febre, com nitrito positivo. A prescrição traz ciprofloxacino 500 mg a cada 12 h por 7 dias. Na simulação, tanto o ciprofloxacino quanto a nitrofurantoína (100 mg a cada 6 h) levam a carga bacteriana à faixa de erradicação, mas o ciprofloxacino mostra Tendinite de 45% e Disbiose de 52%. Qual é a leitura mais adequada?", options: ["Manter o ciprofloxacino: o espectro maior garante erradicação mais segura e os riscos de Tendinite e Disbiose só pesam em pacientes acima de 65 anos.", "Manter o ciprofloxacino: com duas tomadas por dia a adesão é maior, e a diferença de risco entre os dois fármacos é pequena e não deve orientar a escolha.", "Trocar por Ceftriaxona EV: ela erradica a carga, tem espectro maior que o ciprofloxacino e dispensa cuidado com a flora, o que a deixa como alternativa mais segura.", "Trocar por nitrofurantoína (ou fosfomicina): a eficácia é a mesma, e a fluoroquinolona soma Tendinite, Disbiose e QT, devendo ficar reservada às infecções complicadas."], correctIndex: 3, explanation: "Na cistite não-complicada, nitrofurantoína (100 mg a cada 6 h por 5 dias), fosfomicina (3 g, dose única) e SMX-TMP (com resistência local < 20%) são as opções de 1ª linha. A fluoroquinolona não traz ganho de eficácia, soma tendinopatia, QT longo, disbiose e seleção de resistência, e fica reservada às infecções complicadas e à pielonefrite, quando não há alternativa.", reference: "Gupta K et al. Clin Infect Dis 2011;52:e103-e120 (IDSA/ESCMID)" },
+      { type: "mcq", question: "Um residente prescreve cefalexina 500 mg uma vez ao dia para uma cistite, 'para facilitar a adesão'. A cefalexina tem t½ de cerca de 1 h. Na simulação, com 24 h entre as doses, a concentração urinária fica abaixo da MIC por boa parte do dia e a carga bacteriana volta a subir. O que isso mostra sobre o fármaco?", options: ["É tempo-dependente: o efeito exige concentração acima da MIC por parte relevante do intervalo, e o ajuste é encurtar o intervalo (por exemplo, a cada 6 h), e não só aumentar a dose.", "É concentração-dependente: o efeito vem do pico, e a falha com 24 h se corrige dobrando a dose para 1000 mg, o que deixa o pico alto o bastante para erradicar a bactéria.", "É dose-independente: o efeito não varia com dose nem com intervalo, e a recrudescência da carga indica resistência bacteriana, devendo-se trocar a classe do antibiótico.", "É dependente da AUC: o efeito vem da exposição total do dia, e uma única dose de 500 mg a cada 24 h já iguala a de 125 mg a cada 6 h, sendo a recidiva mero acaso."], correctIndex: 0, explanation: "β-lactâmicos são tempo-dependentes (T > MIC). Com t½ curta, o intervalo longo deixa a concentração abaixo da MIC por horas e a bactéria volta a crescer; dobrar a dose compra pouco tempo adicional. O ajuste é encurtar o intervalo ou usar fármaco de meia-vida longa.", reference: "Craig WA. Clin Infect Dis 1998;26:1-10" },
+      { type: "mcq", question: "Gestante de 24 semanas com bacteriúria assintomática por E. coli sensível a cefalexina, SMX-TMP e ciprofloxacino. Na simulação, os três erradicam a carga, mas SMX-TMP e ciprofloxacino exibem aviso de contraindicação e barra de Teratogenicidade acima de 90%. Qual é a escolha mais adequada?", options: ["SMX-TMP em dose mínima, que reduz o risco teratogênico a níveis aceitáveis e é o regime mais barato, sendo a escolha racional depois do 1º trimestre.", "Ciprofloxacino em dose reduzida, porque ele erradica a carga mais rápido e o risco de artropatia fetal é só teórico e dispensa aviso na gestação.", "Cefalexina ou amoxicilina, que erradicam sem aviso nem barra de Teratogenicidade; a eficácia é equivalente, então a segurança fetal decide a escolha.", "Nenhum antibiótico: a bacteriúria assintomática não precisa de tratamento na gestação, e a urocultura só se repete se surgirem sintomas ou febre."], correctIndex: 2, explanation: "Na gestação a bacteriúria assintomática deve ser tratada (risco de pielonefrite e parto prematuro). Com eficácia equivalente, a segurança fetal decide: β-lactâmicos (cefalexina, amoxicilina) são seguros; SMX-TMP (antifolato no 1º trimestre; kernicterus no 3º) e fluoroquinolonas (artropatia no modelo animal) são evitados. Reduzir a dose não remove a contraindicação.", reference: "Nicolle LE et al. Clin Infect Dis 2019;68:e83-e110 (IDSA)" },
+      { type: "mcq", question: "Idoso internado com colite por C. difficile grave (leucócitos de 22.000/mm³). Na simulação, a vancomicina oral tem concentração plasmática zero e concentração intestinal muito alta, e o metronidazol tem concentração plasmática alta e intestinal moderada. Qual é a leitura mais adequada?", options: ["As duas são equivalentes, e a diferença de concentrações é irrelevante, porque o C. difficile é erradicado apenas pela suspensão do antibiótico causador e pela reidratação.", "A vancomicina oral é preferida: não é absorvida e atua direto no lúmen, onde está a infecção; o antibiótico causador deve ser suspenso e a reposição de volume faz parte do tratamento.", "O metronidazol é superior, porque a alta concentração plasmática garante a chegada do fármaco ao cólon e dispensa a suspensão do antibiótico que causou o quadro.", "A vancomicina oral só é preferida por ser mais barata, pois a concentração plasmática zero indica que o fármaco não age e a eficácia vem do efeito sobre a flora."], correctIndex: 1, explanation: "A vancomicina oral não é absorvida (plasma 0): toda a dose fica no lúmen, onde está o C. difficile. No episódio grave (leucócitos ≥ 15.000 ou creatinina > 1,5 mg/dL), vancomicina oral 125 mg a cada 6 h por 10 dias (ou fidaxomicina) é a escolha; o metronidazol ficou reservado a casos leves sem alternativa. Suspender o antibiótico causador e repor volume e eletrólitos completam o tratamento.", reference: "McDonald LC et al. Clin Infect Dis 2018;66:e1-e48; Johnson S et al. Clin Infect Dis 2021;73:e1029-e1044" },
     ],
   };
 }

@@ -39,20 +39,25 @@ interface Antibiotic {
   safePregnancy: boolean;
   safeDRC: boolean;
   safeElderly: boolean;
+  /** Só age na bexiga/urina: não alcança o parênquima renal (nitrofurantoína, fosfomicina oral). Só pesa na pielonefrite. */
+  soBexiga?: boolean;
+  /** Meia-vida da concentração NA URINA (h), usada nas infecções urinárias no lugar da t½ plasmática (a urina retém o fármaco por mais tempo que o plasma). */
+  siteHalfLife?: number;
 }
 
 // MIC values are calibrated in same arbitrary units as Cp (peak Cp at standard dose ~ 30-200 u.a.)
 // urinaryConcentration / intestinalConcentration are TISSUE PENETRATION FACTORS (site-vs-plasma) — values >1 mean drug concentrates in that compartment beyond plasma (e.g., nitrofurantoin in urine).
 const DRUGS: Antibiotic[] = [
   // ITU drugs
-  { name: "Nitrofurantoína", class: "Nitrofurano", doseMin: 50, doseMax: 100, doseUnit: "mg", intervalMin: 6, intervalMax: 8, bioavailability: 0.9, tmax: 1, halfLife: 0.5, urinaryConcentration: 50, intestinalConcentration: 0.05, spectrum: 0.3, mic: 20, sideEffects: { gi: 0.3, tendinite: 0, nefro: 0.15, disbiose: 0.1, foto: 0.05, qt: 0 }, routes: ["VO"], safePregnancy: true, safeDRC: false, safeElderly: true },
-  { name: "Fosfomicina", class: "Fosfomicina", doseMin: 3000, doseMax: 3000, doseUnit: "mg", intervalMin: 24, intervalMax: 24, bioavailability: 0.4, tmax: 2, halfLife: 36, urinaryConcentration: 40, intestinalConcentration: 0.1, spectrum: 0.4, mic: 25, sideEffects: { gi: 0.2, tendinite: 0, nefro: 0.05, disbiose: 0.08, foto: 0, qt: 0 }, routes: ["VO"], safePregnancy: true, safeDRC: true, safeElderly: true },
+  { name: "Nitrofurantoína", class: "Nitrofurano", doseMin: 50, doseMax: 100, doseUnit: "mg", intervalMin: 6, intervalMax: 8, bioavailability: 0.9, tmax: 1, halfLife: 0.5, urinaryConcentration: 50, intestinalConcentration: 0.05, spectrum: 0.3, mic: 20, sideEffects: { gi: 0.3, tendinite: 0, nefro: 0.15, disbiose: 0.1, foto: 0.05, qt: 0 }, routes: ["VO"], safePregnancy: true, safeDRC: false, safeElderly: true, soBexiga: true, siteHalfLife: 2 },
+  { name: "Fosfomicina", class: "Fosfomicina", doseMin: 3000, doseMax: 3000, doseUnit: "mg", intervalMin: 24, intervalMax: 24, bioavailability: 0.4, tmax: 2, halfLife: 36, urinaryConcentration: 100, intestinalConcentration: 0.1, spectrum: 0.4, mic: 25, sideEffects: { gi: 0.2, tendinite: 0, nefro: 0.05, disbiose: 0.08, foto: 0, qt: 0 }, routes: ["VO"], safePregnancy: true, safeDRC: true, safeElderly: true, soBexiga: true },
   { name: "SMX-TMP", class: "Sulfonamida", doseMin: 400, doseMax: 800, doseUnit: "mg", intervalMin: 12, intervalMax: 12, bioavailability: 0.85, tmax: 2, halfLife: 10, urinaryConcentration: 8, intestinalConcentration: 0.4, spectrum: 0.5, mic: 15, sideEffects: { gi: 0.2, tendinite: 0, nefro: 0.2, disbiose: 0.15, foto: 0.15, qt: 0.05 }, routes: ["VO"], safePregnancy: false, safeDRC: false, safeElderly: false },
-  { name: "Ciprofloxacino", class: "Fluoroquinolona", doseMin: 250, doseMax: 750, doseUnit: "mg", intervalMin: 12, intervalMax: 12, bioavailability: 0.7, tmax: 1.5, halfLife: 4, urinaryConcentration: 6, intestinalConcentration: 1.5, spectrum: 0.7, mic: 8, sideEffects: { gi: 0.25, tendinite: 0.3, nefro: 0.1, disbiose: 0.35, foto: 0.2, qt: 0.15 }, routes: ["VO", "EV"], safePregnancy: false, safeDRC: true, safeElderly: false },
-  { name: "Norfloxacino", class: "Fluoroquinolona", doseMin: 400, doseMax: 400, doseUnit: "mg", intervalMin: 12, intervalMax: 12, bioavailability: 0.4, tmax: 1.5, halfLife: 4, urinaryConcentration: 8, intestinalConcentration: 0.6, spectrum: 0.5, mic: 10, sideEffects: { gi: 0.2, tendinite: 0.25, nefro: 0.1, disbiose: 0.3, foto: 0.15, qt: 0.1 }, routes: ["VO"], safePregnancy: false, safeDRC: true, safeElderly: false },
-  { name: "Amoxicilina", class: "Betalactâmico", doseMin: 250, doseMax: 1000, doseUnit: "mg", intervalMin: 8, intervalMax: 8, bioavailability: 0.9, tmax: 1.5, halfLife: 1.3, urinaryConcentration: 5, intestinalConcentration: 0.4, spectrum: 0.4, mic: 12, sideEffects: { gi: 0.15, tendinite: 0, nefro: 0.05, disbiose: 0.15, foto: 0, qt: 0 }, routes: ["VO"], safePregnancy: true, safeDRC: true, safeElderly: true },
-  { name: "Cefalexina", class: "Cefalosporina 1ª", doseMin: 250, doseMax: 1000, doseUnit: "mg", intervalMin: 6, intervalMax: 8, bioavailability: 0.95, tmax: 1, halfLife: 1, urinaryConcentration: 12, intestinalConcentration: 0.2, spectrum: 0.45, mic: 14, sideEffects: { gi: 0.1, tendinite: 0, nefro: 0.05, disbiose: 0.1, foto: 0, qt: 0 }, routes: ["VO"], safePregnancy: true, safeDRC: true, safeElderly: true },
+  { name: "Ciprofloxacino", class: "Fluoroquinolona", doseMin: 250, doseMax: 750, doseUnit: "mg", intervalMin: 12, intervalMax: 12, bioavailability: 0.7, tmax: 1.5, halfLife: 4, urinaryConcentration: 6, intestinalConcentration: 4, spectrum: 0.7, mic: 8, sideEffects: { gi: 0.25, tendinite: 0.3, nefro: 0.1, disbiose: 0.35, foto: 0.2, qt: 0.15 }, routes: ["VO", "EV"], safePregnancy: false, safeDRC: true, safeElderly: false, siteHalfLife: 6 },
+  { name: "Norfloxacino", class: "Fluoroquinolona", doseMin: 400, doseMax: 400, doseUnit: "mg", intervalMin: 12, intervalMax: 12, bioavailability: 0.4, tmax: 1.5, halfLife: 4, urinaryConcentration: 12, intestinalConcentration: 0.6, spectrum: 0.5, mic: 10, sideEffects: { gi: 0.2, tendinite: 0.25, nefro: 0.1, disbiose: 0.3, foto: 0.15, qt: 0.1 }, routes: ["VO"], safePregnancy: false, safeDRC: true, safeElderly: false, siteHalfLife: 6 },
+  { name: "Amoxicilina", class: "Betalactâmico", doseMin: 250, doseMax: 1000, doseUnit: "mg", intervalMin: 8, intervalMax: 8, bioavailability: 0.9, tmax: 1.5, halfLife: 1.3, urinaryConcentration: 5, intestinalConcentration: 0.4, spectrum: 0.4, mic: 12, sideEffects: { gi: 0.15, tendinite: 0, nefro: 0.05, disbiose: 0.15, foto: 0, qt: 0 }, routes: ["VO"], safePregnancy: true, safeDRC: true, safeElderly: true, siteHalfLife: 3.5 },
+  { name: "Cefalexina", class: "Cefalosporina 1ª", doseMin: 250, doseMax: 1000, doseUnit: "mg", intervalMin: 6, intervalMax: 8, bioavailability: 0.95, tmax: 1, halfLife: 1, urinaryConcentration: 12, intestinalConcentration: 0.2, spectrum: 0.45, mic: 14, sideEffects: { gi: 0.1, tendinite: 0, nefro: 0.05, disbiose: 0.1, foto: 0, qt: 0 }, routes: ["VO"], safePregnancy: true, safeDRC: true, safeElderly: true, siteHalfLife: 2.5 },
   { name: "Ceftriaxona", class: "Cefalosporina 3ª", doseMin: 1000, doseMax: 2000, doseUnit: "mg", intervalMin: 24, intervalMax: 24, bioavailability: 1.0, tmax: 0.5, halfLife: 8, urinaryConcentration: 6, intestinalConcentration: 1.2, spectrum: 0.75, mic: 6, sideEffects: { gi: 0.15, tendinite: 0, nefro: 0.1, disbiose: 0.3, foto: 0, qt: 0 }, routes: ["EV", "IM"], safePregnancy: true, safeDRC: true, safeElderly: true },
+  { name: "Ertapenem", class: "Carbapenêmico", doseMin: 1000, doseMax: 1000, doseUnit: "mg", intervalMin: 24, intervalMax: 24, bioavailability: 1.0, tmax: 0.5, halfLife: 4, urinaryConcentration: 6, intestinalConcentration: 0.3, spectrum: 0.85, mic: 6, sideEffects: { gi: 0.15, tendinite: 0, nefro: 0.05, disbiose: 0.35, foto: 0, qt: 0 }, routes: ["EV", "IM"], safePregnancy: true, safeDRC: true, safeElderly: true, siteHalfLife: 6 },
   // Diarrhea drugs
   { name: "Azitromicina", class: "Macrolídeo", doseMin: 250, doseMax: 500, doseUnit: "mg", intervalMin: 24, intervalMax: 24, bioavailability: 0.4, tmax: 2, halfLife: 68, urinaryConcentration: 0.5, intestinalConcentration: 8, spectrum: 0.55, mic: 6, sideEffects: { gi: 0.2, tendinite: 0, nefro: 0.05, disbiose: 0.15, foto: 0, qt: 0.2 }, routes: ["VO"], safePregnancy: true, safeDRC: true, safeElderly: true },
   { name: "Metronidazol", class: "Nitroimidazol", doseMin: 250, doseMax: 500, doseUnit: "mg", intervalMin: 8, intervalMax: 8, bioavailability: 0.95, tmax: 1, halfLife: 8, urinaryConcentration: 0.8, intestinalConcentration: 5, spectrum: 0.35, mic: 10, sideEffects: { gi: 0.3, tendinite: 0, nefro: 0.05, disbiose: 0.05, foto: 0, qt: 0.05 }, routes: ["VO", "EV"], safePregnancy: false, safeDRC: true, safeElderly: true },
@@ -72,8 +77,25 @@ interface InfectionCase {
   initialBacterialLoad: number; // log10 UFC/mL
   expectedDrug: string;
   expectedHydration: boolean;
+  /** Antibiograma/agente provável. Sem este campo (casos por IA) todo antibiótico age como antes (perfil antigo). */
+  cobertura?: Cobertura;
+  /** Evolução do caso (interruptor "Evolução"): muda o tipo de infecção, a carga e a cobertura. */
+  evolucao?: { label: string; texto: string; infectionType: InfectionCase["infectionType"]; initialBacterialLoad: number; cobertura: Cobertura };
+  /** Antibiótico que originou o quadro: aparece o interruptor "Suspender"; mantido, a carga bacteriana não desce de 10^3,5 (não há erradicação). */
+  antibioticoCausador?: string;
   clinicalTip: string;
   references: string[];
+}
+
+/** Cobertura do agente do caso: "adequada" mata (×1), "parcial" mata devagar (×0,4), o resto não mata (×0). `semAlvo`: não há agente bacteriano a tratar. */
+interface Cobertura { agentes: string; adequada: string[]; parcial?: string[]; semAlvo?: boolean }
+type StatusCobertura = "adequada" | "parcial" | "inadequada" | "semAlvo";
+function coberturaDoFarmaco(drug: Antibiotic, cob?: Cobertura): StatusCobertura | null {
+  if (!cob) return null;
+  if (cob.semAlvo) return "semAlvo";
+  if (cob.adequada.includes(drug.name)) return "adequada";
+  if (cob.parcial?.includes(drug.name)) return "parcial";
+  return "inadequada";
 }
 
 const BUILT_IN_CASES: InfectionCase[] = [
@@ -82,65 +104,78 @@ const BUILT_IN_CASES: InfectionCase[] = [
     difficulty: "Médio",
     patient: { name: "Vanessa Queiroz", age: 20, weight: 58, sex: "F", specialGroup: [] },
     infectionType: "itu-nao-complicada",
-    scenario: "Mulher 20 anos, disúria, polaciúria e dor suprapúbica há 2 dias, sem febre, sem dor lombar. Vida sexual ativa, sem comorbidades. Urinálise: nitrito positivo, esterase leucocitária positiva, leucócitos 10-15/campo, bastonetes gram-negativos. Sem necessidade de urocultura na ITU não-complicada. O aluno deve selecionar entre nitrofurantoína 100mg 6/6h por 5 dias, fosfomicina 3g dose única, ou SMX-TMP (se resistência local <20%). Fluoroquinolonas devem ser EVITADAS na ITU não-complicada (reservar para infecções complicadas).",
+    scenario: "Mulher de 20 anos, 58 kg, com disúria, polaciúria e dor suprapúbica há 2 dias. Sem febre, sem dor lombar, sem comorbidades, sem uso recente de antibióticos e sem gestação. Vida sexual ativa. Urinálise: nitrito positivo, esterase leucocitária positiva, 10-15 leucócitos/campo e bastonetes Gram-negativos. Urocultura não solicitada. A resistência local da E. coli ao SMX-TMP é de 15%.",
     labResults: { nitrito: true, esterase: true, leucocitos: "10-15/campo", urocultura: "Não solicitada" },
     initialBacterialLoad: 5.5,
+    cobertura: { agentes: "E. coli (principal agente da cistite comunitária), sensível aos fármacos urinários habituais; a amoxicilina falha com frequência pela resistência local", adequada: ["Nitrofurantoína", "Fosfomicina", "SMX-TMP", "Ciprofloxacino", "Norfloxacino", "Cefalexina", "Ceftriaxona", "Ertapenem"], parcial: ["Amoxicilina"] },
     expectedDrug: "Nitrofurantoína",
     expectedHydration: false,
-    clinicalTip: "Na ITU não-complicada, a escolha de 1ª linha inclui nitrofurantoína (100mg 6/6h × 5d), fosfomicina (3g dose única) ou SMX-TMP (se resistência local <20%). Fluoroquinolonas NÃO são 1ª linha (risco de tendinopatia, disbiose, seleção de resistência, prolongamento de QT). Nitrofurantoína atinge concentrações urinárias altas (>100× a CIM) mas não trata pielonefrite por não atingir parênquima renal. O diagnóstico é clínico — urocultura não é necessária em cistite não-complicada.",
-    references: ["Aula 11 – Conhecendo a ITU", "Aula 12 – Tratando a ITU", "IDSA Guidelines 2011"],
+    clinicalTip: "Na ITU não-complicada, as opções de 1ª linha são nitrofurantoína (100 mg 6/6 h × 5 d), fosfomicina (3 g em dose única) e SMX-TMP (se a resistência local for < 20%). Fluoroquinolonas ficam reservadas para infecções complicadas (risco de tendinopatia, disbiose, seleção de resistência e prolongamento do QT). A nitrofurantoína atinge concentrações urinárias muito altas, mas não alcança o parênquima renal. O diagnóstico é clínico: urocultura não é necessária na cistite não-complicada.",
+    references: ["Gupta K et al. Clin Infect Dis 2011;52:e103-e120 (IDSA/ESCMID)", "Aula 11 – Conhecendo a ITU", "Aula 12 – Tratando a ITU"],
   },
   {
     title: "Caso 2: Pielonefrite com E. coli ESBL — Escalonamento",
     difficulty: "Difícil",
     patient: { name: "Marcos Rodrigues", age: 35, weight: 80, sex: "M", specialGroup: [] },
     infectionType: "pielonefrite",
-    scenario: "Homem 35 anos, febre 38.8°C, calafrios, dor lombar esquerda, náusea e vômito há 2 dias. Giordano positivo à esquerda. Hemograma: leucocitose 15.000 com desvio. Urinálise: piúria intensa, nitrito positivo. Urocultura pendente — iniciou ciprofloxacino 500mg VO 12/12h. Após 48h, urocultura: E. coli ESBL, resistente a ciprofloxacino e SMX-TMP, sensível a ceftriaxona, ertapenem e amicacina. Paciente persistindo febril. O aluno deve escalonar para ceftriaxona 1g EV ou ertapenem (ESBL), interpretar antibiograma e planejar step-down para VO quando afebril por 48h.",
-    labResults: { nitrito: true, esterase: true, leucocitos: "Intensa piúria", urocultura: "E. coli ESBL (R: cipro, SMX-TMP; S: ceftriaxona, ertapenem, amicacina)" },
+    scenario: "Homem de 35 anos, 80 kg, com febre de 38,8 °C, calafrios, dor lombar esquerda, náuseas e vômitos há 2 dias; Giordano positivo à esquerda. Leucócitos 15.000/mm³ com desvio. Urinálise: piúria intensa e nitrito positivo. Iniciou ciprofloxacino 500 mg VO 12/12 h empiricamente. Após 48 h a urocultura mostra E. coli produtora de ESBL, resistente a ciprofloxacino, SMX-TMP e ceftriaxona, e sensível a ertapenem, amicacina, nitrofurantoína e fosfomicina. Continua febril.",
+    labResults: { nitrito: true, esterase: true, leucocitos: "Intensa piúria", urocultura: "E. coli ESBL (R: ciprofloxacino, SMX-TMP, ceftriaxona; S: ertapenem, amicacina, nitrofurantoína, fosfomicina)" },
     initialBacterialLoad: 7,
-    expectedDrug: "Ceftriaxona",
+    cobertura: { agentes: "E. coli produtora de ESBL: resistente a ciprofloxacino, SMX-TMP e ceftriaxona; sensível a ertapenem, nitrofurantoína e fosfomicina", adequada: ["Ertapenem", "Nitrofurantoína", "Fosfomicina"] },
+    expectedDrug: "Ertapenem",
     expectedHydration: false,
-    clinicalTip: "Na pielonefrite com E. coli ESBL, o escalonamento para carbapenêmico (ertapenem) ou cefalosporina de 3ª geração (se sensível no antibiograma) é necessário. A ceftriaxona é opção se CIM favorável. O step-down para VO é possível após 48-72h afebril, guiado pelo antibiograma. A fosfomicina EV pode ser alternativa em alguns cenários. ESBL hidrolisa penicilinas e cefalosporinas de 1ª/2ª geração, mas geralmente poupa carbapenêmicos.",
-    references: ["Aula 12 – Tratando a ITU", "Aula 13 – ITU em Grupos Especiais", "Gupta K et al. CID 2011"],
+    clinicalTip: "ESBL hidrolisa penicilinas e cefalosporinas (inclusive a ceftriaxona), mas poupa os carbapenêmicos: na pielonefrite grave ou bacteremia por ESBL o carbapenêmico (ertapenem em quem não está em estado crítico) é a escolha. O step-down para VO só é possível se existir fármaco oral sensível no antibiograma, após estabilidade clínica. Nitrofurantoína e fosfomicina oral não tratam pielonefrite por não atingirem o parênquima renal.",
+    references: ["Harris PNA et al. JAMA 2018;320:984 (MERINO)", "Tamma PD et al. Clin Infect Dis 2022 (IDSA, guia de infecções por bactérias resistentes)", "Gupta K et al. Clin Infect Dis 2011"],
   },
   {
     title: "Caso 3: ITU na Gestação — Antibióticos Seguros",
     difficulty: "Médio",
     patient: { name: "Ana Luísa", age: 28, weight: 68, sex: "F", specialGroup: ["Gestante (24 sem)"] },
     infectionType: "itu-nao-complicada",
-    scenario: "Gestante 28 anos, 24 semanas de gestação, assintomática. Urocultura de rotina do pré-natal: E. coli >100.000 UFC/mL. Bacteriúria assintomática. Na gestação, bacteriúria assintomática DEVE ser tratada (risco de pielonefrite e parto prematuro). O aluno deve selecionar antibiótico seguro na gestação: cefalexina 500mg 6/6h × 7d, amoxicilina 500mg 8/8h × 7d, ou nitrofurantoína (segura até 36 semanas). Contraindica: SMX-TMP (1º trimestre: defeitos do tubo neural; 3º trimestre: kernicterus), fluoroquinolonas (artropatia fetal), tetraciclinas (hipoplasia do esmalte dentário).",
-    labResults: { nitrito: true, esterase: false, leucocitos: "Normal", urocultura: "E. coli >100.000 UFC/mL (sensível a cefalexina, amoxicilina, nitrofurantoína)" },
+    scenario: "Gestante de 28 anos, 68 kg, com 24 semanas de gestação, sem sintomas urinários. A urocultura de rotina do pré-natal mostrou E. coli > 100.000 UFC/mL, sensível a cefalexina, amoxicilina, nitrofurantoína, SMX-TMP e ciprofloxacino. Urinálise: nitrito positivo, esterase negativa, sem piúria. Sem alergias.",
+    labResults: { nitrito: true, esterase: false, leucocitos: "Normal", urocultura: "E. coli > 100.000 UFC/mL (S: cefalexina, amoxicilina, nitrofurantoína, SMX-TMP, ciprofloxacino)" },
     initialBacterialLoad: 5,
+    cobertura: { agentes: "E. coli > 10⁵ UFC/mL, sensível a todos os fármacos testados", adequada: ["Cefalexina", "Amoxicilina", "Nitrofurantoína", "Fosfomicina", "Ceftriaxona", "SMX-TMP", "Ciprofloxacino", "Norfloxacino", "Ertapenem"] },
     expectedDrug: "Cefalexina",
     expectedHydration: false,
-    clinicalTip: "Na gestação, a bacteriúria assintomática deve SEMPRE ser tratada (diferente da população geral) devido ao risco de 20-40% de progressão para pielonefrite e associação com parto prematuro. Antibióticos seguros: betalactâmicos (amoxicilina, cefalexina), nitrofurantoína (evitar após 36 sem — risco de anemia hemolítica neonatal). CONTRAINDICADOS: fluoroquinolonas (lesão cartilagem fetal), SMX-TMP (1º tri: anti-folato teratogênico; 3º tri: competição com bilirrubina → kernicterus), tetraciclinas (deposição dentária).",
-    references: ["Aula 13 – ITU em Grupos Especiais", "Smaill FM, Vazquez JC. Cochrane 2019", "NICE Antenatal Care Guidelines"],
+    clinicalTip: "Na gestação a bacteriúria assintomática deve ser tratada (diferente da população geral): sem tratamento, parte importante evolui para pielonefrite, com risco de parto prematuro. Opções seguras: betalactâmicos (cefalexina, amoxicilina) e, com ressalvas, nitrofurantoína (evitar no 1º trimestre se houver alternativa e perto do termo). Contraindicados: fluoroquinolonas (artropatia no modelo animal), SMX-TMP (antifolato no 1º trimestre; kernicterus no 3º) e tetraciclinas (esmalte dentário).",
+    references: ["Nicolle LE et al. Clin Infect Dis 2019;68:e83 (IDSA, bacteriúria assintomática)", "Smaill FM, Vazquez JC. Cochrane Database Syst Rev 2019", "Aula 13 – ITU em Grupos Especiais"],
   },
   {
     title: "Caso 4: Diarreia Aquosa vs Disenteria — Algoritmo de Conduta",
     difficulty: "Médio",
     patient: { name: "João Santos", age: 45, weight: 78, sex: "M", specialGroup: [] },
     infectionType: "diarreia-aquosa",
-    scenario: "Homem 45 anos, diarreia aquosa há 3 dias (6-8 episódios/dia), sem sangue, sem febre, sem muco. Viajou recentemente. Desidratação leve (mucosas secas, turgor diminuído). O aluno deve diferenciar diarreia aquosa (viral/toxigênica — não requer antibiótico) de disenteria (invasiva — requer antibiótico). Conduta inicial: SRO + medidas não-farmacológicas (dieta BRAT, evitar laticínios e cafeína). EVOLUÇÃO: após 2 dias, retorna com fezes sanguinolentas, febre 38.5°C e tenesmo → agora é disenteria! Aluno deve selecionar ciprofloxacino 500mg 12/12h × 3d ou azitromicina 500mg/dia × 3d.",
+    scenario: "Homem de 45 anos, 78 kg, com diarreia há 3 dias (6-8 evacuações aquosas por dia), sem sangue, sem muco e sem febre. Voltou de viagem há 4 dias. Desidratação leve: mucosas secas e turgor diminuído. Coprocultura pendente. Use o interruptor \"Evolução: dia 3\" para ver como ele retorna dois dias depois.",
     labResults: { coprocultura: "Pendente", leucocitosFecais: false },
     initialBacterialLoad: 4,
+    cobertura: { agentes: "Nenhum agente bacteriano invasor identificado (quadro aquoso: vírus ou E. coli toxigênica)", adequada: [], semAlvo: true },
+    evolucao: {
+      label: "Evolução: dia 3 (2 dias depois)",
+      texto: "Retorna com fezes sanguinolentas, febre de 38,5 °C e tenesmo. Coprocultura: Shigella sonnei, sensível a azitromicina e ciprofloxacino, resistente a SMX-TMP.",
+      infectionType: "disenteria",
+      initialBacterialLoad: 6,
+      cobertura: { agentes: "Shigella sonnei (coprocultura): sensível a azitromicina e ciprofloxacino, resistente a SMX-TMP", adequada: ["Azitromicina", "Ciprofloxacino"] },
+    },
     expectedDrug: "SRO (Soro de Reidratação)",
     expectedHydration: true,
-    clinicalTip: "O algoritmo de decisão para diarreia infecciosa: 1) Diarreia aquosa SEM sangue/febre → provavelmente viral ou toxigênica (ETEC, cólera) → NÃO usar antibiótico, apenas SRO + suporte. 2) Disenteria (sangue, muco, febre, tenesmo) → provável invasão bacteriana (Shigella, EIEC, Campylobacter, Salmonella) → antibiótico indicado (ciprofloxacino ou azitromicina). A hidratação com SRO é SEMPRE a base do tratamento. Loperamida é contraindicada na disenteria (risco de megacólon tóxico). Zinco é recomendado em crianças <5 anos.",
-    references: ["Aula 14 – Entendendo a Diarreia Infecciosa", "Aula 15 – Disenteria vs Diarreia", "WHO ORS Guidelines 2005"],
+    clinicalTip: "Diarreia aquosa sem sangue e sem febre: provavelmente viral ou toxigênica, tratamento de suporte (SRO) sem antibiótico. Disenteria (sangue, febre, tenesmo): invasão bacteriana (Shigella, Campylobacter, Salmonella) e o antibiótico passa a ter indicação, escolhido pelo antibiograma e pela resistência local. A reidratação é a base nos dois momentos. Loperamida é evitada na disenteria. Zinco é recomendado em crianças < 5 anos.",
+    references: ["Riddle MS et al. Am J Gastroenterol 2016;111:602 (ACG, diarreia infecciosa aguda)", "Shane AL et al. Clin Infect Dis 2017 (IDSA, diarreia infecciosa)", "Aula 14 – Entendendo a Diarreia Infecciosa", "Aula 15 – Disenteria vs Diarreia"],
   },
   {
     title: "Caso 5: Diarreia por C. difficile — Complicações",
     difficulty: "Difícil",
     patient: { name: "Fernando Torres", age: 72, weight: 70, sex: "M", specialGroup: ["Idoso", "Internado"] },
     infectionType: "c-difficile",
-    scenario: "Homem 72 anos, internado há 10 dias por pneumonia (tratado com clindamicina). Desenvolveu diarreia aquosa profusa (10-12 episódios/dia) há 3 dias, dor abdominal difusa, febre 38.2°C. Leucocitose 22.000, PCR elevada. Toxina A/B de C. difficile positiva no ELISA. Desidratação moderada: taquicardia (FC 105), hipotensão ortostática, Na⁺ 132 mEq/L. O aluno deve: 1) Suspender clindamicina (antibiótico causador); 2) Corrigir desidratação (SRO/EV); 3) Iniciar metronidazol 500mg VO 8/8h (episódio leve-moderado) ou vancomicina oral 125mg 6/6h (episódio grave ou 1ª recorrência). Monitorar complicações: megacólon tóxico, distúrbio eletrolítico, choque séptico.",
+    scenario: "Homem de 72 anos, 70 kg, internado há 10 dias por pneumonia, em uso de clindamicina. Há 3 dias tem diarreia aquosa profusa (10-12 evacuações por dia), dor abdominal difusa e febre de 38,2 °C. Leucócitos 22.000/mm³, PCR elevada, creatinina 1,2 mg/dL (basal 1,0). Toxina A/B de C. difficile positiva (ELISA). Desidratação moderada: FC 105 bpm, hipotensão ortostática e Na⁺ 132 mEq/L. A pneumonia melhorou e está no 9º dia de clindamicina, esquema que a equipe pode encerrar.",
     labResults: { toxinaCD: true, leucocitosFecais: true, coprocultura: "C. difficile toxigênico" },
     initialBacterialLoad: 6,
+    cobertura: { agentes: "Clostridioides difficile toxigênico (episódio grave: leucócitos > 15.000/mm³)", adequada: ["Vancomicina oral"], parcial: ["Metronidazol"] },
+    antibioticoCausador: "Clindamicina",
     expectedDrug: "Vancomicina oral",
     expectedHydration: true,
-    clinicalTip: "C. difficile: principal causa de diarreia nosocomial associada a antibióticos. Fatores de risco: antibióticos de amplo espectro (clindamicina, fluoroquinolonas, cefalosporinas), idade >65 anos, internação prolongada, IBPs. Tratamento: SUSPENDER o antibiótico causador + metronidazol 500mg VO 8/8h × 10-14d (episódio inicial leve-moderado) OU vancomicina oral 125mg 6/6h × 10d (grave: leucocitose >15.000, creatinina >1.5×, febre). Vancomicina oral NÃO é absorvida → age localmente no intestino. Fidaxomicina é alternativa. Recorrências: vancomicina em esquema pulsado. Complicações: megacólon tóxico (distensão >6cm, íleo paralítico → colectomia de emergência).",
-    references: ["Aula 16 – Complicações da Diarreia", "McDonald LC et al. CID 2018 (IDSA/SHEA Guidelines)", "Leffler DA, Lamont JT. NEJM 2015"],
+    clinicalTip: "C. difficile é a principal causa de diarreia nosocomial associada a antibióticos (clindamicina, fluoroquinolonas, cefalosporinas; idade > 65 anos, internação longa e IBP somam risco). Tratamento: suspender (ou reduzir ao mínimo) o antibiótico causador, repor volume e usar vancomicina oral 125 mg 6/6 h × 10 d ou fidaxomicina; metronidazol fica só para episódio leve quando os outros não estão disponíveis. Episódio grave: leucócitos > 15.000/mm³ ou creatinina > 1,5 mg/dL. A vancomicina oral não é absorvida: age localmente no lúmen intestinal. Megacólon tóxico (íleo, distensão > 6 cm) exige avaliação cirúrgica.",
+    references: ["Johnson S et al. Clin Infect Dis 2021;73:e1029 (IDSA/SHEA, atualização focada 2021)", "McDonald LC et al. Clin Infect Dis 2018;66:e1 (IDSA/SHEA)", "Aula 16 – Complicações da Diarreia"],
   },
 ];
 
@@ -148,12 +183,14 @@ const BUILT_IN_CASES: InfectionCase[] = [
 function computeSimulation(
   drug: Antibiotic, dose: number, interval: number,
   hydration: boolean, specialGroups: { gestante: boolean; idoso: boolean; drc: boolean; crianca: boolean; cateter: boolean; imunossuprimido: boolean },
-  infectionType: string, initialBacterialLoad: number
+  infectionType: string, initialBacterialLoad: number,
+  cobertura?: Cobertura, causadorAtivo = false
 ) {
   const hours = Array.from({ length: 337 }, (_, i) => i * 0.5); // 0-168h (7 days) in 0.5h steps
   // Dose multiplier: how many "standard doses" the user prescribed (1.0 = clinical minimum / standard)
   const doseMultiplier = dose / drug.doseMin;
   const isSRO = drug.name.startsWith("SRO");
+  const hydrated = hydration || isSRO; // escolher a SRO como prescrição já hidrata o paciente
   const isVancoOral = drug.bioavailability === 0 && drug.intestinalConcentration > 0;
   const isFosfomicina = drug.name.includes("Fosfomicina");
 
@@ -165,15 +202,19 @@ function computeSimulation(
 
   // DRC penalty for urinary concentration (drug doesn't reach urine adequately)
   let effectiveUrinaryFactor = drug.urinaryConcentration;
+  if (drug.soBexiga && infectionType === "pielonefrite") effectiveUrinaryFactor *= 0.1; // não alcança o parênquima renal
   if (specialGroups.drc && !drug.safeDRC) {
     effectiveUrinaryFactor *= 0.15;
   }
 
   const tissueFactor = isUTI ? effectiveUrinaryFactor : drug.intestinalConcentration;
 
+  const status = coberturaDoFarmaco(drug, cobertura);
+  const killMult = status === null || status === "adequada" ? 1 : status === "parcial" ? 0.4 : 0;
   const data: { hour: number; bacterialLoad: number; cpPlasma: number; cpSite: number; micLine: number; temperature: number; leucocitos: number; pcr: number }[] = [];
 
   let currentBacterialLoad = initialBacterialLoad;
+  const CARGA_RESIDUAL_CAUSADOR = 3.5; // log10 UFC/mL (acima da faixa de erradicação, < 3)
   const bacterialGrowthRate = 0.18; // log10/h regrowth when Cp < MIC
   const maxBacterialLoad = initialBacterialLoad + 0.5;
 
@@ -223,6 +264,16 @@ function computeSimulation(
       const absorption = drug.bioavailability * (1 - Math.exp(-tSinceDose / drug.tmax));
       const slowElim = Math.exp(-0.693 * tSinceDose / urinaryHalfLife);
       cpSite = absorption * slowElim * doseMultiplier * effectiveUrinaryFactor * 4;
+    } else if (drug.siteHalfLife && isUTI) {
+      // Infecção urinária: a concentração urinária segue a meia-vida do sítio (siteHalfLife), não a do plasma
+      const maxDoses = Math.floor(h / interval) + 1;
+      let siteSum = 0;
+      for (let d = 0; d < maxDoses; d++) {
+        const tSinceDose = h - d * interval;
+        if (tSinceDose < 0) continue;
+        siteSum += drug.bioavailability * (1 - Math.exp(-tSinceDose / Math.max(drug.tmax, 0.1))) * Math.exp(-0.693 * tSinceDose / drug.siteHalfLife);
+      }
+      cpSite = siteSum * doseMultiplier * PLASMA_SCALE * tissueFactor / 4;
     } else {
       cpSite = cpPlasma * tissueFactor / 4; // tissueFactor scaled (1 ≈ same as plasma)
     }
@@ -230,20 +281,24 @@ function computeSimulation(
     // Bacterial dynamics: kill if cpSite > MIC, else regrow
     if (idx > 0) {
       const dt = 0.5;
-      if (isSRO) {
+      if (status === "semAlvo") {
+        // sem agente bacteriano a tratar: a carga não depende do antibiótico
+      } else if (isSRO) {
         currentBacterialLoad = Math.min(maxBacterialLoad, currentBacterialLoad + bacterialGrowthRate * dt * 0.2);
-      } else if (cpSite > drug.mic) {
+      } else if (cpSite > drug.mic && killMult > 0) {
         const ratio = cpSite / drug.mic;
         // Hill-like kill: more aggressive when well above MIC
-        const killFactor = Math.min(0.04 * ratio * (0.4 + drug.spectrum), 0.6);
-        currentBacterialLoad = Math.max(0, currentBacterialLoad - killFactor * dt);
+        const killFactor = Math.min(0.04 * ratio * (0.4 + drug.spectrum), 0.6) * killMult;
+        // Com o antibiótico causador mantido não há recolonização da flora: a carga estaciona acima da faixa de erradicação
+        currentBacterialLoad = Math.max(causadorAtivo ? CARGA_RESIDUAL_CAUSADOR : 0, currentBacterialLoad - killFactor * dt);
       } else if (currentBacterialLoad > 0.5) {
         currentBacterialLoad = Math.min(maxBacterialLoad, currentBacterialLoad + bacterialGrowthRate * dt);
       }
     }
 
-    const infectionSeverity = currentBacterialLoad / Math.max(initialBacterialLoad, 0.1);
-    const hydrationBonus = hydration ? 0.15 : 0;
+    // Sem agente bacteriano (diarreia aquosa): quadro leve fixo, sem febre; o antibiótico não muda a gravidade
+    const infectionSeverity = status === "semAlvo" ? 0.25 : currentBacterialLoad / Math.max(initialBacterialLoad, 0.1);
+    const hydrationBonus = hydrated ? 0.15 : 0;
     const temperature = 36.5 + infectionSeverity * 2.5 - hydrationBonus;
     const leucocitos = 5000 + infectionSeverity * 15000;
     const pcr = 5 + infectionSeverity * 150;
@@ -295,12 +350,12 @@ function computeSimulation(
   const lastData = data[data.length - 1];
   const vitals = {
     temp: lastData?.temperature ?? 37,
-    fc: Math.round(72 + (lastData?.temperature ?? 37 - 37) * 15 + (hydration ? 0 : 10)),
+    fc: Math.round(76 + ((lastData?.temperature ?? 36.5) - 36.5) * 15 + (hydrated ? 0 : 10)),
     leucocitos: lastData?.leucocitos ?? 8000,
     pcr: lastData?.pcr ?? 5,
   };
 
-  return { data, sideEffectData, vitals, warnings, finalBacterialLoad: lastData?.bacterialLoad ?? initialBacterialLoad };
+  return { data, sideEffectData, vitals, warnings, finalBacterialLoad: lastData?.bacterialLoad ?? initialBacterialLoad, cobertura: status };
 }
 
 export default function SimuladorInfeccoesAntibioticos() {
@@ -330,6 +385,8 @@ export default function SimuladorInfeccoesAntibioticos() {
   const [challengeCompleted, setChallengeCompleted] = useState(false);
   const [lastScore, setLastScore] = useState(0);
   const [showFeedback, setShowFeedback] = useState(false);
+  const [evoluiu, setEvoluiu] = useState(false);
+  const [causadorSuspenso, setCausadorSuspenso] = useState(false);
 
   const drug = DRUGS[selectedDrugIdx];
 
@@ -345,6 +402,7 @@ export default function SimuladorInfeccoesAntibioticos() {
         initialBacterialLoad: cd.initialBacterialLoad ?? 5,
         expectedDrug: cd.expectedDrug ?? "",
         expectedHydration: cd.expectedHydration ?? false,
+        cobertura: cd.cobertura, evolucao: cd.evolucao, antibioticoCausador: cd.antibioticoCausador,
         clinicalTip: cd.clinicalTip ?? "",
         references: cd.references ?? [],
       });
@@ -357,6 +415,8 @@ export default function SimuladorInfeccoesAntibioticos() {
       setDose(DRUGS[0].doseMin);
       setInterval_(DRUGS[0].intervalMin);
       setHydration(false);
+      setEvoluiu(false);
+      setCausadorSuspenso(false);
       const groups = activeCase.patient.specialGroup.map(g => g.toLowerCase());
       setSpecialGroups({
         gestante: groups.some(g => g.includes("gestante") || g.includes("gravidez")),
@@ -378,9 +438,15 @@ export default function SimuladorInfeccoesAntibioticos() {
     }
   }, [selectedDrugIdx]);
 
+  // Fase ativa do caso: com o interruptor "Evolução" ligado valem o tipo de infecção, a carga e a cobertura da evolução.
+  const fase = activeCase?.evolucao && evoluiu ? activeCase.evolucao : activeCase;
+  const faseType = fase?.infectionType ?? "itu-nao-complicada";
+  const faseLoad = fase?.initialBacterialLoad ?? 5;
+  const faseCob = fase?.cobertura;
+  const causadorAtivo = !!activeCase?.antibioticoCausador && !causadorSuspenso;
   const simulation = useMemo(() =>
-    computeSimulation(drug, dose, interval, hydration, specialGroups, activeCase?.infectionType ?? "itu-nao-complicada", activeCase?.initialBacterialLoad ?? 5),
-    [drug, dose, interval, hydration, specialGroups, activeCase?.infectionType, activeCase?.initialBacterialLoad]
+    computeSimulation(drug, dose, interval, hydration, specialGroups, faseType, faseLoad, faseCob, causadorAtivo),
+    [drug, dose, interval, hydration, specialGroups, faseType, faseLoad, faseCob, causadorAtivo]
   );
 
   // Subsample data for display (every 4th point = ~2h intervals)
@@ -400,9 +466,9 @@ export default function SimuladorInfeccoesAntibioticos() {
 
   const handleFinish = useCallback(() => {
     if (!activeCase || submitted) return 0;
-    const drugOk = drug.name === activeCase.expectedDrug;
+    const drugOk = drug.name === activeCase.expectedDrug || (evoluiu && simulation.cobertura === "adequada");
     const hydOk = activeCase.expectedHydration === hydration;
-    const loadReduced = simulation.finalBacterialLoad < activeCase.initialBacterialLoad * 0.5;
+    const loadReduced = simulation.cobertura === "semAlvo" || simulation.finalBacterialLoad < faseLoad * 0.5;
     const noContraindication = simulation.warnings.length === 0;
     const s = (drugOk ? 35 : 0) + (hydOk ? 20 : 0) + (loadReduced ? 25 : 0) + (noContraindication ? 20 : 0);
     setLastScore(s);
@@ -410,12 +476,12 @@ export default function SimuladorInfeccoesAntibioticos() {
       { label: "Antibiótico selecionado", userChoice: drug.name, idealChoice: activeCase.expectedDrug, correct: drugOk, category: "Seleção" },
       { label: "Dose", userChoice: `${dose} ${drug.doseUnit}`, idealChoice: `${drug.doseMin}-${drug.doseMax} ${drug.doseUnit}`, correct: true, category: "Posologia" },
       { label: "Hidratação", userChoice: `${hydration} mL/dia`, idealChoice: `${activeCase.expectedHydration} mL/dia`, correct: hydOk, category: "Suporte clínico" },
-      { label: "Redução da carga bacteriana", userChoice: `${simulation.finalBacterialLoad.toFixed(0)} UFC`, idealChoice: `< ${(activeCase.initialBacterialLoad * 0.5).toFixed(0)} UFC`, correct: loadReduced, category: "Desfecho clínico" },
+      { label: "Redução da carga bacteriana", userChoice: `${simulation.finalBacterialLoad.toFixed(0)} UFC`, idealChoice: `< ${(faseLoad * 0.5).toFixed(0)} UFC`, correct: loadReduced, category: "Desfecho clínico" },
       { label: "Contraindicações", userChoice: simulation.warnings.length === 0 ? "Nenhuma" : simulation.warnings.join("; "), idealChoice: "Nenhuma", correct: noContraindication, category: "Segurança" },
     ];
     submitResults({ score: s, actions: buildSimulatorDecisions("infeccoes-antibioticos", decisions) });
     return s;
-  }, [activeCase, drug, dose, interval, hydration, simulation.finalBacterialLoad, simulation.warnings, submitted, submitResults]);
+  }, [activeCase, drug, dose, interval, hydration, evoluiu, faseLoad, simulation.cobertura, simulation.finalBacterialLoad, simulation.warnings, submitted, submitResults]);
 
   useEffect(() => {
     if (challengeCompleted && !submitted && activeCase) {
@@ -438,7 +504,7 @@ export default function SimuladorInfeccoesAntibioticos() {
     infectionType: c.infectionType ?? "itu-nao-complicada", scenario: c.scenario ?? "",
     labResults: c.labResults ?? {},
     initialBacterialLoad: c.initialBacterialLoad ?? 5, expectedDrug: c.expectedDrug ?? "",
-    expectedHydration: c.expectedHydration ?? false, clinicalTip: c.clinicalTip ?? "",
+    expectedHydration: c.expectedHydration ?? false, cobertura: c.cobertura, evolucao: c.evolucao, antibioticoCausador: c.antibioticoCausador, clinicalTip: c.clinicalTip ?? "",
     references: c.references ?? [],
   });
 
@@ -496,7 +562,7 @@ export default function SimuladorInfeccoesAntibioticos() {
       caseTitle={activeCase.title}
       difficulty={activeCase.difficulty}
       onBack={isEmbed ? undefined : isVirtualRoom ? () => navigate("/") : () => setActiveCase(null)}
-      actions={<><Badge variant="secondary">{typeLabels[activeCase.infectionType] ?? activeCase.infectionType}</Badge><ShareToolButton toolSlug="infeccoes-antibioticos" toolName="Infecções e Antibioticoterapia" caseId={activeCase.title} /></>}
+      actions={<><Badge variant="secondary">{typeLabels[faseType] ?? faseType}</Badge><ShareToolButton toolSlug="infeccoes-antibioticos" toolName="Infecções e Antibioticoterapia" caseId={activeCase.title} /></>}
       banners={<>
         {examFeedback && <ExamFeedbackOverlay score={examFeedback.score} simulatorSlug={SLUG} caseTitle={examFeedback.caseTitle} examProgress={examProgress!} onProceed={proceedToNext} isFinalActivity={examFeedback.isFinalActivity} />}
         <ExamBanner simulatorSlug={SLUG} caseTitle={activeCase.title} examProgress={examProgress} />
@@ -510,7 +576,7 @@ export default function SimuladorInfeccoesAntibioticos() {
           scenario={activeCase.scenario}
           extra={<>
             {activeCase.patient.specialGroup.length > 0 && <p className="text-xs"><span className="text-muted-foreground">Grupo especial:</span> {activeCase.patient.specialGroup.join(", ")}</p>}
-            <p className="text-xs"><span className="text-muted-foreground">Carga bacteriana inicial:</span> <span className="font-mono font-semibold text-status-crit">10^{activeCase.initialBacterialLoad} UFC/mL</span></p>
+            <p className="text-xs"><span className="text-muted-foreground">Carga bacteriana inicial:</span> <span className="font-mono font-semibold text-status-crit">10^{faseLoad} UFC/mL</span></p>
           </>}
         />
         {labRows.length > 0 && (
@@ -531,6 +597,18 @@ export default function SimuladorInfeccoesAntibioticos() {
           <div className="space-y-1 rounded-xl border border-status-crit/40 bg-status-crit/5 px-4 py-3">
             {simulation.warnings.map((w, i) => <p key={i} className="text-sm font-medium text-status-crit">{w}</p>)}
           </div>
+        )}
+
+        {faseCob && (
+          <ShellPanel title="Cobertura do agente (antibiograma)" icon={<Bug />}>
+            <p className="text-xs text-muted-foreground">Agente: {faseCob.agentes}</p>
+            <p className="mt-1 text-sm font-medium">
+              {drug.name}:{" "}
+              <span className={simulation.cobertura === "adequada" ? "text-status-ok" : simulation.cobertura === "parcial" ? "text-status-warn" : "text-status-crit"}>
+                {simulation.cobertura === "adequada" ? "cobertura adequada" : simulation.cobertura === "parcial" ? "cobertura parcial (mata devagar)" : simulation.cobertura === "semAlvo" ? "sem agente bacteriano a tratar" : "sem atividade contra o agente (resistente ou fora do espectro)"}
+              </span>
+            </p>
+          </ShellPanel>
         )}
 
         <ShellPanel title="Painel clínico e monitoramento" icon={<Activity />} aside={running && <span className="text-[11px] font-semibold text-primary">Simulando…</span>}>
@@ -624,6 +702,15 @@ export default function SimuladorInfeccoesAntibioticos() {
               <div className="flex justify-between text-xs"><span className="text-muted-foreground">Intervalo</span><span className="font-mono font-semibold text-primary">{interval} h</span></div>
               <Slider value={[interval]} onValueChange={([v]) => setInterval_(v)} min={drug.intervalMin} max={Math.max(drug.intervalMax, 24)} step={1} />
             </div>
+            {activeCase.evolucao && (
+              <div className="space-y-1.5">
+                <label className="flex cursor-pointer items-center justify-between gap-3 text-sm">{activeCase.evolucao.label}<Switch checked={evoluiu} onCheckedChange={setEvoluiu} /></label>
+                {evoluiu && <p className="rounded-md bg-muted/50 p-2 text-[11px] text-muted-foreground">{activeCase.evolucao.texto}</p>}
+              </div>
+            )}
+            {activeCase.antibioticoCausador && (
+              <label className="flex cursor-pointer items-center justify-between gap-3 text-sm">Suspender {activeCase.antibioticoCausador}<Switch checked={causadorSuspenso} onCheckedChange={setCausadorSuspenso} /></label>
+            )}
             <label className="flex cursor-pointer items-center justify-between gap-3 text-sm">Hidratação (SRO/EV)<Switch checked={hydration} onCheckedChange={setHydration} /></label>
             <div className="space-y-2.5 border-t border-border pt-3">
               <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Grupo especial do paciente</p>
@@ -648,7 +735,7 @@ export default function SimuladorInfeccoesAntibioticos() {
       challenge={
         <SimulatorChallengeMode
           challengeSet={getInfeccoesAntibioticosChallenges(activeCaseIndex >= 0 ? activeCaseIndex : undefined)}
-          simulatorState={{ drug: drug.name, drugClass: drug.class, dose, interval, hydration, infectionType: activeCase.infectionType, finalBacterialLoad: simulation.finalBacterialLoad, vitals: simulation.vitals, warnings: simulation.warnings, safePregnancy: drug.safePregnancy, safeDRC: drug.safeDRC, safeElderly: drug.safeElderly, urinaryConcentration: drug.urinaryConcentration, intestinalConcentration: drug.intestinalConcentration, spectrum: drug.spectrum, halfLife: drug.halfLife, bioavailability: drug.bioavailability, sideEffectData: simulation.sideEffectData, specialGroups }}
+          simulatorState={{ drug: drug.name, drugClass: drug.class, dose, interval, hydration, infectionType: faseType, evoluiu, causadorSuspenso, cobertura: simulation.cobertura, finalBacterialLoad: simulation.finalBacterialLoad, vitals: simulation.vitals, warnings: simulation.warnings, safePregnancy: drug.safePregnancy, safeDRC: drug.safeDRC, safeElderly: drug.safeElderly, urinaryConcentration: drug.urinaryConcentration, intestinalConcentration: drug.intestinalConcentration, spectrum: drug.spectrum, halfLife: drug.halfLife, bioavailability: drug.bioavailability, sideEffectData: simulation.sideEffectData, specialGroups }}
           onComplete={() => setChallengeCompleted(true)}
         />
       }

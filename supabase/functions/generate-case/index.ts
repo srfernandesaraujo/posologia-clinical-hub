@@ -1088,6 +1088,40 @@ REGRAS DE COERÊNCIA:
 
 Retorne APENAS o JSON puro.`,
 
+  "infeccoes-antibioticos": `Gere um caso clínico COMPLETO para o Simulador de Infecções e Antibioticoterapia (ITU, diarreia infecciosa e C. difficile). O simulador projeta 7 dias: carga bacteriana (log10 UFC/mL), concentração do antibiótico no sítio da infecção (urina ou intestino) contra a MIC, sinais vitais (temperatura, FC, leucócitos, PCR) e riscos de efeitos adversos, e mostra um card de cobertura do agente. O caso é usado em atividades em grupo com "Modo Desafio": o aluno mexe na prescrição (fármaco, dose, intervalo, hidratação, grupo especial), lê os números e decide.
+
+O JSON deve conter EXATAMENTE estas propriedades:
+- title: "Caso IA: Nome do paciente"
+- difficulty: "Fácil"|"Médio"|"Difícil"
+- patient: { name (nome brasileiro), age (number), weight (kg), sex ("M"|"F"), specialGroup (array: "Gestante", "Idoso", "DRC", "Criança", "Cateter vesical", "Imunossuprimido" ou vazio) }
+- infectionType: "itu-nao-complicada" | "itu-complicada" | "pielonefrite" | "diarreia-aquosa" | "disenteria" | "c-difficile"
+- scenario: apresentação em 3-5 frases com história, exame físico e valores laboratoriais. NUNCA escreva o diagnóstico etiológico, o agente nem a conduta ("o aluno deve...", "deve ser evitada..."): apenas achados e valores.
+- labResults: { nitrito (boolean), esterase (boolean), leucocitos (string), urocultura (string, com o antibiograma quando houver), coprocultura (string), leucocitosFecais (boolean), toxinaCD (boolean) } (apenas os campos pertinentes ao caso)
+- initialBacterialLoad: número entre 4 e 8 (log10 UFC/mL)
+- cobertura: { agentes (texto: agente(s) provável(is) e o padrão de sensibilidade/resistência do antibiograma), adequada (array de nomes EXATOS da lista abaixo), parcial (array opcional), semAlvo (boolean opcional: true quando não há agente bacteriano a tratar, como na diarreia aquosa; nesse caso adequada = []) }. O que não estiver em adequada nem em parcial é tratado como sem atividade (carga não cai, mesmo com concentração acima da MIC).
+- evolucao (opcional, só para casos em duas fases, como diarreia aquosa que evolui para disenteria): { label ("Evolução: dia 3"), texto (o que muda, com a coprocultura), infectionType, initialBacterialLoad, cobertura (mesmo formato) }
+- antibioticoCausador (opcional, só em c-difficile): nome do antibiótico que originou o quadro (ex.: "Clindamicina"); o simulador cria a chave "Suspender" e, com o causador mantido, a carga estaciona acima da faixa de erradicação
+- expectedDrug: 1 nome EXATO da lista abaixo (na diarreia aquosa, "SRO (Soro de Reidratação)")
+- expectedHydration: boolean
+- clinicalTip: 1-3 frases com a conduta ideal e seus limites.
+- references: 1 a 3 referências REAIS (autor, periódico, ano). Não invente.
+
+FÁRMACOS DO SIMULADOR (use os nomes exatamente assim): Nitrofurantoína, Fosfomicina, SMX-TMP, Ciprofloxacino, Norfloxacino, Amoxicilina, Cefalexina, Ceftriaxona, Ertapenem, Azitromicina, Metronidazol, Doxiciclina, Vancomicina oral, SRO (Soro de Reidratação).
+
+O QUE O SIMULADOR CONSEGUE MOSTRAR (escreva o caso para que a conduta esperada produza um efeito visível):
+- Cobertura adequada mata a bactéria no ritmo do fármaco; parcial reduz a morte a 40%; sem atividade não reduz a carga. A concentração pode passar da linha de MIC e, mesmo assim, não haver efeito: resistência e fora do espectro aparecem só no card de cobertura.
+- Nitrofurantoína e fosfomicina concentram-se na urina e na bexiga e NÃO alcançam o parênquima renal: em infectionType "pielonefrite" falham mesmo se constarem como adequadas. Em DRC, a nitrofurantoína perde concentração urinária.
+- β-lactâmicos (amoxicilina, cefalexina) são tempo-dependentes: intervalos longos deixam a carga oscilar. Fosfomicina é dose única.
+- Chaves de grupo especial: Gestante (aviso e barra de Teratogenicidade para SMX-TMP, fluoroquinolonas, metronidazol, doxiciclina), Idoso (dobra a tendinite das fluoroquinolonas), DRC, Imunossuprimido. A hidratação (ou escolher a SRO) baixa FC e temperatura, sem mudar a carga bacteriana.
+- Em semAlvo a carga é fixa e os marcadores ficam em quadro leve: o antibiótico só soma risco.
+- O simulador NÃO modela idade gestacional, alergias, sódio, creatinina, imagem nem adesão: não construa a pergunta em torno deles como desfecho a observar.
+
+ARQUÉTIPOS (varie entre eles): (1) cistite com antibiograma e resistência local (qual 1ª linha); (2) pielonefrite com germe resistente (ESBL, fluoroquinolona ou cefalosporina inativas, carbapenêmico adequado); (3) ITU em gestante, idoso ou DRC; (4) diarreia aquosa que evolui para disenteria (evolucao com coprocultura); (5) C. difficile com antibiótico causador (antibioticoCausador) e episódio grave.
+
+COERÊNCIA OBRIGATÓRIA: scenario, labResults, cobertura, expectedDrug e infectionType precisam concordar (expectedDrug deve estar em cobertura.adequada, ou ser a SRO quando semAlvo); o caso precisa permitir pelo menos uma decisão em que os números do simulador sustentem a conduta correta e desmintam uma conduta tentadora.
+
+MODO DESAFIO: os desafios deste simulador seguem o padrão "mexe no simulador → lê o resultado → interpreta → decide em grupo". Nunca perguntas de memorização; alternativas de comprimento parecido, com a correta variando de posição e sem absolutos (sempre/nunca/apenas).`,
+
   "cadeia-suprimentos": `Gere um caso COMPLETO para o Simulador de Gestão da Cadeia de Suprimentos Farmacêuticos (Assistência Farmacêutica no SUS: seleção, programação, aquisição, armazenamento, distribuição e dispensação).
 O aluno mexe numa bancada (marca itens, ajusta parâmetros, escolhe condutas), lê indicadores que o MOTOR calcula, interpreta e decide em grupo. Você fornece só os DADOS de entrada da etapa indicada em "ETAPA OBRIGATÓRIA" (no fim deste prompt): o motor calcula ruptura, custos, coberturas etc., então NÃO escreva resultados calculados nem o gabarito.
 

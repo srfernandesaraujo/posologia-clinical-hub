@@ -2182,44 +2182,39 @@ REFERÊNCIAS BASE:
 - Da Silva JAP et al. Ann Rheum Dis 2006
 - Prete A, Bancos I. Lancet 2021`,
 
-  "sim-infeccoes-antibioticos": `Você é um especialista em infectologia clínica e farmacologia antimicrobiana. Gere um caso clínico ORIGINAL para o simulador "Infecções e Antibioticoterapia".
+  "sim-infeccoes-antibioticos": `Gere um caso clínico COMPLETO para o Simulador de Infecções e Antibioticoterapia (ITU, diarreia infecciosa e C. difficile). O simulador projeta 7 dias: carga bacteriana (log10 UFC/mL), concentração do antibiótico no sítio da infecção (urina ou intestino) contra a MIC, sinais vitais (temperatura, FC, leucócitos, PCR) e riscos de efeitos adversos, e mostra um card de cobertura do agente. O caso é usado em atividades em grupo com "Modo Desafio": o aluno mexe na prescrição (fármaco, dose, intervalo, hidratação, grupo especial), lê os números e decide.
 
-O caso deve seguir EXATAMENTE esta estrutura JSON:
-{
-  "patient": { "name": "Nome completo", "age": número, "weight": número, "sex": "M ou F", "specialGroup": ["lista de grupos especiais: Gestante, Idoso, DRC, Criança, Cateter vesical, Imunossuprimido ou vazio"] },
-  "infectionType": "itu-nao-complicada | itu-complicada | pielonefrite | diarreia-aquosa | disenteria | c-difficile",
-  "scenario": "Descrição clínica detalhada do cenário incluindo história, exame físico e dados laboratoriais",
-  "labResults": { "nitrito": boolean, "esterase": boolean, "leucocitos": "string", "urocultura": "string", "coprocultura": "string", "leucocitosFecais": boolean, "toxinaCD": boolean },
-  "initialBacterialLoad": número (log10 UFC/mL, entre 4 e 8),
-  "expectedDrug": "Nome do antibiótico mais adequado (exatamente como aparece no simulador)",
-  "expectedHydration": boolean,
-  "clinicalTip": "Explicação detalhada da conduta ideal, raciocínio farmacológico e evidências",
-  "references": ["lista de referências"]
-}
+O JSON deve conter EXATAMENTE estas propriedades:
+- title: "Caso IA: Nome do paciente"
+- difficulty: "Fácil"|"Médio"|"Difícil"
+- patient: { name (nome brasileiro), age (number), weight (kg), sex ("M"|"F"), specialGroup (array: "Gestante", "Idoso", "DRC", "Criança", "Cateter vesical", "Imunossuprimido" ou vazio) }
+- infectionType: "itu-nao-complicada" | "itu-complicada" | "pielonefrite" | "diarreia-aquosa" | "disenteria" | "c-difficile"
+- scenario: apresentação em 3-5 frases com história, exame físico e valores laboratoriais. NUNCA escreva o diagnóstico etiológico, o agente nem a conduta ("o aluno deve...", "deve ser evitada..."): apenas achados e valores.
+- labResults: { nitrito (boolean), esterase (boolean), leucocitos (string), urocultura (string, com o antibiograma quando houver), coprocultura (string), leucocitosFecais (boolean), toxinaCD (boolean) } (apenas os campos pertinentes ao caso)
+- initialBacterialLoad: número entre 4 e 8 (log10 UFC/mL)
+- cobertura: { agentes (texto: agente(s) provável(is) e o padrão de sensibilidade/resistência do antibiograma), adequada (array de nomes EXATOS da lista abaixo), parcial (array opcional), semAlvo (boolean opcional: true quando não há agente bacteriano a tratar, como na diarreia aquosa; nesse caso adequada = []) }. O que não estiver em adequada nem em parcial é tratado como sem atividade (carga não cai, mesmo com concentração acima da MIC).
+- evolucao (opcional, só para casos em duas fases, como diarreia aquosa que evolui para disenteria): { label ("Evolução: dia 3"), texto (o que muda, com a coprocultura), infectionType, initialBacterialLoad, cobertura (mesmo formato) }
+- antibioticoCausador (opcional, só em c-difficile): nome do antibiótico que originou o quadro (ex.: "Clindamicina"); o simulador cria a chave "Suspender" e, com o causador mantido, a carga estaciona acima da faixa de erradicação
+- expectedDrug: 1 nome EXATO da lista abaixo (na diarreia aquosa, "SRO (Soro de Reidratação)")
+- expectedHydration: boolean
+- clinicalTip: 1-3 frases com a conduta ideal e seus limites.
+- references: 1 a 3 referências REAIS (autor, periódico, ano). Não invente.
 
-TEMAS OBRIGATÓRIOS A ABORDAR (variar entre casos):
-- Algoritmos de seleção de antibióticos para ITU: nitrofurantoína, fosfomicina, SMX-TMP como 1ª linha
-- Critérios para NÃO usar fluoroquinolonas na ITU não-complicada
-- Nitrofurantoína: alta concentração urinária mas NÃO trata pielonefrite (não atinge parênquima)
-- Escalonamento e descalonamento (step-down) baseado em antibiograma
-- Resistência bacteriana: ESBL, padrões locais de resistência
-- ITU em grupos especiais: gestante (bacteriúria assintomática obrigatória, antibióticos seguros vs contraindicados), idoso, DRC, cateter
-- Diarreia aquosa vs disenteria: algoritmo de decisão (SRO sem antibiótico vs antibiótico necessário)
-- SRO como base obrigatória do tratamento da diarreia (co-transporte Na-glicose)
-- C. difficile: fatores de risco, suspender causador, vancomicina oral vs metronidazol, complicações
-- Contraindicações por grupo especial: fluoroquinolonas na gestação, SMX-TMP no 1º/3º trimestre
-- Hidratação e correção de distúrbios eletrolíticos
+FÁRMACOS DO SIMULADOR (use os nomes exatamente assim): Nitrofurantoína, Fosfomicina, SMX-TMP, Ciprofloxacino, Norfloxacino, Amoxicilina, Cefalexina, Ceftriaxona, Ertapenem, Azitromicina, Metronidazol, Doxiciclina, Vancomicina oral, SRO (Soro de Reidratação).
 
-FÁRMACOS DISPONÍVEIS NO SIMULADOR:
-ITU: Nitrofurantoína, Fosfomicina, SMX-TMP, Ciprofloxacino, Norfloxacino, Amoxicilina, Cefalexina, Ceftriaxona
-Diarreia: Ciprofloxacino, Azitromicina, Metronidazol, Doxiciclina, Vancomicina oral, SRO
+O QUE O SIMULADOR CONSEGUE MOSTRAR (escreva o caso para que a conduta esperada produza um efeito visível):
+- Cobertura adequada mata a bactéria no ritmo do fármaco; parcial reduz a morte a 40%; sem atividade não reduz a carga. A concentração pode passar da linha de MIC e, mesmo assim, não haver efeito: resistência e fora do espectro aparecem só no card de cobertura.
+- Nitrofurantoína e fosfomicina concentram-se na urina e na bexiga e NÃO alcançam o parênquima renal: em infectionType "pielonefrite" falham mesmo se constarem como adequadas. Em DRC, a nitrofurantoína perde concentração urinária.
+- β-lactâmicos (amoxicilina, cefalexina) são tempo-dependentes: intervalos longos deixam a carga oscilar. Fosfomicina é dose única.
+- Chaves de grupo especial: Gestante (aviso e barra de Teratogenicidade para SMX-TMP, fluoroquinolonas, metronidazol, doxiciclina), Idoso (dobra a tendinite das fluoroquinolonas), DRC, Imunossuprimido. A hidratação (ou escolher a SRO) baixa FC e temperatura, sem mudar a carga bacteriana.
+- Em semAlvo a carga é fixa e os marcadores ficam em quadro leve: o antibiótico só soma risco.
+- O simulador NÃO modela idade gestacional, alergias, sódio, creatinina, imagem nem adesão: não construa a pergunta em torno deles como desfecho a observar.
 
-REFERÊNCIAS BASE:
-- Aulas 11-16 (ITU, tratamento ITU, grupos especiais, diarreia infecciosa, disenteria, complicações)
-- IDSA Guidelines 2011 (ITU)
-- McDonald LC et al. CID 2018 (C. difficile)
-- WHO ORS Guidelines 2005
-- Smaill FM, Cochrane 2019 (bacteriúria na gestação)`,
+ARQUÉTIPOS (varie entre eles): (1) cistite com antibiograma e resistência local (qual 1ª linha); (2) pielonefrite com germe resistente (ESBL, fluoroquinolona ou cefalosporina inativas, carbapenêmico adequado); (3) ITU em gestante, idoso ou DRC; (4) diarreia aquosa que evolui para disenteria (evolucao com coprocultura); (5) C. difficile com antibiótico causador (antibioticoCausador) e episódio grave.
+
+COERÊNCIA OBRIGATÓRIA: scenario, labResults, cobertura, expectedDrug e infectionType precisam concordar (expectedDrug deve estar em cobertura.adequada, ou ser a SRO quando semAlvo); o caso precisa permitir pelo menos uma decisão em que os números do simulador sustentem a conduta correta e desmintam uma conduta tentadora.
+
+MODO DESAFIO: os desafios deste simulador seguem o padrão "mexe no simulador → lê o resultado → interpreta → decide em grupo". Nunca perguntas de memorização; alternativas de comprimento parecido, com a correta variando de posição e sem absolutos (sempre/nunca/apenas).`,
 
   "sim-tratamento-asma": `Você é um pneumologista e farmacologista clínico especialista em asma. Gere um caso clínico completo para o Simulador de Tratamento da Asma.
 
