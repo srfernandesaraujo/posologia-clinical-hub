@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Sparkles, Loader2, Eye, Play, Heart, Activity, Droplets, Wind, Lightbulb } from "lucide-react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useSimulatorCases } from "@/hooks/useSimulatorCases";
+import { useAICaseChallenges } from "@/hooks/useAICaseChallenges";
 import { useVirtualRoomCase } from "@/hooks/useVirtualRoomCase";
 import { NativeCaseCard } from "@/components/NativeCaseCard";
 import { AICaseCard } from "@/components/AICaseCard";
@@ -336,6 +337,8 @@ export default function SimuladorManejoDor() {
   const { virtualRoomCase, isVirtualRoom, examProgress, examFeedback, proceedToNext, submitResults, submitted } = useVirtualRoomCase(SLUG, BUILT_IN_CASES);
 
   const [activeCase, setActiveCase] = useState<PainCase | null>(null);
+
+  const aiChallengeSetDb = useAICaseChallenges(activeCase);
   const isEmbed = useIsEmbed();
   const embedCaseId = useEmbedCaseId();
   useEffect(() => {
@@ -681,7 +684,7 @@ export default function SimuladorManejoDor() {
       challenge={
         <SimulatorChallengeMode
           challengeSet={getManejoDorChallenges(activeCaseIndex)}
-          customChallengeSet={aiChallengeSet}
+          customChallengeSet={aiChallengeSet ?? aiChallengeSetDb}
           simulatorState={{
             drug: drug.name, drugClass: drug.class, dose, interval, adjuvant: adjuvant.name, nonOpioid: NON_OPIOIDS[nonOpioidIdx].name,
             painType: activeCase.painType, route: selectedRoute, renalInsufficiency, hepaticInsufficiency,

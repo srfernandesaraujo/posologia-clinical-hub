@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ArrowLeft, Sparkles, Loader2, Play, Eye, Beaker, Activity, ShieldAlert } from "lucide-react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useSimulatorCases } from "@/hooks/useSimulatorCases";
+import { useAICaseChallenges } from "@/hooks/useAICaseChallenges";
 import { useVirtualRoomCase } from "@/hooks/useVirtualRoomCase";
 import { NativeCaseCard } from "@/components/NativeCaseCard";
 import { AICaseCard } from "@/components/AICaseCard";
@@ -218,6 +219,8 @@ export default function SimuladorHepatopatia() {
   const { virtualRoomCase, isVirtualRoom, examProgress, examFeedback, proceedToNext, submitResults, submitted } = useVirtualRoomCase(SLUG, BUILT_IN_CASES);
 
   const [activeCase, setActiveCase] = useState<HepatoCase | null>(null);
+
+  const aiChallengeSet = useAICaseChallenges(activeCase);
   const isEmbed = useIsEmbed();
   const embedCaseId = useEmbedCaseId();
   useEffect(() => {
@@ -460,7 +463,7 @@ export default function SimuladorHepatopatia() {
           </div>
         </ShellPanel>
       }
-      challenge={<SimulatorChallengeMode challengeSet={getHeppatopatiaChallenges(caseIdx >= 0 ? caseIdx : undefined)} simulatorState={{ drug: selectedDrug.name, dose, labGauges: simulation.labGauges, sideEffects: simulation.sideEffects, trend: simulation.trend, lastLab: simulation.lastLab, baseLab: activeCase.baseLab, childPugh, encefalopatia, ascite }} onComplete={(score, total) => { setLastScore(total > 0 ? Math.round((score / total) * 100) : 0); setChallengeCompleted(true); }} />}
+      challenge={<SimulatorChallengeMode challengeSet={getHeppatopatiaChallenges(caseIdx >= 0 ? caseIdx : undefined)} customChallengeSet={aiChallengeSet} simulatorState={{ drug: selectedDrug.name, dose, labGauges: simulation.labGauges, sideEffects: simulation.sideEffects, trend: simulation.trend, lastLab: simulation.lastLab, baseLab: activeCase.baseLab, childPugh, encefalopatia, ascite }} onComplete={(score, total) => { setLastScore(total > 0 ? Math.round((score / total) * 100) : 0); setChallengeCompleted(true); }} />}
       footer={isVirtualRoom && submitted && (!showFeedback ? (
         <div className="space-y-2"><Button onClick={() => setShowFeedback(true)} variant="outline" className="w-full gap-2"><Eye className="h-4 w-4" /> Mostrar resultados</Button><p className="text-center text-xs text-muted-foreground">Resultados enviados ✓ — redirecionando em 15s…</p></div>
       ) : (

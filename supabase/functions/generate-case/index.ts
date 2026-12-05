@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { callAI } from "../_shared/ai-provider.ts";
-import { sanitizeAndLintSteps, shuffleIndexedQuestions, avisosDeAlternativas } from "../_shared/simulator-quality.ts";
+import { sanitizeAndLintSteps, shuffleIndexedQuestions, avisosDeAlternativas, validarDesafiosIA } from "../_shared/simulator-quality.ts";
 import { ETAPAS_CADEIA, validateCadeiaCase } from "../_shared/cadeia-suprimentos-quality.ts";
 
 const corsHeaders = {
@@ -1172,6 +1172,61 @@ Regras: receita de antimicrobiano vale 10 dias (RDC 471/2021): inclua um caso co
 QUALIDADE: valores plausíveis e coerentes entre si; nomes de itens e unidades reais; não repita o mesmo item de um caso para outro; nenhum gabarito no scenario.`,
 };
 
+// ─── Desafios do Modo Desafio para casos criados por IA nos simuladores nativos com motor ───
+// Esses simuladores têm desafios escritos à mão por caso nativo; um caso novo precisa dos seus (senão herdaria os do caso 0, de
+// outro paciente). A IA escreve 4 desafios de múltipla escolha com os dados DESTE caso; o código valida a forma, embaralha as
+// alternativas e confere o padrão (comprimento, absolutos, números), com uma revisão. A página lê case_data.challenges (useAICaseChallenges).
+const SLUGS_COM_DESAFIOS_POR_CASO = new Set([
+  "farmacoterapia-acido-base", "farmacoterapia-coagulacao", "farmacoterapia-dislipidemia", "farmacoterapia-glicemia", "farmacoterapia-hemograma",
+  "farmacoterapia-hepatopatia", "farmacoterapia-infeccao-lab", "farmacoterapia-renal", "infeccoes-antibioticos", "inflamacao-aines", "manejo-dor", "tratamento-asma",
+]);
+
+const PROMPT_DESAFIOS = `Você escreve os desafios do Modo Desafio de um simulador clínico. O aluno MEXE no simulador (escolhe fármaco/conduta, dose, liga chaves), LÊ o resultado, INTERPRETA e DECIDE em grupo. Escreva 4 desafios de múltipla escolha sobre ESTE caso (JSON abaixo), todos respondíveis só com os dados do caso e raciocínio clínico.
+
+MIX OBRIGATÓRIO (um de cada): (1) comparação de duas condutas: qual sustenta a decisão para ESTE paciente; (2) armadilha do número bonito: algo que parece melhorar um valor sem tratar a causa; (3) segurança/contraste: o que muda a conduta neste paciente (função renal/hepática, idade, gestação, interação, resistência); (4) revisão de prescrição com 3 itens em frase de estrutura idêntica nas 4 alternativas, cada distrator errando um item diferente.
+
+REGRAS:
+- Cada enunciado traz os números do caso, manda testar no simulador UMA conduta por vez (use só os nomes de fármacos/condutas que aparecem no caso) e comparar o indicador principal do simulador, e termina com "Discutam em grupo..." e a pergunta. NUNCA afirme valores que só o simulador calcularia: use apenas números que estão no JSON do caso.
+- "context": uma frase "Onde fica cada coisa" só se você tiver certeza dos nomes na tela; caso contrário, omita.
+- 4 alternativas de comprimento parecido (±10%), a correta NÃO pode ser a mais longa nem a mais curta, todas aceitam o mesmo fato observado e diferem na leitura/decisão; sem absolutos (sempre, nunca, apenas, somente); sem "todas/nenhuma das anteriores"; todas citam o mesmo tipo de dado; cada distrator com UM erro definido (leitura parcial, mecanismo errado, limiar errado, conduta que ignora o contexto).
+- correctIndex varia entre os 4 desafios (não repita a mesma posição).
+- explanation: usa os números do caso, refuta cada erro tentador e termina na conduta. reference só se você tiver certeza de que a fonte existe (diretriz/artigo real), senão omita.
+- Sem perguntas de memorização ("qual o mecanismo de..."). Coerência clínica acima de tudo: conduta e dados do caso têm de concordar.
+
+Retorne APENAS JSON puro: {"challenges":[{"type":"mcq","context":"...","question":"...","options":["","","",""],"correctIndex":0,"explanation":"...","reference":"..."}]}`;
+
+async function gerarDesafiosDoCaso(userId: string, slug: string, caso: Record<string, any>): Promise<any[] | null> {
+  const { challenges: _ignorado, ...semDesafios } = caso;
+  const pedir = async (extra: string): Promise<any> => {
+    const { data } = await callAI({ userId, promptType: "case-generate",
+      messages: [
+        { role: "system", content: "Você é um especialista em farmácia clínica e em educação baseada em casos. Retorne APENAS JSON válido, sem markdown." },
+        { role: "user", content: PROMPT_DESAFIOS + "\n\nSIMULADOR: " + slug + "\nCASO:\n" + JSON.stringify(semDesafios) + extra },
+      ],
+      temperature: 0.6,
+      model: "google/gemini-3-flash-preview",
+    });
+    const txt = (data.choices?.[0]?.message?.content || "").trim().replace(/^```(?:json)?\s*/, "").replace(/\s*```$/, "");
+    return JSON.parse(txt)?.challenges;
+  };
+  try {
+    let v = validarDesafiosIA(await pedir(""));
+    const problemas = v.avisos;
+    if (problemas.length > 0) {
+      try {
+        const v2 = validarDesafiosIA(await pedir("\n\nA VERSÃO ANTERIOR TEVE ESTES PROBLEMAS; escreva de novo corrigindo todos:\n- " + problemas.join("\n- ")));
+        if (v2.desafios.length >= 3 && (v.desafios.length < 3 || v2.avisos.length <= v.avisos.length)) v = v2;
+      } catch (e) { console.warn("generate-case: revisão dos desafios falhou:", e); }
+    }
+    if (v.desafios.length < 3) { console.warn("generate-case: desafios do caso descartados:", v.avisos); return null; }
+    if (v.avisos.length) console.warn("generate-case: avisos nos desafios do caso:", v.avisos);
+    return v.desafios;
+  } catch (e) {
+    console.warn("generate-case: não foi possível gerar os desafios do caso:", e);
+    return null;
+  }
+}
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
@@ -1352,6 +1407,10 @@ Retorne APENAS o JSON puro com: title, difficulty, patient_summary, steps (mesma
       }
       cf.steps = q.steps;
       if (q.warnings.length) console.warn("generate-case quality warnings:", q.warnings);
+    }
+    if (simulator_slug && !tool_id && SLUGS_COM_DESAFIOS_POR_CASO.has(simulator_slug)) {
+      const desafios = await gerarDesafiosDoCaso(userId, simulator_slug, { title, difficulty, ...cf });
+      if (desafios) cf.challenges = desafios;
     }
     if (Array.isArray(cf.perguntasLegais)) cf.perguntasLegais = shuffleIndexedQuestions(cf.perguntasLegais);
 

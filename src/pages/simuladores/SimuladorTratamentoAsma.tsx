@@ -8,6 +8,7 @@ import { Switch } from "@/components/ui/switch";
 import { Sparkles, Loader2, Wind, Eye, Play, Activity, Droplets, Thermometer, Lightbulb, X } from "lucide-react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useSimulatorCases } from "@/hooks/useSimulatorCases";
+import { useAICaseChallenges } from "@/hooks/useAICaseChallenges";
 import { useVirtualRoomCase } from "@/hooks/useVirtualRoomCase";
 import { NativeCaseCard } from "@/components/NativeCaseCard";
 import { AICaseCard } from "@/components/AICaseCard";
@@ -291,6 +292,8 @@ export default function SimuladorTratamentoAsma() {
   const { virtualRoomCase, isVirtualRoom, examProgress, examFeedback, proceedToNext, submitResults, submitted } = useVirtualRoomCase(SLUG, BUILT_IN_CASES);
 
   const [activeCase, setActiveCase] = useState<AsthmaCase | null>(null);
+
+  const aiChallengeSet = useAICaseChallenges(activeCase);
   const isEmbed = useIsEmbed();
   const embedCaseId = useEmbedCaseId();
   useEffect(() => {
@@ -648,7 +651,7 @@ export default function SimuladorTratamentoAsma() {
       }
       challenge={
         <SimulatorChallengeMode
-          challengeSet={getTratamentoAsmaChallenges(activeCaseIndex >= 0 ? activeCaseIndex : undefined)}
+          challengeSet={getTratamentoAsmaChallenges(activeCaseIndex >= 0 ? activeCaseIndex : undefined)} customChallengeSet={aiChallengeSet}
           simulatorState={{ drugs: selectedDrugs.map(d => d.name), drugClasses: selectedDrugs.map(d => d.class), doses: drugDoses, ginaStep, device, severity: activeCase.severity, finalVef1: simulation.finalVef1, vitals: simulation.vitals, warnings: simulation.warnings, safePregnancy: selectedDrugs.every(d => d.safePregnancy), sideEffectData: simulation.sideEffectData, lungData: simulation.lungData, crisisData: simulation.crisisData, specialGroups }}
           onComplete={() => setChallengeCompleted(true)}
         />

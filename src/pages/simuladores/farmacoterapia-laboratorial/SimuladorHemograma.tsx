@@ -9,6 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { ArrowLeft, Sparkles, Loader2, Play, Eye, Droplets, Activity, Heart, ShieldAlert, Thermometer } from "lucide-react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useSimulatorCases } from "@/hooks/useSimulatorCases";
+import { useAICaseChallenges } from "@/hooks/useAICaseChallenges";
 import { useVirtualRoomCase } from "@/hooks/useVirtualRoomCase";
 import { NativeCaseCard } from "@/components/NativeCaseCard";
 import { AICaseCard } from "@/components/AICaseCard";
@@ -58,6 +59,8 @@ export default function SimuladorHemograma() {
   const { virtualRoomCase, isVirtualRoom, examProgress, examFeedback, proceedToNext, submitResults, submitted } = useVirtualRoomCase(SLUG, BUILT_IN_CASES);
 
   const [activeCase, setActiveCase] = useState<HemoCase | null>(null);
+
+  const aiChallengeSet = useAICaseChallenges(activeCase);
   const isEmbed = useIsEmbed();
   const embedCaseId = useEmbedCaseId();
   useEffect(() => {
@@ -329,7 +332,7 @@ export default function SimuladorHemograma() {
       }
       challenge={
         <SimulatorChallengeMode
-          challengeSet={getHemogramaChallenges(activeCaseIndex >= 0 ? activeCaseIndex : undefined)}
+          challengeSet={getHemogramaChallenges(activeCaseIndex >= 0 ? activeCaseIndex : undefined)} customChallengeSet={aiChallengeSet}
           simulatorState={{
             drugs: selectedDrugs.map(d => d.name),
             drugClasses: selectedDrugs.map(d => d.class),

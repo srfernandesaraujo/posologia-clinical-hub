@@ -92,6 +92,59 @@ export function validarModelo(p: any): { fatais: string[]; avisos: string[] } {
   return { fatais, avisos };
 }
 
+/** Problemas de uma pergunta de alternativa única (padrão de desafios): comprimento, absolutos, "todas/nenhuma", números só na correta. */
+export function lintAlternativas(opts: string[], correta: string): string[] {
+  const out: string[] = [];
+  const others = opts.filter((o) => o !== correta);
+  if (others.length < 2) return out;
+  const mean = others.reduce((sum, o) => sum + o.length, 0) / others.length;
+  const c = correta.length;
+  if (c > Math.max(...others.map((o) => o.length)) && c > mean * 1.12) out.push("a alternativa correta é a mais longa; reescreva as demais para o mesmo comprimento.");
+  if (c < Math.min(...others.map((o) => o.length)) && c < mean * 0.88) out.push("a alternativa correta é a mais curta.");
+  if (opts.some((o) => NENHUMA_TODAS.test(o))) out.push("há alternativa 'todas/nenhuma das anteriores'; troque por alternativas com um erro definido cada.");
+  const temNumero = (o: string) => /\d/.test(o);
+  if (temNumero(correta) && others.every((o) => !temNumero(o))) out.push("só a alternativa correta cita números; todas devem citar o mesmo tipo de dado.");
+  const numsDe = (o: string) => (o.match(/\d+(?:[.,]\d+)?/g) || []).join("|");
+  const numsCorreta = numsDe(correta);
+  const numsDistratores = others.map(numsDe).filter((n) => n && n !== numsCorreta);
+  if (new Set(numsDistratores).size < numsDistratores.length) out.push("dois distratores repetem os mesmos números; cada um deve errar de um jeito diferente.");
+  if (!ABSOLUTOS.test(correta) && others.filter((o) => ABSOLUTOS.test(o)).length >= 2) out.push("2+ distratores usam absolutos (sempre/nunca/apenas...) e a correta não.");
+  return out;
+}
+
+/**
+ * Desafios de múltipla escolha gerados pela IA para um caso (case_data.challenges): descarta os malformados, embaralha as
+ * alternativas remapeando correctIndex (a IA tende a pôr a correta primeiro) e devolve os avisos de qualidade.
+ */
+export function validarDesafiosIA(raw: any): { desafios: any[]; avisos: string[] } {
+  const avisos: string[] = [];
+  const lista = Array.isArray(raw) ? raw : [];
+  const desafios: any[] = [];
+  lista.forEach((d: any, k: number) => {
+    const rot = "Desafio " + (k + 1);
+    const opts = Array.isArray(d?.options) ? d.options.map((o: any) => String(o ?? "").trim()) : [];
+    if (typeof d?.question !== "string" || d.question.trim().length < 60) { avisos.push(rot + ": enunciado ausente ou curto demais; descarte."); return; }
+    if (opts.length !== 4 || opts.some((o: string) => !o) || new Set(opts).size !== 4) { avisos.push(rot + ": precisa de 4 alternativas distintas; descarte."); return; }
+    if (!Number.isInteger(d.correctIndex) || d.correctIndex < 0 || d.correctIndex > 3) { avisos.push(rot + ": correctIndex inválido; descarte."); return; }
+    if (typeof d.explanation !== "string" || d.explanation.trim().length < 60) { avisos.push(rot + ": explicação ausente ou curta; descarte."); return; }
+    const [emb] = shuffleIndexedQuestions([{ options: opts, correctIndex: d.correctIndex }], "options", "correctIndex");
+    const correta = opts[d.correctIndex];
+    lintAlternativas(opts, correta).forEach((m) => avisos.push(rot + ": " + m));
+    if (/\b(mecanismo de a[cç][aã]o|qual a classe)\b/i.test(d.question)) avisos.push(rot + ": parece pergunta de memorização; a pergunta deve depender dos dados do caso.");
+    desafios.push({
+      type: "mcq",
+      question: d.question.trim(),
+      ...(typeof d.context === "string" && d.context.trim() ? { context: d.context.trim() } : {}),
+      options: emb.options,
+      correctIndex: emb.correctIndex,
+      explanation: d.explanation.trim(),
+      ...(typeof d.reference === "string" && d.reference.trim() ? { reference: d.reference.trim() } : {}),
+    });
+  });
+  if (desafios.length < 3) avisos.push("menos de 3 desafios utilizáveis.");
+  return { desafios, avisos };
+}
+
 export function sanitizeAndLintSteps(steps: any[]): { steps: any[]; warnings: string[] } {
   const warnings: string[] = [];
   let hasExplorer = false;
@@ -117,19 +170,7 @@ export function sanitizeAndLintSteps(steps: any[]): { steps: any[]; warnings: st
           const opts = shuffle<string>(p.options);
           const correct: string[] = p.correctAnswers || [];
           if (p.type === "radio" && opts.length >= 3 && correct.length === 1) {
-            const others = opts.filter((o) => !correct.includes(o));
-            const mean = others.reduce((sum, o) => sum + o.length, 0) / Math.max(others.length, 1);
-            const c = correct[0].length;
-            if (c > Math.max(...others.map((o) => o.length)) && c > mean * 1.12) warnings.push(where + " (" + p.title + "): a alternativa correta é a mais longa; reescreva as demais para o mesmo comprimento.");
-            if (c < Math.min(...others.map((o) => o.length)) && c < mean * 0.88) warnings.push(where + " (" + p.title + "): a alternativa correta é a mais curta.");
-            if (opts.some((o) => NENHUMA_TODAS.test(o))) warnings.push(where + " (" + p.title + "): há alternativa 'todas/nenhuma das anteriores'; troque por alternativas com um erro definido cada.");
-            const temNumero = (o: string) => /\d/.test(o);
-            if (temNumero(correct[0]) && others.every((o) => !temNumero(o))) warnings.push(where + " (" + p.title + "): só a alternativa correta cita números; todas devem citar o mesmo tipo de dado.");
-            const numsDe = (o: string) => (o.match(/\d+(?:[.,]\d+)?/g) || []).join("|");
-            const numsCorreta = numsDe(correct[0]);
-            const numsDistratores = others.map(numsDe).filter((n) => n && n !== numsCorreta);
-            if (new Set(numsDistratores).size < numsDistratores.length) warnings.push(where + " (" + p.title + "): dois distratores repetem os mesmos números; cada um deve errar de um jeito diferente.");
-            if (!ABSOLUTOS.test(correct[0]) && others.filter((o) => ABSOLUTOS.test(o)).length >= 2) warnings.push(where + " (" + p.title + "): 2+ distratores usam absolutos (sempre/nunca/apenas...) e a correta não.");
+            lintAlternativas(opts, correct[0]).forEach((m) => warnings.push(where + " (" + p.title + "): " + m));
           }
           if (p.type === "radio" && opts.length < 3) warnings.push(where + " (" + p.title + "): menos de 3 alternativas.");
           return { ...p, options: opts };

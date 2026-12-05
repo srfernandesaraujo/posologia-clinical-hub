@@ -41,3 +41,12 @@ correta mais longa/curta, absolutos nos distratores, "todas/nenhuma das anterior
 mesmos números, título de decisão curto demais e painel `info` que entrega a resposta. `generate-tool` revisa o simulador uma vez com a lista
 de problemas; `generate-case` faz o mesmo para casos com `steps` (`avisosDeAlternativas`), mantendo a versão com menos avisos.
 Os casos de motor próprio (simuladores nativos, sem `steps`) seguem só os prompts de `SIMULATOR_PROMPTS`; os desafios deles continuam sendo os escritos à mão.
+
+## Desafios por caso em casos criados por IA (simuladores nativos com motor)
+
+`generate-case` (`SLUGS_COM_DESAFIOS_POR_CASO`) faz uma segunda chamada de IA que escreve 4 desafios de múltipla escolha com os dados do caso novo
+(comparação de condutas, número bonito, segurança/contraste, revisão de prescrição). `validarDesafiosIA` descarta os malformados, embaralha as
+alternativas remapeando `correctIndex` e aplica `lintAlternativas`; há uma revisão com a lista de problemas e, se sobrarem menos de 3 desafios, nada
+é gravado (a página cai no conjunto padrão). Ficam em `case_data.challenges`; as páginas leem com `useAICaseChallenges(activeCase)`
+(`src/hooks/`) e passam como `customChallengeSet`. Simulador nativo novo com casos por IA: inclua o slug em `SLUGS_COM_DESAFIOS_POR_CASO` e use o hook na página.
+O limite: são desafios de aplicação com os números do caso, não de ajuste com validador (o validador depende do motor, que a IA não executa).

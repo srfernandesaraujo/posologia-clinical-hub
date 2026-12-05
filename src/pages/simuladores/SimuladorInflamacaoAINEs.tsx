@@ -8,6 +8,7 @@ import { Switch } from "@/components/ui/switch";
 import { Sparkles, Loader2, FlaskConical, Eye, Play, Heart, Activity, Droplets, Flame, Lightbulb } from "lucide-react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useSimulatorCases } from "@/hooks/useSimulatorCases";
+import { useAICaseChallenges } from "@/hooks/useAICaseChallenges";
 import { useVirtualRoomCase } from "@/hooks/useVirtualRoomCase";
 import { NativeCaseCard } from "@/components/NativeCaseCard";
 import { AICaseCard } from "@/components/AICaseCard";
@@ -373,6 +374,8 @@ export default function SimuladorInflamacaoAINEs() {
   const { virtualRoomCase, isVirtualRoom, examProgress, examFeedback, proceedToNext, submitResults, submitted } = useVirtualRoomCase(SLUG, BUILT_IN_CASES);
 
   const [activeCase, setActiveCase] = useState<InflamCase | null>(null);
+
+  const aiChallengeSet = useAICaseChallenges(activeCase);
   const isEmbed = useIsEmbed();
   const embedCaseId = useEmbedCaseId();
   useEffect(() => {
@@ -714,7 +717,7 @@ export default function SimuladorInflamacaoAINEs() {
       }
       challenge={
         <SimulatorChallengeMode
-          challengeSet={getInflamacaoAINEsChallenges(activeCaseIndex)}
+          challengeSet={getInflamacaoAINEsChallenges(activeCaseIndex)} customChallengeSet={aiChallengeSet}
           simulatorState={{
             drug: drug.name, drugClass: drug.class, drugCategory: drug.category, dose, interval, route, dailyDose: simulation.dailyDose, pdEqDaily: simulation.pdEqDaily,
             gastroprotection, comorbidities, condition: activeCase.condition, months, horario, dmardOn,

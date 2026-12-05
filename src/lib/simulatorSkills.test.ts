@@ -3,7 +3,7 @@ import {
   TODAS_AS_SKILLS, CATEGORIAS_SIMULADOR, LIMITE_ETAPAS, FERRAMENTA_ROTEADOR, escolherSkillsPorPalavras, normalizarEscolha,
   montarPromptDoGerador, exigenciasNaoCumpridas, montarPedidoDeRevisao, skillPorId,
 } from "../../supabase/functions/_shared/simulator-skills/index";
-import { sanitizeAndLintSteps, validarModelo } from "../../supabase/functions/_shared/simulator-quality";
+import { sanitizeAndLintSteps, validarModelo, validarDesafiosIA } from "../../supabase/functions/_shared/simulator-quality";
 
 const PAINEIS_VALIDOS = ["info", "checklist", "radio", "text", "chart", "numeric_keypad", "indicator", "calculation", "explorer", "modelo"];
 
@@ -179,5 +179,37 @@ describe("lint de alternativas (padrão de desafios)", () => {
 
   it("aponta painel info que entrega a resposta", () => {
     expect(lint({ type: "info", title: "Caso", content: "O aluno deve suspender a varfarina." })).toMatch(/painel info/);
+  });
+});
+
+describe("desafios gerados por IA para casos (validarDesafiosIA)", () => {
+  const enun = "Paciente de 62 anos, INR 4,2 em uso de varfarina, sem sangramento. Teste suspender a dose e compare o INR. Discutam em grupo qual conduta sustenta a decisão.";
+  const expl = "O INR de 4,2 sem sangramento pede suspender a dose e repetir o exame; vitamina K fica para sangramento ou INR acima de 10.";
+  const bom = (correctIndex = 0) => ({
+    type: "mcq", question: enun, correctIndex, explanation: expl,
+    options: ["Suspender a dose atual e repetir o INR em 24 horas", "Manter a dose atual e repetir o INR em 24 horas", "Reduzir a dose atual e repetir o INR em 24 horas", "Trocar a dose atual e repetir o INR em 24 horas"],
+  });
+
+  it("aceita desafios bem formados e embaralha mantendo a correta certa", () => {
+    const r = validarDesafiosIA([bom(0), bom(0), bom(0), bom(0)]);
+    expect(r.desafios).toHaveLength(4);
+    for (const d of r.desafios) expect(d.options[d.correctIndex]).toBe("Suspender a dose atual e repetir o INR em 24 horas");
+    expect(r.avisos).toEqual([]);
+  });
+
+  it("descarta desafios malformados e avisa quando sobram menos de 3", () => {
+    const r = validarDesafiosIA([bom(), { ...bom(), options: ["a", "b", "c"] }, { ...bom(), correctIndex: 7 }, { ...bom(), question: "curta" }, { ...bom(), explanation: "x" }]);
+    expect(r.desafios).toHaveLength(1);
+    expect(r.avisos.join(" ")).toMatch(/4 alternativas/);
+    expect(r.avisos.join(" ")).toMatch(/correctIndex/);
+    expect(r.avisos.join(" ")).toMatch(/menos de 3/);
+  });
+
+  it("aplica o lint de alternativas (correta mais longa, absolutos, nenhuma das anteriores)", () => {
+    const ruim = { ...bom(0), options: ["Suspender a dose atual e repetir o INR em 24 horas com vitamina K oral em baixa dose", "Manter a dose, sempre", "Reduzir a dose, nunca", "Nenhuma das anteriores"] };
+    const w = validarDesafiosIA([ruim]).avisos.join(" | ");
+    expect(w).toMatch(/mais longa/);
+    expect(w).toMatch(/absolutos/);
+    expect(w).toMatch(/nenhuma das anteriores/);
   });
 });
