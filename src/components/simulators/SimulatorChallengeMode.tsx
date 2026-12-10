@@ -121,6 +121,8 @@ export default function SimulatorChallengeMode({
   // Virtual room detection
   const vrContextRef = useRef<any>(null);
   const [isVR, setIsVR] = useState(false);
+  // Revisor (agente de IA) convidado pelo professor nesta sala: só então há justificativa e feedback.
+  const [revisorOn, setRevisorOn] = useState(false);
   const [legacyViewOnly, setViewOnly] = useState(false);
   const [vrSubmitStatus, setVrSubmitStatus] = useState<"idle" | "pending" | "success" | "error">("idle");
   const lastSubmitArgsRef = useRef<{ finalScore: number; total: number } | null>(null);
@@ -154,6 +156,7 @@ export default function SimulatorChallengeMode({
         const ctx = JSON.parse(raw);
         vrContextRef.current = ctx;
         setIsVR(true);
+        setRevisorOn(ctx?.agentsConfig?.revisor === true);
         if (ctx?.viewOnly === true) setViewOnly(true);
         if (ctx?.group) {
           setGroup(ctx.group);
@@ -419,6 +422,8 @@ export default function SimulatorChallengeMode({
   // Pede o feedback do Revisor. Roda depois do envio (a function lê a submissão salva) e nunca
   // atrapalha o aluno: se o agente está desligado na sala ou a IA falha, o painel simplesmente não aparece.
   const requestReview = useCallback(async (ctx: { roomId: string; participantId: string; activityId?: string | null }) => {
+    // Só quem responde chama o Revisor; observador não envia nada e não aciona a IA.
+    if (!revisorOn || groupRole === "observer") return;
     setReview({ status: "loading" });
     setReviewOpen(true);
     try {
@@ -440,7 +445,7 @@ export default function SimulatorChallengeMode({
       console.error("challenge-reviewer:", err);
       setReview({ status: "idle" });
     }
-  }, [group]);
+  }, [group, groupRole, revisorOn]);
 
   const submitToVirtualRoom = useCallback(async (finalScore: number, total: number) => {
     const ctx = vrContextRef.current;
@@ -871,8 +876,8 @@ export default function SimulatorChallengeMode({
                 const pc = pendingConfirm;
                 setPendingConfirm(null);
                 if (!pc) return;
-                // Em Sala Virtual a resposta só é registrada depois da justificativa do grupo.
-                if (isVR && !viewOnly) {
+                // Em Sala Virtual com o Revisor ligado, a resposta só é registrada depois da justificativa do grupo.
+                if (isVR && revisorOn && !viewOnly) {
                   setPendingJustify({ ...pc, confirmedAt: Date.now() });
                   return;
                 }

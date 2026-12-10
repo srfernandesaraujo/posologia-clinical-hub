@@ -161,7 +161,7 @@ export function ReasoningInsightsCard({ submissions }: { submissions: InsightSub
     <Panel title="Raciocínio dos grupos" aside={<span className="text-xs tabular-nums text-muted-foreground">{insights.rated} classificadas · {total} justificativas</span>}>
       {insights.rated === 0 ? (
         <p className="text-sm text-muted-foreground">
-          Há {insights.unrated} justificativa{insights.unrated === 1 ? "" : "s"} escrita{insights.unrated === 1 ? "" : "s"}, mas nenhuma classificada. Convide o Revisor de IA nas configurações da sala para classificá-las; os textos continuam disponíveis no detalhe de cada grupo.
+          Há {insights.unrated} justificativa{insights.unrated === 1 ? "" : "s"} escrita{insights.unrated === 1 ? "" : "s"}, mas nenhuma classificada. O Revisor de IA pode estar desligado na sala ou ter ficado indisponível durante a atividade (por exemplo, falha ou limite de uso de IA); os textos continuam disponíveis no detalhe de cada grupo.
         </p>
       ) : (
         <div className="grid gap-5 lg:grid-cols-2">

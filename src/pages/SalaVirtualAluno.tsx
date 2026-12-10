@@ -348,6 +348,7 @@ export default function SalaVirtualAluno() {
         nativeCaseIndex,
         viewOnly: viewOnlyFlag,
         group: groupInfo,
+        agentsConfig: room.agents_config ?? {},
       }));
       navigate(getRouteForActivity(room.simulator_slug, room.case_id, legacyAct?.id));
     } else {
@@ -386,6 +387,7 @@ export default function SalaVirtualAluno() {
       })),
       viewOnly: viewOnlyFlag,
       group: groupInfo,
+      agentsConfig: room.agents_config ?? {},
     }));
     navigate(getRouteForActivity(act.simulator_slug, act.case_id, act.id));
   };
