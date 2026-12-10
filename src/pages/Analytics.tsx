@@ -341,6 +341,19 @@ export function ParticipantDetail({ submission, roomSubmissions, isPremium = fal
                         {q.reference && (
                           <p className="text-muted-foreground mt-0.5">📚 {q.reference}</p>
                         )}
+                        {q.patientExchange?.speech && (
+                          <div className="mt-2 rounded-md border border-border bg-background/60 p-2 space-y-1">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-[10px] font-semibold uppercase tracking-wide text-teal-600 dark:text-teal-400">Paciente (IA)</span>
+                              {typeof q.patientExchange.timeMs === "number" && (
+                                <span className="text-[10px] text-muted-foreground">{Math.round(q.patientExchange.timeMs / 1000)}s para responder</span>
+                              )}
+                            </div>
+                            <p className="text-foreground/80 italic leading-relaxed">“{q.patientExchange.speech}”</p>
+                            {q.patientExchange.question && <p className="text-foreground/80 italic leading-relaxed">{q.patientExchange.question}</p>}
+                            {q.patientExchange.answer && <p className="text-foreground leading-relaxed whitespace-pre-line">{q.patientExchange.answer}</p>}
+                          </div>
+                        )}
                         {q.agentExchange?.question && (
                           <div className="mt-2 rounded-md border border-border bg-background/60 p-2 space-y-1">
                             <div className="flex items-center gap-2 flex-wrap">

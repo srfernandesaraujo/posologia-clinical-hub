@@ -464,7 +464,27 @@ export default function SimuladorHepatopatia() {
           </div>
         </ShellPanel>
       }
-      challenge={<SimulatorChallengeMode challengeSet={getHeppatopatiaChallenges(caseIdx >= 0 ? caseIdx : undefined)} customChallengeSet={aiChallengeSet} simulatorState={{ drug: selectedDrug.name, dose, labGauges: simulation.labGauges, sideEffects: simulation.sideEffects, trend: simulation.trend, lastLab: simulation.lastLab, baseLab: activeCase.baseLab, childPugh, encefalopatia, ascite }} onComplete={(score, total) => { setLastScore(total > 0 ? Math.round((score / total) * 100) : 0); setChallengeCompleted(true); }} />}
+      challenge={<SimulatorChallengeMode challengeSet={getHeppatopatiaChallenges(caseIdx >= 0 ? caseIdx : undefined)} customChallengeSet={aiChallengeSet} patient={activeCase ? {
+        name: activeCase.patient.name,
+        age: activeCase.patient.age,
+        sex: activeCase.patient.sex === "F" ? "feminino" : "masculino",
+        scenario: activeCase.scenario,
+        // Só o que o motor calculou para a conduta que está na tela: o paciente não pode citar nada fora disto.
+        buildFacts: () => {
+          const b = activeCase.baseLab; const l = simulation.lastLab;
+          const dir = (a: number, z: number) => (z < a ? "cai" : z > a ? "sobe" : "fica igual");
+          const facts = [
+            `Conduta montada pelo grupo no simulador: ${selectedDrug.name}${selectedDrug.noDose ? "" : `, ${dose} ${selectedDrug.doseUnit}`}.`,
+            `Exames no início: ALT ${b.alt} U/L, AST ${b.ast} U/L, bilirrubina total ${b.bilirrubinaT} mg/dL, INR ${b.inr}.`,
+            `Exames projetados em 7 dias com essa conduta: ALT ${l.alt} U/L, AST ${l.ast} U/L, bilirrubina total ${l.bilirrubinaT} mg/dL, INR ${l.inr}.`,
+            `Em relação ao início, a ALT ${dir(b.alt, l.alt)} e o INR ${dir(b.inr, l.inr)}.`,
+            `Child-Pugh projetado: ${childPugh.score} pontos, classe ${childPugh.class}.`,
+          ];
+          const risks = simulation.sideEffects.filter((s: any) => s.risco > 0).map((s: any) => `${s.name} ${s.risco}%`);
+          if (risks.length) facts.push(`Risco de efeitos adversos calculado para essa conduta: ${risks.join(", ")}.`);
+          return facts;
+        },
+      } : undefined} simulatorState={{ drug: selectedDrug.name, dose, labGauges: simulation.labGauges, sideEffects: simulation.sideEffects, trend: simulation.trend, lastLab: simulation.lastLab, baseLab: activeCase.baseLab, childPugh, encefalopatia, ascite }} onComplete={(score, total) => { setLastScore(total > 0 ? Math.round((score / total) * 100) : 0); setChallengeCompleted(true); }} />}
       footer={isVirtualRoom && submitted && (!showFeedback ? (
         <div className="space-y-2"><Button onClick={() => setShowFeedback(true)} variant="outline" className="w-full gap-2"><Eye className="h-4 w-4" /> Mostrar resultados</Button><p className="text-center text-xs text-muted-foreground">Resultados enviados ✓ — redirecionando em 5 min…</p></div>
       ) : (

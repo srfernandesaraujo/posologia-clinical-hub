@@ -107,3 +107,6 @@ verify_jwt = false
 
 [functions.challenge-questioner]
 verify_jwt = false
+
+[functions.challenge-patient]
+verify_jwt = false

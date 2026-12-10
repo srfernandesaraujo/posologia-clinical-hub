@@ -23,6 +23,7 @@ import JustificationDialog from "@/components/simulators/JustificationDialog";
 import AgentPanel from "@/components/simulators/AgentPanel";
 import ReactMarkdown from "react-markdown";
 import type { ChallengeReview, Justification } from "@/lib/justification";
+import { PATIENT_MAX_QUESTIONS_PER_CASE, PATIENT_MAX_REACTIONS_PER_CASE, type PatientContext, type PatientExchange } from "@/lib/patientAgent";
 import {
   QUESTIONER_ANSWER_MAX_CHARS, detectQuestionerSignals, isQuestionerAnswerValid, shouldOpenQuestioner,
   type QuestionerExchange, type QuestionerSignal,
@@ -80,6 +81,8 @@ export interface QuestionResult {
   justification?: Justification;
   /** Pergunta do Questionador e resposta do grupo (só em Sala Virtual com o agente ligado). */
   agentExchange?: QuestionerExchange;
+  /** Reação do Paciente à decisão do grupo (e a resposta a uma pergunta dele, se houve). */
+  patientExchange?: PatientExchange;
 }
 
 type PendingAnswer =
@@ -99,6 +102,8 @@ interface SimulatorChallengeModeProps {
   onResetForChallenge?: (params: Record<string, number>) => void;
   onComplete?: (score: number, total: number, questionResults?: QuestionResult[]) => void;
   hidden?: boolean;
+  /** Dados do caso e do motor para o Paciente reativo (só o simulador piloto entrega isto). */
+  patient?: PatientContext;
 }
 
 // ── Component ──────────────────────────────────────────────────────────────────
@@ -110,6 +115,7 @@ export default function SimulatorChallengeMode({
   onResetForChallenge,
   onComplete,
   hidden,
+  patient,
 }: SimulatorChallengeModeProps) {
   const challengeSet = customChallengeSet || nativeChallengeSet;
   const [started, setStarted] = useState(false);
@@ -131,6 +137,7 @@ export default function SimulatorChallengeMode({
   // Revisor (agente de IA) convidado pelo professor nesta sala: só então há justificativa e feedback.
   const [revisorOn, setRevisorOn] = useState(false);
   const [questionadorOn, setQuestionadorOn] = useState(false);
+  const [pacienteOn, setPacienteOn] = useState(false);
   const [legacyViewOnly, setViewOnly] = useState(false);
   const [vrSubmitStatus, setVrSubmitStatus] = useState<"idle" | "pending" | "success" | "error">("idle");
   const lastSubmitArgsRef = useRef<{ finalScore: number; total: number } | null>(null);
@@ -149,6 +156,18 @@ export default function SimulatorChallengeMode({
   const [questionerAnswer, setQuestionerAnswer] = useState("");
   const questionerOpenedRef = useRef(0);
   const questionerCheckedRef = useRef<number | null>(null);
+  const questionerOpenedAtRef = useRef<number | null>(null);
+
+  // Paciente reativo (agente de IA, só em Sala Virtual e só em simulador piloto): abre o caso, reage às decisões
+  // em um balão leve e, às vezes, pergunta algo que o grupo precisa responder.
+  const [patientPanel, setPatientPanel] = useState<{ status: "idle" | "loading" | "open"; speech?: string; question?: string; askedAt?: number; mayAsk?: boolean }>({ status: "idle" });
+  const [patientAnswer, setPatientAnswer] = useState("");
+  const patientRef = useRef<PatientContext | undefined>(patient);
+  patientRef.current = patient;
+  const patientOpeningDoneRef = useRef(false);
+  const patientReactionsRef = useRef(0);
+  const patientQuestionsRef = useRef(0);
+  const patientCheckedRef = useRef<number | null>(null);
 
   // ── Grupo (Sala Virtual): líder responde, observadores acompanham em tempo real ──
   const [group, setGroup] = useState<GroupContext | null>(null);
@@ -172,6 +191,7 @@ export default function SimulatorChallengeMode({
         setIsVR(true);
         setRevisorOn(ctx?.agentsConfig?.revisor === true);
         setQuestionadorOn(ctx?.agentsConfig?.questionador === true);
+        setPacienteOn(ctx?.agentsConfig?.paciente === true);
         if (ctx?.viewOnly === true) setViewOnly(true);
         if (ctx?.group) {
           setGroup(ctx.group);
@@ -514,6 +534,7 @@ export default function SimulatorChallengeMode({
     const signals = detectQuestionerSignals({ responseTimeMs: result.responseTimeMs, justificationText: result.justification?.text });
     if (!shouldOpenQuestioner(signals, questionerOpenedRef.current)) return;
     questionerOpenedRef.current += 1;
+    questionerOpenedAtRef.current = currentIndex;
     setQuestioner({ status: "loading", signals });
     setQuestionerAnswer("");
     const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), 25000));
@@ -557,8 +578,87 @@ export default function SimulatorChallengeMode({
     setQuestionerAnswer("");
   }, [questioner, questionerAnswer, currentIndex]);
 
+  // Paciente: chamada à edge function. Qualquer falha só deixa o paciente em silêncio.
+  const callPatient = useCallback(async (mode: "opening" | "reaction", extra: Record<string, unknown> = {}) => {
+    const ctx = vrContextRef.current;
+    const p = patientRef.current;
+    if (!ctx || !p) return null;
+    const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), 25000));
+    try {
+      const { data, error }: any = await Promise.race([
+        supabase.functions.invoke("challenge-patient", {
+          body: {
+            room_id: ctx.roomId,
+            participant_id: ctx.participantId,
+            mode,
+            patient: { name: p.name, age: p.age, sex: p.sex, scenario: p.scenario },
+            facts: mode === "reaction" ? p.buildFacts() : [],
+            ...extra,
+          },
+        }),
+        timeout,
+      ]);
+      if (error || !data?.speech) {
+        if (error) console.error("challenge-patient:", error);
+        return null;
+      }
+      return { speech: data.speech as string, question: (data.question as string | null) ?? undefined };
+    } catch (err) {
+      console.error("challenge-patient:", err);
+      return null;
+    }
+  }, []);
+
+  // Abertura: o paciente conta a queixa quando o caso começa.
+  useEffect(() => {
+    if (!started || !pacienteOn || !patient || viewOnly || !isVR || patientOpeningDoneRef.current) return;
+    patientOpeningDoneRef.current = true;
+    setPatientPanel({ status: "loading" });
+    void callPatient("opening").then((r) => {
+      setPatientPanel(r ? { status: "open", speech: r.speech } : { status: "idle" });
+    });
+  }, [started, pacienteOn, patient, viewOnly, isVR, callPatient]);
+
+  // Reação: depois do resultado de um desafio (até 3 por caso). Se o Questionador abriu neste desafio, o paciente só fala, não pergunta.
+  useEffect(() => {
+    if (!answered || !pacienteOn || !patientRef.current || viewOnly || !isVR) return;
+    if (patientCheckedRef.current === currentIndex) return;
+    patientCheckedRef.current = currentIndex;
+    if (patientReactionsRef.current >= PATIENT_MAX_REACTIONS_PER_CASE) return;
+    const result = questionResultsRef.current.find((r) => r.index === currentIndex);
+    if (!result) return;
+    patientReactionsRef.current += 1;
+    const mayAsk = patientQuestionsRef.current < PATIENT_MAX_QUESTIONS_PER_CASE && questionerOpenedAtRef.current !== currentIndex;
+    setPatientPanel({ status: "loading", mayAsk });
+    setPatientAnswer("");
+    void callPatient("reaction", {
+      choice: { question: result.question, userAnswer: result.userAnswer },
+      can_ask: mayAsk,
+    }).then((r) => {
+      if (!r) { setPatientPanel({ status: "idle" }); return; }
+      const entry = questionResultsRef.current.find((q) => q.index === currentIndex);
+      if (entry) entry.patientExchange = { speech: r.speech, ...(r.question ? { question: r.question } : {}) };
+      if (r.question) patientQuestionsRef.current += 1;
+      setPatientPanel({ status: "open", speech: r.speech, question: r.question, askedAt: Date.now() });
+    });
+  }, [answered, currentIndex, pacienteOn, viewOnly, isVR, callPatient]);
+
+  const submitPatientAnswer = useCallback(() => {
+    if (patientPanel.status !== "open" || !patientPanel.question || !isQuestionerAnswerValid(patientAnswer)) return;
+    const entry = questionResultsRef.current.find((r) => r.index === currentIndex);
+    if (entry?.patientExchange) {
+      entry.patientExchange.answer = patientAnswer.replace(/\s+/g, " ").trim();
+      entry.patientExchange.timeMs = Date.now() - (patientPanel.askedAt ?? Date.now());
+    }
+    setPatientPanel({ status: "open", speech: patientPanel.speech });
+    setPatientAnswer("");
+  }, [patientPanel, patientAnswer, currentIndex]);
+
+  // A pergunta do paciente bloqueia o avanço, e também a espera por ela quando ela ainda pode vir.
+  const patientBlocking = (patientPanel.status === "open" && !!patientPanel.question) || (patientPanel.status === "loading" && patientPanel.mayAsk === true);
+
   const handleNext = useCallback(() => {
-    if (questioner.status !== "idle") return;
+    if (questioner.status !== "idle" || patientBlocking) return;
     const newScore = score;
     if (currentIndex + 1 >= challenges.length) {
       setFinished(true);
@@ -578,7 +678,7 @@ export default function SimulatorChallengeMode({
       setFeedback("");
       setAdjustValidated(false);
     }
-  }, [currentIndex, challenges.length, score, onComplete, isVR, submitToVirtualRoom, onResetForChallenge, questioner.status]);
+  }, [currentIndex, challenges.length, score, onComplete, isVR, submitToVirtualRoom, onResetForChallenge, questioner.status, patientBlocking]);
 
   const handleRestart = useCallback(() => {
     setStarted(false);
@@ -596,6 +696,12 @@ export default function SimulatorChallengeMode({
     setQuestioner({ status: "idle" });
     questionerOpenedRef.current = 0;
     questionerCheckedRef.current = null;
+    questionerOpenedAtRef.current = null;
+    setPatientPanel({ status: "idle" });
+    patientOpeningDoneRef.current = false;
+    patientReactionsRef.current = 0;
+    patientQuestionsRef.current = 0;
+    patientCheckedRef.current = null;
   }, []);
 
   if (hidden) return null;
@@ -743,6 +849,34 @@ export default function SimulatorChallengeMode({
   // ── Active challenge ──
   return (
     <Card className="border-primary/30">
+      {patientPanel.status !== "idle" && (
+        <AgentPanel
+          agent="paciente"
+          side="left"
+          loading={patientPanel.status === "loading"}
+          loadingLabel="O paciente está pensando…"
+          onClose={patientPanel.question ? undefined : () => setPatientPanel({ status: "idle" })}
+        >
+          <div className="space-y-3">
+            <p className="leading-relaxed">“{patientPanel.speech}”</p>
+            {patientPanel.question && (
+              <>
+                <p className="font-medium leading-relaxed">{patientPanel.question}</p>
+                <Textarea
+                  value={patientAnswer}
+                  onChange={(e) => setPatientAnswer(e.target.value.slice(0, QUESTIONER_ANSWER_MAX_CHARS * 2))}
+                  rows={3}
+                  placeholder="Resposta do grupo ao paciente"
+                  aria-label="Resposta do grupo ao paciente"
+                />
+                <Button className="w-full" disabled={!isQuestionerAnswerValid(patientAnswer)} onClick={submitPatientAnswer}>
+                  Responder ao paciente
+                </Button>
+              </>
+            )}
+          </div>
+        </AgentPanel>
+      )}
       {questioner.status !== "idle" && (
         <AgentPanel
           agent="questionador"
@@ -930,7 +1064,7 @@ export default function SimulatorChallengeMode({
                 <Loader2 className="h-3.5 w-3.5 animate-spin" /> Aguardando o líder avançar para a próxima questão…
               </p>
             ) : (
-              <Button onClick={handleNext} disabled={questioner.status !== "idle"} className="w-full mt-3 gap-2">
+              <Button onClick={handleNext} disabled={questioner.status !== "idle" || patientBlocking} className="w-full mt-3 gap-2">
                 {currentIndex + 1 >= challenges.length ? (
                   <><Trophy className="h-4 w-4" /> Ver Resultado</>
                 ) : (

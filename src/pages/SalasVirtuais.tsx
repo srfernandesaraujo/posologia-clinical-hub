@@ -211,7 +211,7 @@ function GroupModeSection({ collective, onChange }: { collective: boolean; onCha
   );
 }
 
-function AgentsSection({ revisor, onChange, questionador, onChangeQuestionador }: { revisor: boolean; onChange: (revisor: boolean) => void; questionador: boolean; onChangeQuestionador: (v: boolean) => void }) {
+function AgentsSection({ revisor, onChange, questionador, onChangeQuestionador, paciente, onChangePaciente }: { revisor: boolean; onChange: (revisor: boolean) => void; questionador: boolean; onChangeQuestionador: (v: boolean) => void; paciente: boolean; onChangePaciente: (v: boolean) => void }) {
   return (
     <div className="rounded-lg border border-border p-4 space-y-3">
       <p className="font-medium text-sm flex items-center gap-1.5"><Sparkles className="h-3.5 w-3.5" />Agentes de IA na atividade</p>
@@ -236,6 +236,17 @@ function AgentsSection({ revisor, onChange, questionador, onChangeQuestionador }
           </p>
         </div>
         <Switch checked={questionador} onCheckedChange={onChangeQuestionador} aria-label="Colega questionador de IA" />
+      </div>
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <p className="text-sm font-medium">Paciente reativo <Badge variant="outline" className="ml-1 text-[10px]">piloto</Badge></p>
+          <p className="text-xs text-muted-foreground">
+            {paciente
+              ? "O paciente abre o caso contando a queixa e reage às decisões do grupo em um balão; às vezes faz uma pergunta leiga que o grupo precisa responder. Só fala do que está no caso e do que o simulador calculou (números fora disso são barrados por código). Por enquanto funciona só no simulador de Hepatopatia; nos demais não aparece. Cada fala consome uma chamada de IA do seu plano, por grupo."
+              : "Desligado. Por enquanto o paciente existe só no simulador de Hepatopatia (piloto); nos demais a chave não tem efeito."}
+          </p>
+        </div>
+        <Switch checked={paciente} onCheckedChange={onChangePaciente} aria-label="Paciente reativo de IA" />
       </div>
     </div>
   );
@@ -441,6 +452,7 @@ export default function SalasVirtuais() {
   const [collectiveMode, setCollectiveMode] = useState(false);
   const [agentRevisor, setAgentRevisor] = useState(false);
   const [agentQuestionador, setAgentQuestionador] = useState(false);
+  const [agentPaciente, setAgentPaciente] = useState(false);
   const [authorizedStudents, setAuthorizedStudents] = useState<AuthorizedStudent[]>([]);
   const [bulkStudentText, setBulkStudentText] = useState("");
   const [newStudentName, setNewStudentName] = useState("");
@@ -451,6 +463,7 @@ export default function SalasVirtuais() {
   const [editCollectiveMode, setEditCollectiveMode] = useState(false);
   const [editAgentRevisor, setEditAgentRevisor] = useState(false);
   const [editAgentQuestionador, setEditAgentQuestionador] = useState(false);
+  const [editAgentPaciente, setEditAgentPaciente] = useState(false);
   const [editAuthorizedStudents, setEditAuthorizedStudents] = useState<AuthorizedStudent[]>([]);
   const [editBulkStudentText, setEditBulkStudentText] = useState("");
   const [editNewStudentName, setEditNewStudentName] = useState("");
@@ -670,7 +683,7 @@ export default function SalasVirtuais() {
           description: isLegacy ? validActivities[0].instruction || null : null,
           restricted_access: restrictedAccess,
           group_mode: collectiveMode ? "collective" : "leader",
-          agents_config: { revisor: agentRevisor, questionador: agentQuestionador },
+          agents_config: { revisor: agentRevisor, questionador: agentQuestionador, paciente: agentPaciente },
           class_id: classId && classId !== "none" ? classId : null,
         } as any)
         .select("id")
@@ -807,7 +820,7 @@ export default function SalasVirtuais() {
         expires_at: editExpiresAt || null,
         restricted_access: editRestrictedAccess,
         group_mode: editCollectiveMode ? "collective" : "leader",
-        agents_config: { ...(editRoom?.agents_config ?? {}), revisor: editAgentRevisor, questionador: editAgentQuestionador },
+        agents_config: { ...(editRoom?.agents_config ?? {}), revisor: editAgentRevisor, questionador: editAgentQuestionador, paciente: editAgentPaciente },
       };
 
       if (editRestrictedAccess && editAuthorizedStudents.length === 0) {
@@ -920,6 +933,7 @@ export default function SalasVirtuais() {
     setEditCollectiveMode(room.group_mode === "collective");
     setEditAgentRevisor(!!room.agents_config?.revisor);
     setEditAgentQuestionador(!!room.agents_config?.questionador);
+    setEditAgentPaciente(!!room.agents_config?.paciente);
     setEditBulkStudentText("");
     setEditNewStudentName("");
     setEditNewStudentEmail("");
@@ -957,6 +971,7 @@ export default function SalasVirtuais() {
     setCollectiveMode(false);
     setAgentRevisor(false);
     setAgentQuestionador(false);
+    setAgentPaciente(false);
     setAuthorizedStudents([]);
     setBulkStudentText("");
     setNewStudentName("");
@@ -1387,7 +1402,7 @@ export default function SalasVirtuais() {
             {restrictedAccess && groupActivityOptions.length > 1 && (
               <GroupModeSection collective={collectiveMode} onChange={setCollectiveMode} />
             )}
-            <AgentsSection revisor={agentRevisor} onChange={setAgentRevisor} questionador={agentQuestionador} onChangeQuestionador={setAgentQuestionador} />
+            <AgentsSection revisor={agentRevisor} onChange={setAgentRevisor} questionador={agentQuestionador} onChangeQuestionador={setAgentQuestionador} paciente={agentPaciente} onChangePaciente={setAgentPaciente} />
             </FormSection>
           </div>
           <DialogFooter className="sticky bottom-0 z-10 flex-row items-center justify-between gap-3 border-t border-border bg-background px-6 py-4 sm:justify-between">
@@ -1834,7 +1849,7 @@ export default function SalasVirtuais() {
                 {editRestrictedAccess && editGroupActivityOptions.length > 1 && (
                   <GroupModeSection collective={editCollectiveMode} onChange={setEditCollectiveMode} />
                 )}
-                <AgentsSection revisor={editAgentRevisor} onChange={setEditAgentRevisor} questionador={editAgentQuestionador} onChangeQuestionador={setEditAgentQuestionador} />
+                <AgentsSection revisor={editAgentRevisor} onChange={setEditAgentRevisor} questionador={editAgentQuestionador} onChangeQuestionador={setEditAgentQuestionador} paciente={editAgentPaciente} onChangePaciente={setEditAgentPaciente} />
               </div>
             );
           })()}
