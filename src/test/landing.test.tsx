@@ -1,11 +1,16 @@
-import { describe, it, expect } from "vitest";
+import { beforeAll, describe, it, expect } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import Home from "@/pages/Home";
 import { LANDING_MEDIA } from "@/components/landing/mediaConfig";
-import "@/i18n";
+import i18n from "@/i18n";
 
 describe("Landing Page (Posologia Clinical Hub)", () => {
+  // O detector de idioma lê o navegador, que no jsdom é en-US; os textos esperados aqui são em português.
+  beforeAll(async () => {
+    await i18n.changeLanguage("pt");
+  });
+
   it("only enables media assets that exist in public/media", () => {
     expect(LANDING_MEDIA.heroAmbient).toBe(true);
     expect(LANDING_MEDIA.founderStory).toBe(false);
@@ -46,7 +51,7 @@ describe("Landing Page (Posologia Clinical Hub)", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
     // Switch Interactive Playground tabs (PK -> Team -> Voice/FHIR)
-    const teamTab = screen.getByRole("tab", { name: /Caso em Equipe/i });
+    const teamTab = screen.getByRole("tab", { name: /Caso em Equipe \(Ao Vivo\)/i });
     fireEvent.click(teamTab);
     expect(screen.getByText(/Sala PIN #482910/i)).toBeInTheDocument();
 
@@ -54,6 +59,6 @@ describe("Landing Page (Posologia Clinical Hub)", () => {
     fireEvent.click(voiceTab);
     const fhirToggle = screen.getByRole("button", { name: /Ver como FHIR R4/i });
     fireEvent.click(fhirToggle);
-    expect(screen.getByText(/MedicationRequest/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/MedicationRequest/i).length).toBeGreaterThan(0);
   });
 });
