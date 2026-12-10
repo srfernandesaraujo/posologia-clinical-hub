@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { ratingFor, type ChallengeReview } from "@/lib/justification";
 import { BarChart3, DoorOpen, Lock, Crown, ClipboardList, ChevronDown, ChevronUp, FileText, CheckCircle2, XCircle, Eye, Trash2, RotateCcw, Archive } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -128,6 +129,7 @@ export function ParticipantDetail({ submission, roomSubmissions, isPremium = fal
   const isChallengeFormat = actions?.type === "challenge_results";
   const isSimDecisions = actions?.type === "simulator_decisions";
   const questions: any[] = isChallengeFormat ? (actions.questions || []) : [];
+  const review: ChallengeReview | null = isChallengeFormat ? (actions.review ?? null) : null;
   const challengeSummary = isChallengeFormat ? actions.summary : null;
 
   // simulator_decisions format
@@ -271,6 +273,16 @@ export function ParticipantDetail({ submission, roomSubmissions, isPremium = fal
             </div>
           )}
 
+          {/* ── Revisor (agente de IA): feedback entregue ao grupo ── */}
+          {review && (
+            <div className="rounded-lg border border-indigo-500/30 bg-indigo-500/5 p-3 space-y-2 text-xs">
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-indigo-700 dark:text-indigo-300">Feedback do Revisor (IA) entregue ao grupo</p>
+              <div><p className="font-medium">O que o grupo fez bem</p><p className="text-muted-foreground whitespace-pre-line">{review.strengths}</p></div>
+              <div><p className="font-medium">Pontos cegos</p><p className="text-muted-foreground whitespace-pre-line">{review.blindSpots}</p></div>
+              <div><p className="font-medium">Para discutir com a turma</p><p className="text-muted-foreground whitespace-pre-line">{review.discussion}</p></div>
+            </div>
+          )}
+
           {/* ── Per-Question Breakdown (challenge format) ── */}
           {questions.length > 0 && (
             <div className="space-y-2">
@@ -328,6 +340,31 @@ export function ParticipantDetail({ submission, roomSubmissions, isPremium = fal
                         {q.reference && (
                           <p className="text-muted-foreground mt-0.5">📚 {q.reference}</p>
                         )}
+                        {q.justification?.text && (() => {
+                          const rating = ratingFor(review, q.index);
+                          return (
+                            <div className="mt-2 rounded-md border border-border bg-background/60 p-2 space-y-1">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Justificativa do grupo</span>
+                                {rating && (
+                                  <Badge variant="outline" className={`text-[10px] h-4 ${rating.quality === "solid" ? "text-green-600 dark:text-green-400" : rating.quality === "partial" ? "text-yellow-600 dark:text-yellow-400" : "text-destructive"}`}>
+                                    {rating.quality === "solid" ? "Sólida" : rating.quality === "partial" ? "Parcial" : "Fraca"} (IA)
+                                  </Badge>
+                                )}
+                                {typeof q.justification.timeMs === "number" && (
+                                  <span className="text-[10px] text-muted-foreground">{Math.round(q.justification.timeMs / 1000)}s para escrever</span>
+                                )}
+                              </div>
+                              <p className="text-foreground leading-relaxed whitespace-pre-line">{q.justification.text}</p>
+                              {rating && (
+                                <p className="text-[11px] text-muted-foreground">
+                                  {rating.citesCaseData ? "Cita dado do caso" : "Não cita dado do caso"} · {rating.linksToDecision ? "liga o dado à decisão" : "não liga o dado à decisão"} · {rating.considersRisk ? "considera risco" : "não considera risco"}
+                                  {rating.note ? ` — ${rating.note}` : ""}
+                                </p>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </div>
                     </div>
                   </div>

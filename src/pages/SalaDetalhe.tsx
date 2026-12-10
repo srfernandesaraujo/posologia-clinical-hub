@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { KpiTile, ScoreDistributionCard, ActivityPerformanceCard, RankingCard, scoreTone, formatDuration, type ActivityRow } from "@/components/rooms/RoomAnalytics";
+import { KpiTile, ScoreDistributionCard, ReasoningInsightsCard, ActivityPerformanceCard, RankingCard, scoreTone, formatDuration, type ActivityRow } from "@/components/rooms/RoomAnalytics";
 import { NATIVE_SIMULATORS } from "@/data/simulatorCatalog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -513,6 +513,8 @@ export default function SalaDetalhe() {
           {isExam && (
             <RankingCard rows={perParticipant} onSelect={(id) => document.getElementById(`participant-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" })} />
           )}
+
+          <ReasoningInsightsCard submissions={submissions as any[]} />
 
           {/* Análise por aluno */}
           <section className="rounded-xl border border-border bg-card">

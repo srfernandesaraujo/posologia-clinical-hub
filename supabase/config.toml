@@ -101,3 +101,6 @@ verify_jwt = false
 
 [functions.fix-legacy-adjust-answers]
 verify_jwt = false
+
+[functions.challenge-reviewer]
+verify_jwt = false

@@ -18,6 +18,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import GroupRoleBanner, { type GroupRole, type GroupMemberView } from "@/components/simulators/GroupRoleBanner";
 import { groupSync, groupPush, groupClaim, groupPass, type GroupContext } from "@/lib/groupSync";
+import JustificationDialog from "@/components/simulators/JustificationDialog";
+import AgentPanel from "@/components/simulators/AgentPanel";
+import ReactMarkdown from "react-markdown";
+import type { ChallengeReview, Justification } from "@/lib/justification";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -67,6 +71,18 @@ export interface QuestionResult {
   /** Raw option indices (when the question has multiple-choice options), for future analysis. */
   selectedOptionIndex?: number;
   correctOptionIndex?: number;
+  /** Por que o grupo escolheu isso (só em Sala Virtual): escrito depois de confirmar e antes do resultado. */
+  justification?: Justification;
+}
+
+type PendingAnswer =
+  | { kind: "mcq"; optionIndex: number }
+  | { kind: "adjust"; chosenOption?: number };
+
+/** Dados extras de uma resposta: quando foi confirmada e a justificativa do grupo (se houver). */
+interface AnswerMeta {
+  confirmedAt?: number;
+  justification?: Justification;
 }
 
 interface SimulatorChallengeModeProps {
@@ -110,11 +126,13 @@ export default function SimulatorChallengeMode({
   const lastSubmitArgsRef = useRef<{ finalScore: number; total: number } | null>(null);
 
   // Confirmation dialog before locking an answer (touch-screen safety)
-  const [pendingConfirm, setPendingConfirm] = useState<
-    | { kind: "mcq"; optionIndex: number }
-    | { kind: "adjust"; chosenOption?: number }
-    | null
-  >(null);
+  const [pendingConfirm, setPendingConfirm] = useState<PendingAnswer | null>(null);
+  // Segundo modal (só em Sala Virtual): a resposta confirmada espera a justificativa antes de ser registrada.
+  const [pendingJustify, setPendingJustify] = useState<(PendingAnswer & { confirmedAt: number }) | null>(null);
+
+  // Revisor (agente de IA, só em Sala Virtual): feedback do percurso ao fim do caso.
+  const [review, setReview] = useState<{ status: "idle" | "loading" | "ready"; data?: ChallengeReview }>({ status: "idle" });
+  const [reviewOpen, setReviewOpen] = useState(true);
 
   // ── Grupo (Sala Virtual): líder responde, observadores acompanham em tempo real ──
   const [group, setGroup] = useState<GroupContext | null>(null);
@@ -289,7 +307,7 @@ export default function SimulatorChallengeMode({
     startTimeRef.current = Date.now();
   }, []);
 
-  const handleMCQAnswer = useCallback((optionIndex: number) => {
+  const handleMCQAnswer = useCallback((optionIndex: number, meta?: AnswerMeta) => {
     if (answered) return;
     const challenge = current as MCQChallenge;
     const correct = optionIndex === challenge.correctIndex;
@@ -309,13 +327,14 @@ export default function SimulatorChallengeMode({
       correct,
       explanation: challenge.explanation,
       reference: challenge.reference,
-      responseTimeMs: Date.now() - questionShownAtRef.current,
+      responseTimeMs: (meta?.confirmedAt ?? Date.now()) - questionShownAtRef.current,
       selectedOptionIndex: optionIndex,
       correctOptionIndex: challenge.correctIndex,
+      ...(meta?.justification ? { justification: meta.justification } : {}),
     });
   }, [answered, current, currentIndex]);
 
-  const handleAdjustValidate = useCallback((chosenOption?: number) => {
+  const handleAdjustValidate = useCallback((chosenOption?: number, meta?: AnswerMeta) => {
     if (answered) return;
     const challenge = current as AdjustChallenge;
     let result: { correct: boolean; feedback: string };
@@ -390,11 +409,38 @@ export default function SimulatorChallengeMode({
       correct: finalCorrect,
       explanation: challenge.explanation,
       reference: challenge.reference,
-      responseTimeMs: Date.now() - questionShownAtRef.current,
+      responseTimeMs: (meta?.confirmedAt ?? Date.now()) - questionShownAtRef.current,
       selectedOptionIndex: hasOptions ? chosenOption : undefined,
       correctOptionIndex: hasOptions ? challenge.correctIndex : undefined,
+      ...(meta?.justification ? { justification: meta.justification } : {}),
     });
   }, [answered, current, simulatorState, currentIndex]);
+
+  // Pede o feedback do Revisor. Roda depois do envio (a function lê a submissão salva) e nunca
+  // atrapalha o aluno: se o agente está desligado na sala ou a IA falha, o painel simplesmente não aparece.
+  const requestReview = useCallback(async (ctx: { roomId: string; participantId: string; activityId?: string | null }) => {
+    setReview({ status: "loading" });
+    setReviewOpen(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("challenge-reviewer", {
+        body: {
+          room_id: ctx.roomId,
+          participant_id: ctx.participantId,
+          activity_id: ctx.activityId || null,
+          member_id: group?.memberId ?? null,
+        },
+      });
+      if (error || !data || data.enabled === false || !data.review) {
+        if (error) console.error("challenge-reviewer:", error);
+        setReview({ status: "idle" });
+        return;
+      }
+      setReview({ status: "ready", data: data.review as ChallengeReview });
+    } catch (err) {
+      console.error("challenge-reviewer:", err);
+      setReview({ status: "idle" });
+    }
+  }, [group]);
 
   const submitToVirtualRoom = useCallback(async (finalScore: number, total: number) => {
     const ctx = vrContextRef.current;
@@ -428,12 +474,13 @@ export default function SimulatorChallengeMode({
       sessionStorage.setItem("challengeSubmitted", "true");
       sessionStorage.setItem("challengeScore", String(pctScore));
       setVrSubmitStatus("success");
+      void requestReview(ctx);
     } catch (err) {
       console.error("Error submitting challenge results:", err);
       setVrSubmitStatus("error");
       toast.error("Falha ao enviar seu resultado para o professor. Tente novamente antes de sair desta página.");
     }
-  }, [group]);
+  }, [group, requestReview]);
 
   const handleNext = useCallback(() => {
     const newScore = score;
@@ -469,6 +516,7 @@ export default function SimulatorChallengeMode({
     setAdjustValidated(false);
     questionResultsRef.current = [];
     startTimeRef.current = Date.now();
+    setReview({ status: "idle" });
   }, []);
 
   if (hidden) return null;
@@ -531,6 +579,32 @@ export default function SimulatorChallengeMode({
     const pct = Math.round((score / challenges.length) * 100);
     const stars = pct >= 90 ? 3 : pct >= 60 ? 2 : pct >= 30 ? 1 : 0;
     return (
+      <>
+      {review.status !== "idle" && reviewOpen && (
+        <AgentPanel
+          agent="revisor"
+          loading={review.status === "loading"}
+          loadingLabel="O Revisor está lendo as decisões e justificativas do grupo…"
+          onClose={() => setReviewOpen(false)}
+        >
+          {review.data && (
+            <div className="space-y-4">
+              <section>
+                <h4 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">O que o grupo fez bem</h4>
+                <div className="prose prose-sm max-w-none dark:prose-invert"><ReactMarkdown>{review.data.strengths}</ReactMarkdown></div>
+              </section>
+              <section>
+                <h4 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Pontos cegos</h4>
+                <div className="prose prose-sm max-w-none dark:prose-invert"><ReactMarkdown>{review.data.blindSpots}</ReactMarkdown></div>
+              </section>
+              <section>
+                <h4 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Para discutir com a turma</h4>
+                <div className="prose prose-sm max-w-none dark:prose-invert"><ReactMarkdown>{review.data.discussion}</ReactMarkdown></div>
+              </section>
+            </div>
+          )}
+        </AgentPanel>
+      )}
       <Card className="border-primary/30">
         <CardContent className="pt-6 space-y-4 text-center">
           <Trophy className={`h-12 w-12 mx-auto ${pct >= 60 ? "text-yellow-500" : "text-muted-foreground"}`} />
@@ -578,8 +652,12 @@ export default function SimulatorChallengeMode({
               <RotateCcw className="h-4 w-4" /> Tentar Novamente
             </Button>
           )}
+          {review.status !== "idle" && !reviewOpen && (
+            <Button variant="outline" size="sm" onClick={() => setReviewOpen(true)}>Rever o feedback do Revisor</Button>
+          )}
         </CardContent>
       </Card>
+      </>
     );
   }
 
@@ -793,6 +871,11 @@ export default function SimulatorChallengeMode({
                 const pc = pendingConfirm;
                 setPendingConfirm(null);
                 if (!pc) return;
+                // Em Sala Virtual a resposta só é registrada depois da justificativa do grupo.
+                if (isVR && !viewOnly) {
+                  setPendingJustify({ ...pc, confirmedAt: Date.now() });
+                  return;
+                }
                 if (pc.kind === "mcq") handleMCQAnswer(pc.optionIndex);
                 else handleAdjustValidate(pc.chosenOption);
               }}
@@ -802,6 +885,39 @@ export default function SimulatorChallengeMode({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Justificativa do grupo (Sala Virtual): vem depois de confirmar e antes do resultado */}
+      <JustificationDialog
+        open={pendingJustify !== null}
+        choiceLabel={(() => {
+          const pj = pendingJustify;
+          if (!pj) return "";
+          if (pj.kind === "mcq" && current?.type === "mcq") {
+            return `${String.fromCharCode(65 + pj.optionIndex)}) ${(current as MCQChallenge).options[pj.optionIndex]}`;
+          }
+          if (pj.kind === "adjust" && current?.type === "adjust") {
+            const opts = (current as AdjustChallenge).options;
+            if (pj.chosenOption !== undefined && opts?.[pj.chosenOption]) {
+              return `${String.fromCharCode(65 + pj.chosenOption)}) ${opts[pj.chosenOption]}`;
+            }
+            return "Configuração do simulador no momento da verificação";
+          }
+          return "";
+        })()}
+        hint={current?.type === "adjust" ? "Cite os números do simulador que sustentam a decisão." : "Cite os dados do caso que sustentam a escolha."}
+        onBack={() => setPendingJustify(null)}
+        onSubmit={(text) => {
+          const pj = pendingJustify;
+          setPendingJustify(null);
+          if (!pj) return;
+          const meta: AnswerMeta = {
+            confirmedAt: pj.confirmedAt,
+            justification: { text, timeMs: Date.now() - pj.confirmedAt },
+          };
+          if (pj.kind === "mcq") handleMCQAnswer(pj.optionIndex, meta);
+          else handleAdjustValidate(pj.chosenOption, meta);
+        }}
+      />
     </Card>
   );
 }

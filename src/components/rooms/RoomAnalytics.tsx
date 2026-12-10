@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { buildReasoningInsights, type InsightSubmission, type Quadrant } from "@/lib/justification";
 
 // Peças da aba Analytics do detalhe da sala (plano de redesign): faixa de
 // indicadores, distribuição das notas, desempenho por atividade e ranking.
@@ -139,6 +140,61 @@ export function RankingCard({ rows, onSelect }: { rows: RankingRow[]; onSelect?:
             );
           })}
         </ol>
+      )}
+    </Panel>
+  );
+}
+
+const QUADRANT_CELLS: Array<{ key: Quadrant; title: string; hint: string; tone: string }> = [
+  { key: "wrong_reasoned", title: "Errou com raciocínio", hint: "Quase lá: bom ponto de partida para a discussão", tone: "border-status-info/30 bg-status-info/10" },
+  { key: "correct_reasoned", title: "Acertou e sabe por quê", hint: "Consolidado", tone: "border-status-ok/30 bg-status-ok/10" },
+  { key: "wrong_unreasoned", title: "Errou sem raciocínio", hint: "Precisa de reforço do conteúdo", tone: "border-status-crit/30 bg-status-crit/10" },
+  { key: "correct_guess", title: "Acertou sem saber por quê", hint: "Palpite: o acerto esconde a lacuna", tone: "border-status-warn/30 bg-status-warn/10" },
+];
+
+/** Raciocínio da turma: cruza acerto × qualidade da justificativa (classificada pelo Revisor de IA). */
+export function ReasoningInsightsCard({ submissions }: { submissions: InsightSubmission[] }) {
+  const insights = buildReasoningInsights(submissions);
+  const total = insights.rated + insights.unrated;
+  if (total === 0) return null;
+  return (
+    <Panel title="Raciocínio dos grupos" aside={<span className="text-xs tabular-nums text-muted-foreground">{insights.rated} classificadas · {total} justificativas</span>}>
+      {insights.rated === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          Há {insights.unrated} justificativa{insights.unrated === 1 ? "" : "s"} escrita{insights.unrated === 1 ? "" : "s"}, mas nenhuma classificada. Convide o Revisor de IA nas configurações da sala para classificá-las; os textos continuam disponíveis no detalhe de cada grupo.
+        </p>
+      ) : (
+        <div className="grid gap-5 lg:grid-cols-2">
+          <div>
+            <p className="mb-2 text-xs text-muted-foreground">Acerto × qualidade da justificativa (linha de cima: com raciocínio · de baixo: sem)</p>
+            <div className="grid grid-cols-2 gap-2">
+              {QUADRANT_CELLS.map((c) => (
+                <div key={c.key} className={cn("rounded-lg border p-3", c.tone)}>
+                  <p className="font-mono text-2xl font-semibold tabular-nums">{insights.quadrants[c.key]}</p>
+                  <p className="text-xs font-semibold">{c.title}</p>
+                  <p className="text-[11px] text-muted-foreground">{c.hint}</p>
+                </div>
+              ))}
+            </div>
+            <div className="mt-1 flex justify-between text-[10px] font-semibold uppercase tracking-wider text-muted-foreground"><span>Errou</span><span>Acertou</span></div>
+          </div>
+          <div>
+            <p className="mb-2 text-xs text-muted-foreground">Desafios em que mais justificativas não citaram nenhum dado do caso</p>
+            <ul className="space-y-1.5">
+              {insights.blindSpots.slice(0, 5).map((b) => {
+                const pct = Math.round((b.missingCaseData / b.rated) * 100);
+                return (
+                  <li key={b.index} className="flex items-center gap-3 text-sm">
+                    <span className="w-24 shrink-0 text-muted-foreground">Desafio {b.index + 1}</span>
+                    <span className="h-2 flex-1 overflow-hidden rounded-full bg-muted"><span className="block h-full bg-status-warn" style={{ width: `${pct}%` }} /></span>
+                    <span className="w-24 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{pct}% ({b.missingCaseData}/{b.rated})</span>
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="mt-3 text-[11px] text-muted-foreground">Classificação feita por IA, como estimativa: confira o texto original no detalhe de cada grupo.</p>
+          </div>
+        </div>
       )}
     </Panel>
   );
