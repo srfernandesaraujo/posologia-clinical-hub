@@ -342,9 +342,9 @@ export function ParticipantDetail({ submission, roomSubmissions, isPremium = fal
                           <p className="text-muted-foreground mt-0.5">📚 {q.reference}</p>
                         )}
                         {q.agentExchange?.question && (
-                          <div className="mt-2 rounded-md border border-amber-300/60 bg-amber-50/60 dark:bg-amber-950/20 p-2 space-y-1">
+                          <div className="mt-2 rounded-md border border-border bg-background/60 p-2 space-y-1">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Colega questionador (IA)</span>
+                              <span className="text-[10px] font-semibold uppercase tracking-wide text-amber-600 dark:text-amber-400">Colega questionador (IA)</span>
                               {Array.isArray(q.agentExchange.signals) && q.agentExchange.signals.length > 0 && (
                                 <span className="text-[10px] text-muted-foreground">motivo: {q.agentExchange.signals.map((s: string) => (SIGNAL_LABELS as Record<string, string>)[s] ?? s).join(", ")}</span>
                               )}
@@ -352,7 +352,7 @@ export function ParticipantDetail({ submission, roomSubmissions, isPremium = fal
                                 <span className="text-[10px] text-muted-foreground">{Math.round(q.agentExchange.timeMs / 1000)}s para responder</span>
                               )}
                             </div>
-                            <p className="text-muted-foreground italic">{q.agentExchange.question}</p>
+                            <p className="text-foreground/80 italic leading-relaxed">{q.agentExchange.question}</p>
                             <p className="text-foreground leading-relaxed whitespace-pre-line">{q.agentExchange.answer}</p>
                           </div>
                         )}
