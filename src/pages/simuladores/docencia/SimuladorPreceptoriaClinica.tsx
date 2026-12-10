@@ -1,3 +1,4 @@
+import { ROOM_EXIT_DELAY_MS } from "@/lib/roomExit";
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { SimulatorCasePicker, SimulatorWorkspace } from "@/components/simulators/shell/SimulatorShell";
@@ -128,7 +129,7 @@ export default function SimuladorPreceptoriaClinica() {
 
   useEffect(() => {
     if (isVirtualRoom && submitted) {
-      const t = setTimeout(() => navigate("/"), 15000);
+      const t = setTimeout(() => navigate("/"), ROOM_EXIT_DELAY_MS);
       return () => clearTimeout(t);
     }
   }, [isVirtualRoom, submitted, navigate]);

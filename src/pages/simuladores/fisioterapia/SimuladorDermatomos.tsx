@@ -1,3 +1,4 @@
+import { ROOM_EXIT_DELAY_MS } from "@/lib/roomExit";
 import { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -184,7 +185,7 @@ export default function SimuladorDermatomos() {
   const handleVRSubmit = (reportData: { hypothesis: string; results: string; conclusion: string }) => { submitVRResults({ score: feedback.score, actions: { decisions: feedback.decisions, report: reportData }, timeSpentSeconds: 0 }); };
 
   useEffect(() => { if (showFeedback && !submitted) { submitVRResults({ score: feedback.score, actions: { decisions: feedback.decisions }, timeSpentSeconds: 0 }); } }, [showFeedback]);
-  useEffect(() => { if (isVR && submitted) { const t = setTimeout(() => navigate("/"), 15000); return () => clearTimeout(t); } }, [isVR, submitted, navigate]);
+  useEffect(() => { if (isVR && submitted) { const t = setTimeout(() => navigate("/"), ROOM_EXIT_DELAY_MS); return () => clearTimeout(t); } }, [isVR, submitted, navigate]);
 
   if (!activeCase) {
     return (
@@ -301,7 +302,7 @@ export default function SimuladorDermatomos() {
         <div className="rounded-lg border border-primary/30 bg-primary/5 p-4 text-center space-y-2">
           <div className={`text-3xl font-bold ${feedback.score >= 80 ? "text-green-600" : feedback.score >= 50 ? "text-yellow-600" : "text-destructive"}`}>{feedback.score}%</div>
           <p className="text-sm text-muted-foreground">{feedback.score >= 80 ? "🏆 Excelente!" : feedback.score >= 50 ? "📈 Bom, pode melhorar" : "⚠️ Revise seus conceitos"}</p>
-          <p className="text-xs text-muted-foreground">Redirecionando em 15 segundos...</p>
+          <p className="text-xs text-muted-foreground">Redirecionando em 5 minegundos...</p>
         </div>
       )}
       </>}

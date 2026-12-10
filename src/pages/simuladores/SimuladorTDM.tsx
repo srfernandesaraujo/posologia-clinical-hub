@@ -1,3 +1,4 @@
+import { ROOM_EXIT_DELAY_MS } from "@/lib/roomExit";
 import { useState, useMemo, useEffect } from "react";
 import AdminPromptViewer from "@/components/AdminPromptViewer";
 import { getNativePrompt } from "@/data/nativeSystemPrompts";
@@ -91,7 +92,7 @@ export default function SimuladorTDM() {
 
   useEffect(() => {
     if (isVirtualRoom && submitted) {
-      const t = setTimeout(() => goBack(), 15000);
+      const t = setTimeout(() => goBack(), ROOM_EXIT_DELAY_MS);
       return () => clearTimeout(t);
     }
   }, [isVirtualRoom, submitted, goBack]);

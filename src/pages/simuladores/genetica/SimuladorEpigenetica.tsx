@@ -1,3 +1,4 @@
+import { ROOM_EXIT_DELAY_MS } from "@/lib/roomExit";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -73,7 +74,7 @@ export default function SimuladorEpigenetica() {
   const [lastScore, setLastScore] = useState(0);
 
   useEffect(() => { if (challengeCompleted && !submitted && activeCase) { handleFinish(); } }, [challengeCompleted]);
-  useEffect(() => { if (isVirtualRoom && submitted) { const t = setTimeout(() => navigate("/"), 15000); return () => clearTimeout(t); } }, [isVirtualRoom, submitted, navigate]);
+  useEffect(() => { if (isVirtualRoom && submitted) { const t = setTimeout(() => navigate("/"), ROOM_EXIT_DELAY_MS); return () => clearTimeout(t); } }, [isVirtualRoom, submitted, navigate]);
 
   useEffect(() => {
     if (virtualRoomCase) { const cd = virtualRoomCase as any; setActiveCase({ id: virtualRoomCase.id, title: virtualRoomCase.title, difficulty: virtualRoomCase.difficulty, isAI: virtualRoomCase.isAI, patient: cd.patient, scenario: cd.scenario, gene: cd.gene ?? "", initialMethylation: cd.initialMethylation ?? 50, initialAcetylation: cd.initialAcetylation ?? 50, expectedExpression: cd.expectedExpression ?? [30, 70], clinicalTip: cd.clinicalTip ?? "" }); }
@@ -211,9 +212,9 @@ export default function SimuladorEpigenetica() {
       }
       challenge={<SimulatorChallengeMode challengeSet={getEpigeneticaChallenges()} simulatorState={{ methylation, acetylation, expression: outputs.expression }} onComplete={() => setChallengeCompleted(true)} />}
       footer={isVirtualRoom && submitted && (!showFeedback ? (
-        <div className="space-y-2"><Button onClick={() => setShowFeedback(true)} variant="outline" className="w-full gap-2"><Eye className="h-4 w-4" /> Mostrar Resultados</Button><p className="text-xs text-center text-muted-foreground">Redirecionando em 15s...</p></div>
+        <div className="space-y-2"><Button onClick={() => setShowFeedback(true)} variant="outline" className="w-full gap-2"><Eye className="h-4 w-4" /> Mostrar Resultados</Button><p className="text-xs text-center text-muted-foreground">Redirecionando em 5 min...</p></div>
       ) : (
-        <div className="space-y-2"><div className="rounded-lg border border-primary/30 bg-primary/5 p-4 text-center"><div className={`text-3xl font-bold ${lastScore >= 80 ? "text-status-ok" : "text-destructive"}`}>{lastScore}%</div></div><p className="text-xs text-center text-muted-foreground">Redirecionando em 15s...</p></div>
+        <div className="space-y-2"><div className="rounded-lg border border-primary/30 bg-primary/5 p-4 text-center"><div className={`text-3xl font-bold ${lastScore >= 80 ? "text-status-ok" : "text-destructive"}`}>{lastScore}%</div></div><p className="text-xs text-center text-muted-foreground">Redirecionando em 5 min...</p></div>
       ))}
     />
   );

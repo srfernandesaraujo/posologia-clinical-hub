@@ -1,3 +1,4 @@
+import { ROOM_EXIT_DELAY_MS } from "@/lib/roomExit";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { buildSimulatorDecisions, type SimDecision } from "@/lib/buildSimulatorDecisions";
 import { Button } from "@/components/ui/button";
@@ -114,7 +115,7 @@ export default function SimuladorCadeiaSuprimentos() {
   }, [activeCase, simState, submitted, submitResults, lastScore]);
 
   useEffect(() => { if (challengeCompleted && !submitted && activeCase) handleFinish(); }, [challengeCompleted]);
-  useEffect(() => { if (isVirtualRoom && submitted) { const t = setTimeout(() => navigate("/"), 15000); return () => clearTimeout(t); } }, [isVirtualRoom, submitted, navigate]);
+  useEffect(() => { if (isVirtualRoom && submitted) { const t = setTimeout(() => navigate("/"), ROOM_EXIT_DELAY_MS); return () => clearTimeout(t); } }, [isVirtualRoom, submitted, navigate]);
 
   const loadAICase = (c: any) => {
     const caso = montarCaso(c, { isAI: true });
@@ -207,9 +208,9 @@ export default function SimuladorCadeiaSuprimentos() {
       )}
 
       {isVirtualRoom && submitted && (!showFeedback ? (
-        <div className="space-y-2"><Button onClick={() => setShowFeedback(true)} variant="outline" className="w-full gap-2"><Eye className="h-4 w-4" /> Mostrar Resultados</Button><p className="text-xs text-center text-muted-foreground">Resultados enviados ✓ — Redirecionando em 15s...</p></div>
+        <div className="space-y-2"><Button onClick={() => setShowFeedback(true)} variant="outline" className="w-full gap-2"><Eye className="h-4 w-4" /> Mostrar Resultados</Button><p className="text-xs text-center text-muted-foreground">Resultados enviados ✓ — Redirecionando em 5 min...</p></div>
       ) : (
-        <div className="space-y-2"><div className="rounded-lg border border-primary/30 bg-primary/5 p-4 text-center space-y-2"><div className={`text-3xl font-bold ${lastScore >= 80 ? "text-green-600" : lastScore >= 50 ? "text-yellow-600" : "text-destructive"}`}>{lastScore}%</div></div><p className="text-xs text-center text-muted-foreground">Redirecionando em 15s...</p></div>
+        <div className="space-y-2"><div className="rounded-lg border border-primary/30 bg-primary/5 p-4 text-center space-y-2"><div className={`text-3xl font-bold ${lastScore >= 80 ? "text-green-600" : lastScore >= 50 ? "text-yellow-600" : "text-destructive"}`}>{lastScore}%</div></div><p className="text-xs text-center text-muted-foreground">Redirecionando em 5 min...</p></div>
       ))}
     </div>
   );

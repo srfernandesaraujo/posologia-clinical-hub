@@ -1,3 +1,4 @@
+import { ROOM_EXIT_DELAY_MS } from "@/lib/roomExit";
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -107,7 +108,7 @@ export default function SimuladorLipoproteinas() {
 
   useEffect(() => {
     if (isVirtualRoom && submitted) {
-      const timer = setTimeout(() => navigate("/"), 15000);
+      const timer = setTimeout(() => navigate("/"), ROOM_EXIT_DELAY_MS);
       return () => clearTimeout(timer);
     }
   }, [isVirtualRoom, submitted, navigate]);
@@ -403,7 +404,7 @@ export default function SimuladorLipoproteinas() {
         !showFeedback ? (
           <div className="space-y-2">
             <Button onClick={() => setShowFeedback(true)} variant="outline" className="w-full gap-2"><Eye className="h-4 w-4" /> Mostrar Resultados</Button>
-            <p className="text-xs text-center text-muted-foreground">Resultados enviados ✓ — Redirecionando para a página inicial em 15s...</p>
+            <p className="text-xs text-center text-muted-foreground">Resultados enviados ✓ — Redirecionando para a página inicial em 5 min...</p>
           </div>
         ) : (
           <div className="space-y-2">
@@ -411,7 +412,7 @@ export default function SimuladorLipoproteinas() {
               <div className={`text-3xl font-bold ${lastScore >= 80 ? "text-status-ok" : lastScore >= 50 ? "text-status-warn" : "text-destructive"}`}>{lastScore}%</div>
               <p className="text-sm text-muted-foreground">{lastScore >= 80 ? "🏆 Excelente desempenho!" : lastScore >= 50 ? "📈 Bom, pode melhorar" : "⚠️ Revise seus conceitos"}</p>
             </div>
-            <p className="text-xs text-center text-muted-foreground">Redirecionando para a página inicial em 15s...</p>
+            <p className="text-xs text-center text-muted-foreground">Redirecionando para a página inicial em 5 min...</p>
           </div>
         )
       )}

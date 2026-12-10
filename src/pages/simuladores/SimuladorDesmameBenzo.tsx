@@ -1,3 +1,4 @@
+import { ROOM_EXIT_DELAY_MS } from "@/lib/roomExit";
 import { useState, useMemo, useRef, useEffect } from "react";
 import AdminPromptViewer from "@/components/AdminPromptViewer";
 import { getNativePrompt } from "@/data/nativeSystemPrompts";
@@ -173,10 +174,10 @@ export default function SimuladorDesmameBenzo() {
     }
   }, [plan, isVR, vrSubmitted]);
 
-  // 15s redirect after VR submission
+  // 5 min redirect after VR submission
   useEffect(() => {
     if (isVR && vrSubmitted) {
-      const t = setTimeout(() => goBack(), 15000);
+      const t = setTimeout(() => goBack(), ROOM_EXIT_DELAY_MS);
       return () => clearTimeout(t);
     }
   }, [isVR, vrSubmitted, goBack]);
@@ -741,7 +742,7 @@ export default function SimuladorDesmameBenzo() {
         !showVRFeedback ? (
           <div className="space-y-2 mt-4">
             <Button onClick={() => setShowVRFeedback(true)} variant="outline" className="w-full gap-2"><Eye className="h-4 w-4" /> Mostrar Resultados</Button>
-            <p className="text-xs text-center text-muted-foreground">Resultados enviados ✓ — Redirecionando em 15s...</p>
+            <p className="text-xs text-center text-muted-foreground">Resultados enviados ✓ — Redirecionando em 5 min...</p>
           </div>
         ) : (
           <div className="space-y-2 mt-4">
@@ -750,7 +751,7 @@ export default function SimuladorDesmameBenzo() {
               <p className="text-sm text-muted-foreground">{vrScore >= 80 ? "🏆 Excelente desempenho!" : vrScore >= 50 ? "📈 Bom, pode melhorar" : "⚠️ Revise seus conceitos"}</p>
               <p className="text-xs text-muted-foreground">Duração do plano: ~{plan.length > 0 ? plan[plan.length - 1].week : 0} semanas</p>
             </div>
-            <p className="text-xs text-center text-muted-foreground">Redirecionando em 15s...</p>
+            <p className="text-xs text-center text-muted-foreground">Redirecionando em 5 min...</p>
           </div>
         )
       )}

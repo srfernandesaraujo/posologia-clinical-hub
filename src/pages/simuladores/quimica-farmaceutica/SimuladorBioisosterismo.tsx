@@ -1,3 +1,4 @@
+import { ROOM_EXIT_DELAY_MS } from "@/lib/roomExit";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -152,7 +153,7 @@ export default function SimuladorBioisosterismo() {
 
   useEffect(() => {
     if (isVirtualRoom && submitted) {
-      const timer = setTimeout(() => navigate("/"), 15000);
+      const timer = setTimeout(() => navigate("/"), ROOM_EXIT_DELAY_MS);
       return () => clearTimeout(timer);
     }
   }, [isVirtualRoom, submitted, navigate]);
@@ -243,7 +244,7 @@ export default function SimuladorBioisosterismo() {
               <div className="rounded-lg border border-primary/30 bg-primary/5 p-4 text-center space-y-2">
                 <div className={`text-3xl font-bold ${lastScore >= 80 ? "text-status-ok" : lastScore >= 50 ? "text-status-warn" : "text-destructive"}`}>{lastScore}%</div>
                 <p className="text-sm text-muted-foreground">{lastScore >= 80 ? "🏆 Excelente!" : lastScore >= 50 ? "📈 Bom, pode melhorar" : "⚠️ Revise os conceitos"}</p>
-                <p className="text-xs text-muted-foreground">Redirecionando em 15s...</p>
+                <p className="text-xs text-muted-foreground">Redirecionando em 5 min...</p>
               </div>
             )}
             {!isVirtualRoom && <Button variant="outline" onClick={() => handleFinish()} disabled={submitted} className="w-full">Finalizar Caso</Button>}

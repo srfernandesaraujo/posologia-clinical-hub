@@ -1,3 +1,4 @@
+import { ROOM_EXIT_DELAY_MS } from "@/lib/roomExit";
 import { useState, useEffect } from "react";
 import { buildSimulatorDecisions, type SimDecision } from "@/lib/buildSimulatorDecisions";
 import {
@@ -195,7 +196,7 @@ export default function SimuladorProntuarioFHIR() {
 
   useEffect(() => {
     if (isVirtualRoom && screen === "report") {
-      const t = setTimeout(() => goBack(), 15000);
+      const t = setTimeout(() => goBack(), ROOM_EXIT_DELAY_MS);
       return () => clearTimeout(t);
     }
   }, [isVirtualRoom, screen, goBack]);

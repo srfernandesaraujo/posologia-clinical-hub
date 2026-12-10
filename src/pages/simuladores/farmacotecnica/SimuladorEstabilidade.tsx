@@ -111,7 +111,7 @@ export default function SimuladorEstabilidade() {
     }
   }, [challengeCompleted]);
 
-  // Auto-redirect to home 15s after submission in virtual room
+  // Auto-redirect to home 5 min after submission in virtual room
   useEffect(() => {
     if (isVirtualRoom && submitted) {
       const timer = setTimeout(() => {
@@ -247,7 +247,7 @@ export default function SimuladorEstabilidade() {
         !showFeedback ? (
           <div className="space-y-2">
             <Button onClick={() => setShowFeedback(true)} variant="outline" className="w-full gap-2"><Eye className="h-4 w-4" /> Mostrar Resultados</Button>
-            <p className="text-xs text-center text-muted-foreground">Resultados enviados ✓ — Redirecionando para a página inicial em 15s...</p>
+            <p className="text-xs text-center text-muted-foreground">Resultados enviados ✓ — Redirecionando para a página inicial em 5 min...</p>
           </div>
         ) : (
           <div className="space-y-2">
@@ -256,7 +256,7 @@ export default function SimuladorEstabilidade() {
               <p className="text-sm text-muted-foreground">{lastScore >= 80 ? "🏆 Excelente desempenho!" : lastScore >= 50 ? "📈 Bom, pode melhorar" : "⚠️ Revise seus conceitos"}</p>
               <p className="text-xs text-muted-foreground">t90: {t90} meses | Faixa esperada: {activeCase?.expectedT90Range?.[0]}–{activeCase?.expectedT90Range?.[1]} meses</p>
             </div>
-            <p className="text-xs text-center text-muted-foreground">Redirecionando para a página inicial em 15s...</p>
+            <p className="text-xs text-center text-muted-foreground">Redirecionando para a página inicial em 5 min...</p>
           </div>
         )
       )}

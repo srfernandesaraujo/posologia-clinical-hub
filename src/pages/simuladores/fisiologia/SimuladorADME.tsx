@@ -1,3 +1,4 @@
+import { ROOM_EXIT_DELAY_MS } from "@/lib/roomExit";
 import { useState, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -188,7 +189,7 @@ export default function SimuladorADME() {
 
   useEffect(() => {
     if (isVirtualRoom && submitted) {
-      const timer = setTimeout(() => navigate("/"), 15000);
+      const timer = setTimeout(() => navigate("/"), ROOM_EXIT_DELAY_MS);
       return () => clearTimeout(timer);
     }
   }, [isVirtualRoom, submitted, navigate]);

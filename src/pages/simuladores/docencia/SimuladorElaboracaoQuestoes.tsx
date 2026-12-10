@@ -1,3 +1,4 @@
+import { ROOM_EXIT_DELAY_MS } from "@/lib/roomExit";
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { SimulatorCasePicker, SimulatorWorkspace } from "@/components/simulators/shell/SimulatorShell";
@@ -94,10 +95,10 @@ export default function SimuladorElaboracaoQuestoes() {
     }
   }, [showElevateResult]);
 
-  // 15s redirect
+  // 5 min redirect
   useEffect(() => {
     if (isVR && submitted) {
-      const t = setTimeout(() => navigate("/"), 15000);
+      const t = setTimeout(() => navigate("/"), ROOM_EXIT_DELAY_MS);
       return () => clearTimeout(t);
     }
   }, [isVR, submitted, navigate]);
@@ -297,7 +298,7 @@ export default function SimuladorElaboracaoQuestoes() {
           <p className="text-sm text-muted-foreground">
             {Math.round(((classifyScore + (elevateChoice === challenge.targetLevel ? 1 : 0)) / (challenge.questions.length + 1)) * 100) >= 80 ? "🏆 Excelente!" : "📈 Bom, pode melhorar"}
           </p>
-          <p className="text-xs text-muted-foreground">Redirecionando em 15 segundos...</p>
+          <p className="text-xs text-muted-foreground">Redirecionando em 5 minegundos...</p>
         </div>
       )}
 </div>

@@ -1,3 +1,4 @@
+import { ROOM_EXIT_DELAY_MS } from "@/lib/roomExit";
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { SimulatorCasePicker, SimulatorWorkspace } from "@/components/simulators/shell/SimulatorShell";
@@ -220,10 +221,10 @@ export default function SimuladorFeedbackFormativo() {
     }
   }, [showResult]);
 
-  // 15s redirect
+  // 5 min redirect
   useEffect(() => {
     if (isVR && submitted) {
-      const t = setTimeout(() => navigate("/"), 15000);
+      const t = setTimeout(() => navigate("/"), ROOM_EXIT_DELAY_MS);
       return () => clearTimeout(t);
     }
   }, [isVR, submitted, navigate]);
@@ -429,7 +430,7 @@ export default function SimuladorFeedbackFormativo() {
         <div className="rounded-lg border border-primary/30 bg-primary/5 p-4 text-center space-y-2">
           <div className={`text-3xl font-bold ${percentage >= 80 ? "text-green-600" : percentage >= 50 ? "text-yellow-600" : "text-destructive"}`}>{percentage}%</div>
           <p className="text-sm text-muted-foreground">{percentage >= 80 ? "🏆 Excelente!" : percentage >= 50 ? "📈 Bom, pode melhorar" : "⚠️ Revise seus conceitos"}</p>
-          <p className="text-xs text-muted-foreground">Redirecionando em 15 segundos...</p>
+          <p className="text-xs text-muted-foreground">Redirecionando em 5 minegundos...</p>
         </div>
       )}
 </div>
