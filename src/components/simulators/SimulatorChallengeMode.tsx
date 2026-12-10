@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
@@ -22,6 +23,10 @@ import JustificationDialog from "@/components/simulators/JustificationDialog";
 import AgentPanel from "@/components/simulators/AgentPanel";
 import ReactMarkdown from "react-markdown";
 import type { ChallengeReview, Justification } from "@/lib/justification";
+import {
+  QUESTIONER_ANSWER_MAX_CHARS, detectQuestionerSignals, isQuestionerAnswerValid, shouldOpenQuestioner,
+  type QuestionerExchange, type QuestionerSignal,
+} from "@/lib/questioner";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -73,6 +78,8 @@ export interface QuestionResult {
   correctOptionIndex?: number;
   /** Por que o grupo escolheu isso (só em Sala Virtual): escrito depois de confirmar e antes do resultado. */
   justification?: Justification;
+  /** Pergunta do Questionador e resposta do grupo (só em Sala Virtual com o agente ligado). */
+  agentExchange?: QuestionerExchange;
 }
 
 type PendingAnswer =
@@ -123,6 +130,7 @@ export default function SimulatorChallengeMode({
   const [isVR, setIsVR] = useState(false);
   // Revisor (agente de IA) convidado pelo professor nesta sala: só então há justificativa e feedback.
   const [revisorOn, setRevisorOn] = useState(false);
+  const [questionadorOn, setQuestionadorOn] = useState(false);
   const [legacyViewOnly, setViewOnly] = useState(false);
   const [vrSubmitStatus, setVrSubmitStatus] = useState<"idle" | "pending" | "success" | "error">("idle");
   const lastSubmitArgsRef = useRef<{ finalScore: number; total: number } | null>(null);
@@ -135,6 +143,12 @@ export default function SimulatorChallengeMode({
   // Revisor (agente de IA, só em Sala Virtual): feedback do percurso ao fim do caso.
   const [review, setReview] = useState<{ status: "idle" | "loading" | "ready"; data?: ChallengeReview }>({ status: "idle" });
   const [reviewOpen, setReviewOpen] = useState(true);
+
+  // Questionador (agente de IA, só em Sala Virtual): uma pergunta depois do resultado, que bloqueia o avanço até o grupo responder.
+  const [questioner, setQuestioner] = useState<{ status: "idle" | "loading" | "asking"; question?: string; signals?: QuestionerSignal[]; askedAt?: number }>({ status: "idle" });
+  const [questionerAnswer, setQuestionerAnswer] = useState("");
+  const questionerOpenedRef = useRef(0);
+  const questionerCheckedRef = useRef<number | null>(null);
 
   // ── Grupo (Sala Virtual): líder responde, observadores acompanham em tempo real ──
   const [group, setGroup] = useState<GroupContext | null>(null);
@@ -157,6 +171,7 @@ export default function SimulatorChallengeMode({
         vrContextRef.current = ctx;
         setIsVR(true);
         setRevisorOn(ctx?.agentsConfig?.revisor === true);
+        setQuestionadorOn(ctx?.agentsConfig?.questionador === true);
         if (ctx?.viewOnly === true) setViewOnly(true);
         if (ctx?.group) {
           setGroup(ctx.group);
@@ -487,7 +502,63 @@ export default function SimulatorChallengeMode({
     }
   }, [group, requestReview]);
 
+  // Questionador: depois que o resultado do desafio aparece, abre uma pergunta se houver sinal.
+  // Qualquer falha (IA, rede, demora) só fecha o painel: o desafio nunca fica preso.
+  useEffect(() => {
+    if (!answered || !questionadorOn || viewOnly || !isVR) return;
+    if (questionerCheckedRef.current === currentIndex) return;
+    questionerCheckedRef.current = currentIndex;
+    const result = questionResultsRef.current.find((r) => r.index === currentIndex);
+    const ctx = vrContextRef.current;
+    if (!result || !ctx) return;
+    const signals = detectQuestionerSignals({ responseTimeMs: result.responseTimeMs, justificationText: result.justification?.text });
+    if (!shouldOpenQuestioner(signals, questionerOpenedRef.current)) return;
+    questionerOpenedRef.current += 1;
+    setQuestioner({ status: "loading", signals });
+    setQuestionerAnswer("");
+    const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), 25000));
+    Promise.race([
+      supabase.functions.invoke("challenge-questioner", {
+        body: {
+          room_id: ctx.roomId,
+          participant_id: ctx.participantId,
+          signals,
+          challenge: { question: result.question, userAnswer: result.userAnswer, justification: result.justification?.text ?? "" },
+        },
+      }),
+      timeout,
+    ])
+      .then(({ data, error }: any) => {
+        if (error || !data?.question) {
+          if (error) console.error("challenge-questioner:", error);
+          setQuestioner({ status: "idle" });
+          return;
+        }
+        setQuestioner({ status: "asking", question: data.question, signals, askedAt: Date.now() });
+      })
+      .catch((err) => {
+        console.error("challenge-questioner:", err);
+        setQuestioner({ status: "idle" });
+      });
+  }, [answered, currentIndex, questionadorOn, viewOnly, isVR]);
+
+  const submitQuestionerAnswer = useCallback(() => {
+    if (questioner.status !== "asking" || !questioner.question || !isQuestionerAnswerValid(questionerAnswer)) return;
+    const entry = questionResultsRef.current.find((r) => r.index === currentIndex);
+    if (entry) {
+      entry.agentExchange = {
+        question: questioner.question,
+        answer: questionerAnswer.replace(/\s+/g, " ").trim(),
+        signals: questioner.signals ?? [],
+        timeMs: Date.now() - (questioner.askedAt ?? Date.now()),
+      };
+    }
+    setQuestioner({ status: "idle" });
+    setQuestionerAnswer("");
+  }, [questioner, questionerAnswer, currentIndex]);
+
   const handleNext = useCallback(() => {
+    if (questioner.status !== "idle") return;
     const newScore = score;
     if (currentIndex + 1 >= challenges.length) {
       setFinished(true);
@@ -507,7 +578,7 @@ export default function SimulatorChallengeMode({
       setFeedback("");
       setAdjustValidated(false);
     }
-  }, [currentIndex, challenges.length, score, onComplete, isVR, submitToVirtualRoom, onResetForChallenge]);
+  }, [currentIndex, challenges.length, score, onComplete, isVR, submitToVirtualRoom, onResetForChallenge, questioner.status]);
 
   const handleRestart = useCallback(() => {
     setStarted(false);
@@ -522,6 +593,9 @@ export default function SimulatorChallengeMode({
     questionResultsRef.current = [];
     startTimeRef.current = Date.now();
     setReview({ status: "idle" });
+    setQuestioner({ status: "idle" });
+    questionerOpenedRef.current = 0;
+    questionerCheckedRef.current = null;
   }, []);
 
   if (hidden) return null;
@@ -669,6 +743,28 @@ export default function SimulatorChallengeMode({
   // ── Active challenge ──
   return (
     <Card className="border-primary/30">
+      {questioner.status !== "idle" && (
+        <AgentPanel
+          agent="questionador"
+          loading={questioner.status === "loading"}
+          loadingLabel="O colega questionador está lendo a decisão do grupo…"
+        >
+          <div className="space-y-3">
+            <p className="leading-relaxed">{questioner.question}</p>
+            <Textarea
+              value={questionerAnswer}
+              onChange={(e) => setQuestionerAnswer(e.target.value.slice(0, QUESTIONER_ANSWER_MAX_CHARS * 2))}
+              rows={3}
+              placeholder="Resposta do grupo"
+              aria-label="Resposta do grupo ao colega questionador"
+            />
+            <p className="text-xs text-muted-foreground">Não há resposta certa nem nota aqui. Responda para voltar ao desafio.</p>
+            <Button className="w-full" disabled={!isQuestionerAnswerValid(questionerAnswer)} onClick={submitQuestionerAnswer}>
+              Responder e continuar
+            </Button>
+          </div>
+        </AgentPanel>
+      )}
       <CardHeader className="pb-3">
         <div className="flex items-center justify-between mb-2">
           <CardTitle className="text-base flex items-center gap-2">
@@ -834,7 +930,7 @@ export default function SimulatorChallengeMode({
                 <Loader2 className="h-3.5 w-3.5 animate-spin" /> Aguardando o líder avançar para a próxima questão…
               </p>
             ) : (
-              <Button onClick={handleNext} className="w-full mt-3 gap-2">
+              <Button onClick={handleNext} disabled={questioner.status !== "idle"} className="w-full mt-3 gap-2">
                 {currentIndex + 1 >= challenges.length ? (
                   <><Trophy className="h-4 w-4" /> Ver Resultado</>
                 ) : (
@@ -876,8 +972,8 @@ export default function SimulatorChallengeMode({
                 const pc = pendingConfirm;
                 setPendingConfirm(null);
                 if (!pc) return;
-                // Em Sala Virtual com o Revisor ligado, a resposta só é registrada depois da justificativa do grupo.
-                if (isVR && revisorOn && !viewOnly) {
+                // Em Sala Virtual com o Revisor ou o Questionador ligado, a resposta só é registrada depois da justificativa do grupo.
+                if (isVR && (revisorOn || questionadorOn) && !viewOnly) {
                   setPendingJustify({ ...pc, confirmedAt: Date.now() });
                   return;
                 }

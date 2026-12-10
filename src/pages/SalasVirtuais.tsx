@@ -211,7 +211,7 @@ function GroupModeSection({ collective, onChange }: { collective: boolean; onCha
   );
 }
 
-function AgentsSection({ revisor, onChange }: { revisor: boolean; onChange: (revisor: boolean) => void }) {
+function AgentsSection({ revisor, onChange, questionador, onChangeQuestionador }: { revisor: boolean; onChange: (revisor: boolean) => void; questionador: boolean; onChangeQuestionador: (v: boolean) => void }) {
   return (
     <div className="rounded-lg border border-border p-4 space-y-3">
       <p className="font-medium text-sm flex items-center gap-1.5"><Sparkles className="h-3.5 w-3.5" />Agentes de IA na atividade</p>
@@ -225,6 +225,17 @@ function AgentsSection({ revisor, onChange }: { revisor: boolean; onChange: (rev
           </p>
         </div>
         <Switch checked={revisor} onCheckedChange={onChange} aria-label="Revisor de IA" />
+      </div>
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <p className="text-sm font-medium">Colega questionador</p>
+          <p className="text-xs text-muted-foreground">
+            {questionador
+              ? "Depois do resultado de um desafio, se a resposta foi muito rápida ou a justificativa não cita números, o grupo recebe uma pergunta de provocação (até 3 por caso, sem certo ou errado, fora da nota) e precisa respondê-la para seguir. Cada abertura consome uma chamada de IA do seu plano, por grupo."
+              : "Desligado: o grupo segue direto de um desafio para o outro. Ao ligar, o grupo também passa a justificar cada decisão."}
+          </p>
+        </div>
+        <Switch checked={questionador} onCheckedChange={onChangeQuestionador} aria-label="Colega questionador de IA" />
       </div>
     </div>
   );
@@ -429,6 +440,7 @@ export default function SalasVirtuais() {
   const [restrictedAccess, setRestrictedAccess] = useState(false);
   const [collectiveMode, setCollectiveMode] = useState(false);
   const [agentRevisor, setAgentRevisor] = useState(false);
+  const [agentQuestionador, setAgentQuestionador] = useState(false);
   const [authorizedStudents, setAuthorizedStudents] = useState<AuthorizedStudent[]>([]);
   const [bulkStudentText, setBulkStudentText] = useState("");
   const [newStudentName, setNewStudentName] = useState("");
@@ -438,6 +450,7 @@ export default function SalasVirtuais() {
   const [editRestrictedAccess, setEditRestrictedAccess] = useState(false);
   const [editCollectiveMode, setEditCollectiveMode] = useState(false);
   const [editAgentRevisor, setEditAgentRevisor] = useState(false);
+  const [editAgentQuestionador, setEditAgentQuestionador] = useState(false);
   const [editAuthorizedStudents, setEditAuthorizedStudents] = useState<AuthorizedStudent[]>([]);
   const [editBulkStudentText, setEditBulkStudentText] = useState("");
   const [editNewStudentName, setEditNewStudentName] = useState("");
@@ -657,7 +670,7 @@ export default function SalasVirtuais() {
           description: isLegacy ? validActivities[0].instruction || null : null,
           restricted_access: restrictedAccess,
           group_mode: collectiveMode ? "collective" : "leader",
-          agents_config: { revisor: agentRevisor },
+          agents_config: { revisor: agentRevisor, questionador: agentQuestionador },
           class_id: classId && classId !== "none" ? classId : null,
         } as any)
         .select("id")
@@ -794,7 +807,7 @@ export default function SalasVirtuais() {
         expires_at: editExpiresAt || null,
         restricted_access: editRestrictedAccess,
         group_mode: editCollectiveMode ? "collective" : "leader",
-        agents_config: { ...(editRoom?.agents_config ?? {}), revisor: editAgentRevisor },
+        agents_config: { ...(editRoom?.agents_config ?? {}), revisor: editAgentRevisor, questionador: editAgentQuestionador },
       };
 
       if (editRestrictedAccess && editAuthorizedStudents.length === 0) {
@@ -906,6 +919,7 @@ export default function SalasVirtuais() {
     setEditRestrictedAccess(!!room.restricted_access);
     setEditCollectiveMode(room.group_mode === "collective");
     setEditAgentRevisor(!!room.agents_config?.revisor);
+    setEditAgentQuestionador(!!room.agents_config?.questionador);
     setEditBulkStudentText("");
     setEditNewStudentName("");
     setEditNewStudentEmail("");
@@ -942,6 +956,7 @@ export default function SalasVirtuais() {
     setRestrictedAccess(false);
     setCollectiveMode(false);
     setAgentRevisor(false);
+    setAgentQuestionador(false);
     setAuthorizedStudents([]);
     setBulkStudentText("");
     setNewStudentName("");
@@ -1372,7 +1387,7 @@ export default function SalasVirtuais() {
             {restrictedAccess && groupActivityOptions.length > 1 && (
               <GroupModeSection collective={collectiveMode} onChange={setCollectiveMode} />
             )}
-            <AgentsSection revisor={agentRevisor} onChange={setAgentRevisor} />
+            <AgentsSection revisor={agentRevisor} onChange={setAgentRevisor} questionador={agentQuestionador} onChangeQuestionador={setAgentQuestionador} />
             </FormSection>
           </div>
           <DialogFooter className="sticky bottom-0 z-10 flex-row items-center justify-between gap-3 border-t border-border bg-background px-6 py-4 sm:justify-between">
@@ -1819,7 +1834,7 @@ export default function SalasVirtuais() {
                 {editRestrictedAccess && editGroupActivityOptions.length > 1 && (
                   <GroupModeSection collective={editCollectiveMode} onChange={setEditCollectiveMode} />
                 )}
-                <AgentsSection revisor={editAgentRevisor} onChange={setEditAgentRevisor} />
+                <AgentsSection revisor={editAgentRevisor} onChange={setEditAgentRevisor} questionador={editAgentQuestionador} onChangeQuestionador={setEditAgentQuestionador} />
               </div>
             );
           })()}

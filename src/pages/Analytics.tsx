@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { ratingFor, type ChallengeReview } from "@/lib/justification";
+import { SIGNAL_LABELS } from "@/lib/questioner";
 import { BarChart3, DoorOpen, Lock, Crown, ClipboardList, ChevronDown, ChevronUp, FileText, CheckCircle2, XCircle, Eye, Trash2, RotateCcw, Archive } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -339,6 +340,21 @@ export function ParticipantDetail({ submission, roomSubmissions, isPremium = fal
                         )}
                         {q.reference && (
                           <p className="text-muted-foreground mt-0.5">📚 {q.reference}</p>
+                        )}
+                        {q.agentExchange?.question && (
+                          <div className="mt-2 rounded-md border border-amber-300/60 bg-amber-50/60 dark:bg-amber-950/20 p-2 space-y-1">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Colega questionador (IA)</span>
+                              {Array.isArray(q.agentExchange.signals) && q.agentExchange.signals.length > 0 && (
+                                <span className="text-[10px] text-muted-foreground">motivo: {q.agentExchange.signals.map((s: string) => (SIGNAL_LABELS as Record<string, string>)[s] ?? s).join(", ")}</span>
+                              )}
+                              {typeof q.agentExchange.timeMs === "number" && (
+                                <span className="text-[10px] text-muted-foreground">{Math.round(q.agentExchange.timeMs / 1000)}s para responder</span>
+                              )}
+                            </div>
+                            <p className="text-muted-foreground italic">{q.agentExchange.question}</p>
+                            <p className="text-foreground leading-relaxed whitespace-pre-line">{q.agentExchange.answer}</p>
+                          </div>
                         )}
                         {q.justification?.text && (() => {
                           const rating = ratingFor(review, q.index);
