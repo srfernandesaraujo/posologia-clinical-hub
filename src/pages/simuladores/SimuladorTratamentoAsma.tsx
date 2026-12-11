@@ -653,6 +653,29 @@ export default function SimuladorTratamentoAsma() {
       challenge={
         <SimulatorChallengeMode
           challengeSet={getTratamentoAsmaChallenges(activeCaseIndex >= 0 ? activeCaseIndex : undefined)} customChallengeSet={aiChallengeSet}
+          patient={{
+            name: activeCase.patient.name,
+            age: activeCase.patient.age,
+            sex: activeCase.patient.sex === "F" ? "feminino" : "masculino",
+            scenario: activeCase.scenario,
+            // Só o que o motor calculou para a conduta que está na tela: o paciente não pode citar nada fora disto.
+            buildFacts: () => {
+              const lung = simulation.lungData[simulation.lungData.length - 1];
+              const cri = simulation.crisisData[simulation.crisisData.length - 1];
+              const facts = [
+                `Conduta montada pelo grupo no simulador: ${selectedDrugs.map((d, i) => `${d.name} ${drugDoses[i]} ${d.doseUnit}`).join(" + ")}, dispositivo ${device}, degrau GINA ${ginaStep}.`,
+              ];
+              const sp = [specialGroups.gestante && "gestante", specialGroups.crianca && "criança", specialGroups.idoso && "idoso", specialGroups.exercicio && "asma induzida por exercício", specialGroups.drge && "refluxo (DRGE)", specialGroups.obesidade && "obesidade"].filter(Boolean);
+              if (sp.length) facts.push(`Situações especiais consideradas na simulação: ${sp.join(", ")}.`);
+              facts.push(`VEF₁ no início do caso: ${activeCase.spirometry.vef1}% do predito; projetado em ${lung.week} semanas com essa conduta: ${lung.vef1}% do predito (PFE ${lung.pfe} L/min).`);
+              facts.push(`Crises por semana projetadas ao fim de ${cri.week} semanas: ${cri.crises}; uso de resgate (SABA) por semana: ${cri.sabaUse}.`);
+              facts.push(`Sintomas noturnos por semana projetados: ${simulation.vitals.sintomasNoturnos}; SpO₂ ${Math.round(simulation.vitals.spo2)}%, FR ${simulation.vitals.fr} irpm.`);
+              const risks = simulation.sideEffectData.filter((e: { risco: number }) => e.risco > 0).map((e: { name: string; risco: number }) => `${e.name} ${e.risco}%`);
+              if (risks.length) facts.push(`Risco de efeitos adversos calculado para essa conduta: ${risks.join(", ")}.`);
+              simulation.warnings.forEach(w => facts.push(w.replace(/^(⚠️|🚨|✅)\s*/, "")));
+              return facts;
+            },
+          }}
           simulatorState={{ drugs: selectedDrugs.map(d => d.name), drugClasses: selectedDrugs.map(d => d.class), doses: drugDoses, ginaStep, device, severity: activeCase.severity, finalVef1: simulation.finalVef1, vitals: simulation.vitals, warnings: simulation.warnings, safePregnancy: selectedDrugs.every(d => d.safePregnancy), sideEffectData: simulation.sideEffectData, lungData: simulation.lungData, crisisData: simulation.crisisData, specialGroups }}
           onComplete={() => setChallengeCompleted(true)}
         />

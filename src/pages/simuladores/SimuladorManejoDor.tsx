@@ -686,6 +686,29 @@ export default function SimuladorManejoDor() {
         <SimulatorChallengeMode
           challengeSet={getManejoDorChallenges(activeCaseIndex)}
           customChallengeSet={aiChallengeSet ?? aiChallengeSetDb}
+          patient={{
+            name: activeCase.patient.name,
+            age: activeCase.patient.age,
+            sex: activeCase.patient.sex === "F" ? "feminino" : "masculino",
+            scenario: activeCase.scenario,
+            // Só o que o motor calculou para a conduta que está na tela: o paciente não pode citar nada fora disto.
+            buildFacts: () => {
+              const facts = [
+                `Conduta montada pelo grupo no simulador: ${drug.name} ${dose} ${drug.doseUnit} a cada ${interval} h, via ${selectedRoute}.`,
+                `Não-opioide associado: ${NON_OPIOIDS[nonOpioidIdx].name}. Adjuvante: ${adjuvant.name}.`,
+                `EVA descrita no início do caso: ${activeCase.initialEVA}/10.`,
+                `EVA projetada com essa conduta: ${simulation.evaData[6]?.eva}/10 em 6 h, ${simulation.evaData[24]?.eva}/10 em 24 h, ${simulation.evaData[72]?.eva}/10 em 72 h; média das últimas 24 h ${simulation.meanEVA}/10.`,
+                `Dose diária total: ${simulation.dailyDose} ${drug.doseUnit === "mcg/h" ? "mcg/h" : "mg/dia"}${drug.maxDaily ? ` (máximo ${drug.maxDaily})` : ""}.`,
+              ];
+              if (simulation.ome !== undefined) facts.push(`Equivalente em morfina oral: ${simulation.ome} mg/dia.`);
+              if (renalInsufficiency) facts.push("A simulação considera insuficiência renal.");
+              if (hepaticInsufficiency) facts.push("A simulação considera insuficiência hepática.");
+              facts.push(`Sinais vitais projetados em 72 h: FR ${simulation.vitals.fr} irpm, SpO₂ ${simulation.vitals.spo2}%, FC ${simulation.vitals.fc} bpm, PA ${simulation.vitals.pas}/${simulation.vitals.pad} mmHg.`);
+              const risks = simulation.sideEffectData.filter((e: { risco: number }) => e.risco > 0).map((e: { name: string; risco: number }) => `${e.name} ${e.risco}%`);
+              if (risks.length) facts.push(`Risco de efeitos adversos calculado para essa conduta: ${risks.join(", ")}.`);
+              return facts;
+            },
+          }}
           simulatorState={{
             drug: drug.name, drugClass: drug.class, dose, interval, adjuvant: adjuvant.name, nonOpioid: NON_OPIOIDS[nonOpioidIdx].name,
             painType: activeCase.painType, route: selectedRoute, renalInsufficiency, hepaticInsufficiency,

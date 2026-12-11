@@ -9,7 +9,7 @@ export const PATIENT_MAX_QUESTIONS_PER_CASE = 2;
 
 /**
  * O que um simulador entrega para o paciente existir nele. Sem isso o agente não abre, mesmo com a
- * chave ligada na sala (a proposta começou no piloto de Hepatopatia e hoje cobre os 8 de Farmacoterapia Laboratorial).
+ * chave ligada na sala (a proposta começou no piloto de Hepatopatia e hoje cobre os 8 de Farmacoterapia Laboratorial e 4 de Farmacologia Clínica (Dor, AINEs, Infecções, Asma)).
  */
 export interface PatientContext {
   name: string;

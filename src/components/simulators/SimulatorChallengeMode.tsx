@@ -104,7 +104,7 @@ interface SimulatorChallengeModeProps {
   onResetForChallenge?: (params: Record<string, number>) => void;
   onComplete?: (score: number, total: number, questionResults?: QuestionResult[]) => void;
   hidden?: boolean;
-  /** Dados do caso e do motor para o Paciente reativo (só os simuladores de Farmacoterapia Laboratorial entregam isto). */
+  /** Dados do caso e do motor para o Paciente reativo (só os simuladores de Farmacoterapia Laboratorial e 4 de Farmacologia Clínica entregam isto). */
   patient?: PatientContext;
 }
 

@@ -719,6 +719,30 @@ export default function SimuladorInflamacaoAINEs() {
       challenge={
         <SimulatorChallengeMode
           challengeSet={getInflamacaoAINEsChallenges(activeCaseIndex)} customChallengeSet={aiChallengeSet}
+          patient={{
+            name: activeCase.patient.name,
+            age: activeCase.patient.age,
+            sex: activeCase.patient.sex === "F" ? "feminino" : "masculino",
+            scenario: activeCase.scenario,
+            // Só o que o motor calculou para a conduta que está na tela: o paciente não pode citar nada fora disto.
+            buildFacts: () => {
+              const facts = [
+                `Conduta montada pelo grupo no simulador: ${drug.name} ${dose} mg a cada ${interval} h, via ${route}${gastroprotection ? ", com gastroproteção" : ", sem gastroproteção"}.`,
+                `EVA descrita no início do caso: ${activeCase.initialEVA}/10.`,
+                `EVA projetada com essa conduta em 72 h: ${simulation.finalEVA}/10; média das últimas 24 h ${simulation.meanEVA}/10.`,
+                `Inflamação projetada em 72 h: ${simulation.finalInflammation}% do valor basal.`,
+                `Dose diária total: ${simulation.dailyDose} mg/dia.`,
+              ];
+              const comorb = [comorbidities.has && "hipertensão", comorbidities.drc && "doença renal crônica", comorbidities.ulcer && "úlcera péptica", comorbidities.osteoporosis && "osteoporose", comorbidities.diabetes && "diabetes"].filter(Boolean);
+              if (comorb.length) facts.push(`Comorbidades consideradas na simulação: ${comorb.join(", ")}.`);
+              if (simulation.stiffness !== undefined) facts.push(`Rigidez matinal projetada: ${simulation.stiffness} min.`);
+              if (drug.category === "Corticoide" || simulation.withdrawal > 0) facts.push(`Risco de abstinência/supressão do eixo calculado para essa conduta: ${simulation.withdrawal}%.`);
+              facts.push(`Sinais vitais projetados em 72 h: FC ${simulation.vitals.fc} bpm, PA ${simulation.vitals.pas}/${simulation.vitals.pad} mmHg, TFG ${simulation.vitals.tfg} mL/min, glicemia ${simulation.vitals.glicemia} mg/dL.`);
+              const risks = simulation.sideEffectData.filter(e => e.risco > 0).map(e => `${e.name} ${e.risco}%`);
+              if (risks.length) facts.push(`Risco de efeitos adversos calculado para essa conduta: ${risks.join(", ")}.`);
+              return facts;
+            },
+          }}
           simulatorState={{
             drug: drug.name, drugClass: drug.class, drugCategory: drug.category, dose, interval, route, dailyDose: simulation.dailyDose, pdEqDaily: simulation.pdEqDaily,
             gastroprotection, comorbidities, condition: activeCase.condition, months, horario, dmardOn,

@@ -739,6 +739,30 @@ export default function SimuladorInfeccoesAntibioticos() {
       challenge={
         <SimulatorChallengeMode
           challengeSet={getInfeccoesAntibioticosChallenges(activeCaseIndex >= 0 ? activeCaseIndex : undefined)} customChallengeSet={aiChallengeSet}
+          patient={{
+            name: activeCase.patient.name,
+            age: activeCase.patient.age,
+            sex: activeCase.patient.sex === "F" ? "feminino" : "masculino",
+            scenario: activeCase.scenario,
+            // Só o que o motor calculou para a conduta que está na tela: o paciente não pode citar nada fora disto.
+            buildFacts: () => {
+              const facts = [
+                `Conduta montada pelo grupo no simulador: ${drug.name} ${dose} ${drug.doseUnit} a cada ${interval} h${hydration ? ", com hidratação" : ", sem hidratação"}.`,
+              ];
+              if (evoluiu && activeCase.evolucao) facts.push(`O caso evoluiu: ${activeCase.evolucao.texto}`);
+              if (causadorSuspenso) facts.push(`O antibiótico que originou o quadro (${activeCase.antibioticoCausador}) foi suspenso.`);
+              const sp = [specialGroups.gestante && "gestante", specialGroups.idoso && "idoso", specialGroups.drc && "doença renal crônica", specialGroups.crianca && "criança", specialGroups.cateter && "uso de cateter", specialGroups.imunossuprimido && "imunossuprimido"].filter(Boolean);
+              if (sp.length) facts.push(`Grupos especiais considerados na simulação: ${sp.join(", ")}.`);
+              const cobTxt: Record<string, string> = { adequada: "adequada (o antibiótico cobre o agente do caso)", parcial: "parcial (cobre só em parte o agente do caso)", inadequada: "inadequada (o antibiótico não cobre o agente do caso)", semAlvo: "não se aplica (não há bactéria invasora a tratar)" };
+              if (simulation.cobertura) facts.push(`Cobertura do antibiótico para o agente do caso: ${cobTxt[simulation.cobertura]}.`);
+              facts.push(`Carga bacteriana no início: ${faseLoad} log₁₀ UFC/mL; em 7 dias com essa conduta: ${Math.round(simulation.finalBacterialLoad * 10) / 10} log₁₀ UFC/mL.`);
+              facts.push(`Projeção em 7 dias: temperatura ${Math.round(simulation.vitals.temp * 10) / 10} °C, leucócitos ${Math.round(simulation.vitals.leucocitos)}/mm³, PCR ${Math.round(simulation.vitals.pcr * 10) / 10} mg/L, FC ${simulation.vitals.fc} bpm.`);
+              const risks = simulation.sideEffectData.filter(e => e.risco > 0).map(e => `${e.name} ${e.risco}%`);
+              if (risks.length) facts.push(`Risco de efeitos adversos calculado para essa conduta: ${risks.join(", ")}.`);
+              simulation.warnings.forEach(w => facts.push(w.replace("⚠️ ", "")));
+              return facts;
+            },
+          }}
           simulatorState={{ drug: drug.name, drugClass: drug.class, dose, interval, hydration, infectionType: faseType, evoluiu, causadorSuspenso, cobertura: simulation.cobertura, finalBacterialLoad: simulation.finalBacterialLoad, vitals: simulation.vitals, warnings: simulation.warnings, safePregnancy: drug.safePregnancy, safeDRC: drug.safeDRC, safeElderly: drug.safeElderly, urinaryConcentration: drug.urinaryConcentration, intestinalConcentration: drug.intestinalConcentration, spectrum: drug.spectrum, halfLife: drug.halfLife, bioavailability: drug.bioavailability, sideEffectData: simulation.sideEffectData, specialGroups }}
           onComplete={() => setChallengeCompleted(true)}
         />
