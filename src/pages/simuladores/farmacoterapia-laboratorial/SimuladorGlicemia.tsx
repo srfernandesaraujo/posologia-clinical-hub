@@ -280,7 +280,33 @@ export default function SimuladorGlicemia() {
           </div>
         </ShellPanel>
       }
-      challenge={<SimulatorChallengeMode challengeSet={getGlicemiaLabChallenges(caseIdx >= 0 ? caseIdx : undefined)} customChallengeSet={aiChallengeSet} simulatorState={{ drug: selectedDrug.name, dose, labGauges: simulation.labGauges, sideEffects: simulation.sideEffects, trend: simulation.trend, lastLab: simulation.lastLab, baseLab: activeCase.baseLab, kept, regDoses, regimen: activeCase.regimen ?? [], hba1cTarget: activeCase.hba1cTarget, renalMax: simulation.renalMax, overRenal: simulation.overRenal, keptOverRenal: simulation.keptOverRenal, untreated: simulation.untreated }} onComplete={(score, total) => { setLastScore(total > 0 ? Math.round((score / total) * 100) : 0); setChallengeCompleted(true); }} />}
+      challenge={<SimulatorChallengeMode challengeSet={getGlicemiaLabChallenges(caseIdx >= 0 ? caseIdx : undefined)} customChallengeSet={aiChallengeSet} patient={{
+        name: activeCase.patient.name,
+        age: activeCase.patient.age,
+        sex: activeCase.patient.sex === "F" ? "feminino" : "masculino",
+        scenario: activeCase.scenario,
+        // Só o que o motor calculou para a conduta que está na tela: o paciente não pode citar nada fora disto.
+        buildFacts: () => {
+          const b = activeCase.baseLab; const l = simulation.lastLab;
+          const dir = (a: number, z: number) => (z < a ? "cai" : z > a ? "sobe" : "fica igual");
+          const mantidos = (activeCase.regimen ?? []).filter(r => kept.includes(r.drug)).map(r => `${r.drug} ${regDoses[r.drug] ?? r.dose} ${getDrug(r.drug)?.doseUnit ?? ""}`.trim());
+          const suspensos = (activeCase.regimen ?? []).filter(r => !kept.includes(r.drug)).map(r => r.drug);
+          const facts = [
+            `Conduta montada pelo grupo no simulador: ${selectedDrug.noDose ? "nenhum fármaco adicional" : `adicionar ${selectedDrug.name} ${dose} ${selectedDrug.doseUnit}`}.`,
+          ];
+          if (mantidos.length) facts.push(`Esquema que o paciente já usava e continua: ${mantidos.join(" + ")}.`);
+          if (suspensos.length) facts.push(`Esquema que o paciente já usava e foi suspenso: ${suspensos.join(", ")}.`);
+          facts.push(
+            `Glicemia no início: jejum ${b.jejum} mg/dL, pós-prandial ${b.pp} mg/dL, HbA1c ${b.hba1c}%.`,
+            `Projeção em 7 dias com essa conduta: jejum ${l.jejum} mg/dL, pós-prandial ${l.pp} mg/dL; HbA1c de equilíbrio (cerca de 3 meses) ${l.hba1c}%.`,
+            `Em relação ao início, o jejum ${dir(b.jejum, l.jejum)} e o pós-prandial ${dir(b.pp, l.pp)}.`,
+          );
+          if (activeCase.hba1cTarget !== undefined) facts.push(`Meta de HbA1c do caso: até ${activeCase.hba1cTarget}%; a projeção está ${l.hba1c <= activeCase.hba1cTarget ? "dentro" : "acima"} da meta.`);
+          const risks = simulation.sideEffects.filter((s: any) => s.risco > 0).map((s: any) => `${s.name} ${s.risco}%`);
+          if (risks.length) facts.push(`Risco de efeitos adversos calculado para essa conduta: ${risks.join(", ")}.`);
+          return facts;
+        },
+      }} simulatorState={{ drug: selectedDrug.name, dose, labGauges: simulation.labGauges, sideEffects: simulation.sideEffects, trend: simulation.trend, lastLab: simulation.lastLab, baseLab: activeCase.baseLab, kept, regDoses, regimen: activeCase.regimen ?? [], hba1cTarget: activeCase.hba1cTarget, renalMax: simulation.renalMax, overRenal: simulation.overRenal, keptOverRenal: simulation.keptOverRenal, untreated: simulation.untreated }} onComplete={(score, total) => { setLastScore(total > 0 ? Math.round((score / total) * 100) : 0); setChallengeCompleted(true); }} />}
       footer={isVirtualRoom && submitted && !showFeedback && (
         <div className="rounded-xl border border-status-ok/30 bg-status-ok/5 p-4 text-center"><p className="font-semibold text-status-ok">✅ Resultados enviados!</p><p className="text-sm text-muted-foreground">Redirecionando em 5 min…</p></div>
       )}

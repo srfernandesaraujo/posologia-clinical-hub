@@ -329,7 +329,31 @@ export default function SimuladorRenal() {
           </div>
         </ShellPanel>
       }
-      challenge={<SimulatorChallengeMode challengeSet={getRenalChallenges(caseIdx >= 0 ? caseIdx : undefined)} customChallengeSet={aiChallengeSet} simulatorState={{ drug: selectedDrug.name, dose, labGauges: simulation.labGauges, sideEffects: simulation.sideEffects, trend: simulation.trend, lastLab: simulation.lastLab, baseLab: activeCase.baseLab, clCr, drcStage: drc.stage, isContraindicated, doseMaxRenal: simulation.doseMaxRenal, acimaDaFaixa: simulation.acimaDaFaixa, aucVanco: simulation.aucVanco, digoxinemia: simulation.digoxinemia, suspende: simulation.suspende, semAjusteRenal: !!selectedDrug.semAjusteRenal }} onComplete={(score, total) => { setLastScore(total > 0 ? Math.round((score / total) * 100) : 0); setChallengeCompleted(true); }} />}
+      challenge={<SimulatorChallengeMode challengeSet={getRenalChallenges(caseIdx >= 0 ? caseIdx : undefined)} customChallengeSet={aiChallengeSet} patient={{
+        name: activeCase.patient.name,
+        age: activeCase.patient.age,
+        sex: activeCase.patient.sex === "F" ? "feminino" : "masculino",
+        scenario: activeCase.scenario,
+        // Só o que o motor calculou para a conduta que está na tela: o paciente não pode citar nada fora disto.
+        buildFacts: () => {
+          const b = activeCase.baseLab; const l = simulation.lastLab;
+          const dir = (a: number, z: number) => (z < a ? "cai" : z > a ? "sobe" : "fica igual");
+          const facts = [
+            `Conduta montada pelo grupo no simulador: ${selectedDrug.name}${selectedDrug.noDose ? "" : `, ${dose} ${selectedDrug.doseUnit}`}.`,
+            `Função renal estimada no início (Cockcroft-Gault): ${clCr} mL/min, DRC ${drc.stage}.`,
+            `Exames no início: creatinina ${b.creatinina} mg/dL, ureia ${b.ureia} mg/dL, K⁺ ${b.k} mEq/L.`,
+            `Exames projetados em 7 dias com essa conduta: creatinina ${l.creatinina} mg/dL, ureia ${l.ureia} mg/dL, K⁺ ${l.k} mEq/L.`,
+            `Em relação ao início, a creatinina ${dir(b.creatinina, l.creatinina)} e o K⁺ ${dir(b.k, l.k)}.`,
+          ];
+          if (simulation.doseMaxRenal !== null && !selectedDrug.suspende) facts.push(`Dose máxima para esse ClCr: ${simulation.doseMaxRenal} ${selectedDrug.doseUnit}; a dose escolhida está ${simulation.acimaDaFaixa ? "acima" : "dentro"} da faixa.`);
+          if (isContraindicated) facts.push(`Esse fármaco é contraindicado com ClCr abaixo de ${selectedDrug.contraindicatedBelow} mL/min.`);
+          if (simulation.aucVanco !== null) facts.push(`AUC₂₄ estimada da vancomicina: ${simulation.aucVanco} mg·h/L (alvo 400 a 600).`);
+          if (simulation.digoxinemia !== null) facts.push(`Digoxinemia projetada em 7 dias: ${simulation.digoxinemia} ng/mL.`);
+          const risks = simulation.sideEffects.filter((s: any) => s.risco > 0).map((s: any) => `${s.name} ${s.risco}%`);
+          if (risks.length) facts.push(`Risco de efeitos adversos calculado para essa conduta: ${risks.join(", ")}.`);
+          return facts;
+        },
+      }} simulatorState={{ drug: selectedDrug.name, dose, labGauges: simulation.labGauges, sideEffects: simulation.sideEffects, trend: simulation.trend, lastLab: simulation.lastLab, baseLab: activeCase.baseLab, clCr, drcStage: drc.stage, isContraindicated, doseMaxRenal: simulation.doseMaxRenal, acimaDaFaixa: simulation.acimaDaFaixa, aucVanco: simulation.aucVanco, digoxinemia: simulation.digoxinemia, suspende: simulation.suspende, semAjusteRenal: !!selectedDrug.semAjusteRenal }} onComplete={(score, total) => { setLastScore(total > 0 ? Math.round((score / total) * 100) : 0); setChallengeCompleted(true); }} />}
       footer={isVirtualRoom && submitted && (!showFeedback ? <div className="space-y-2"><Button onClick={() => setShowFeedback(true)} variant="outline" className="w-full gap-2"><Eye className="h-4 w-4" /> Mostrar resultados</Button><p className="text-center text-xs text-muted-foreground">Resultados enviados ✓</p></div> : <div className="rounded-xl border border-primary/30 bg-primary/5 p-4 text-center"><div className={`text-3xl font-bold ${lastScore >= 80 ? "text-status-ok" : "text-status-warn"}`}>{lastScore}%</div></div>)}
     />
   );

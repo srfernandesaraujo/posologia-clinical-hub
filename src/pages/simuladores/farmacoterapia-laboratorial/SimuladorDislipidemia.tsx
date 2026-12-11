@@ -234,7 +234,28 @@ export default function SimuladorDislipidemia() {
           </div>
         </ShellPanel>
       }
-      challenge={<SimulatorChallengeMode challengeSet={getDislipidemiaLabChallenges(caseIdx >= 0 ? caseIdx : undefined)} customChallengeSet={aiChallengeSet} simulatorState={challengeState} onComplete={(score, total) => { setLastScore(total > 0 ? Math.round((score / total) * 100) : 0); setChallengeCompleted(true); }} />}
+      challenge={<SimulatorChallengeMode challengeSet={getDislipidemiaLabChallenges(caseIdx >= 0 ? caseIdx : undefined)} customChallengeSet={aiChallengeSet} patient={{
+        name: activeCase.patient.name,
+        age: activeCase.patient.age,
+        sex: activeCase.patient.sex === "F" ? "feminino" : "masculino",
+        scenario: activeCase.scenario,
+        // Só o que o motor calculou para a conduta que está na tela: o paciente não pode citar nada fora disto.
+        buildFacts: () => {
+          const b = activeCase.baseLab; const l = simulation.lastLab;
+          const dir = (a: number, z: number) => (z < a ? "cai" : z > a ? "sobe" : "fica igual");
+          const esquema = regimen.length ? regimen.map(r => `${r.name} ${r.dose} ${drugByName(r.name)?.doseUnit ?? ""}`.trim()).join(" + ") : "nenhum hipolipemiante";
+          const facts = [
+            `Esquema montado pelo grupo no simulador: ${esquema}${lifestyleOn && activeCase.lifestyle ? ", com medidas não farmacológicas" : ""}.`,
+            `Lipidograma no início: LDL ${b.ldl} mg/dL, HDL ${b.hdl} mg/dL, TG ${b.tg} mg/dL, CPK ${b.cpk} U/L.`,
+            `Lipidograma projetado em 8 semanas com esse esquema: LDL ${l.ldl} mg/dL, não-HDL ${l.nonHdl} mg/dL, HDL ${l.hdl} mg/dL, TG ${l.tg} mg/dL, CPK ${simulation.cpk} U/L.`,
+            `Em relação ao início, o LDL ${dir(b.ldl, l.ldl)} e o TG ${dir(b.tg, l.tg)}.`,
+            `Meta de LDL do caso: abaixo de ${activeCase.ldlTarget} mg/dL; com esse esquema o LDL ${atTarget ? "chega à meta" : "não chega à meta"}.`,
+          ];
+          const risks = simulation.sideEffects.filter((s: any) => s.risco > 0).map((s: any) => `${s.name} ${s.risco}%`);
+          if (risks.length) facts.push(`Risco de efeitos adversos calculado para esse esquema: ${risks.join(", ")}.`);
+          return facts;
+        },
+      }} simulatorState={challengeState} onComplete={(score, total) => { setLastScore(total > 0 ? Math.round((score / total) * 100) : 0); setChallengeCompleted(true); }} />}
       footer={isVirtualRoom && submitted && <div className="space-y-2"><Button onClick={() => setShowFeedback(true)} variant="outline" className="w-full gap-2"><Eye className="h-4 w-4" /> Mostrar resultados</Button></div>}
     />
   );

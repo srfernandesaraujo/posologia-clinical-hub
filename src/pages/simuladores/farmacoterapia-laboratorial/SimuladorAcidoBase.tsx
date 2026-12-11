@@ -580,6 +580,28 @@ export default function SimuladorAcidoBase() {
       challenge={
         <SimulatorChallengeMode
           challengeSet={getAcidoBaseChallenges(activeCaseIndex >= 0 ? activeCaseIndex : undefined)} customChallengeSet={aiChallengeSet}
+          patient={{
+            name: activeCase.patient.name,
+            age: activeCase.patient.age,
+            sex: activeCase.patient.sex === "F" ? "feminino" : "masculino",
+            scenario: activeCase.scenario,
+            // Só o que o motor calculou para a conduta que está na tela: o paciente não pode citar nada fora disto.
+            buildFacts: () => {
+              const b = activeCase.baseLab; const l = simulation.lastLab;
+              const dir = (a: number, z: number) => (z < a ? "cai" : z > a ? "sobe" : "fica igual");
+              const agBase = Math.round((b.na - (b.cl + b.hco3)) * 10) / 10;
+              const prescricao = selectedDrugs.map((d, i) => `${d.name} ${drugDoses[i]} ${d.doseUnit}`).join(" + ");
+              const facts = [
+                `Conduta montada pelo grupo no simulador: ${prescricao}.`,
+                `Gasometria e eletrólitos no início: pH ${b.pH}, pCO2 ${b.pCO2} mmHg, HCO3 ${b.hco3} mEq/L, ânion gap ${agBase} mEq/L, Na ${b.na} mEq/L, K ${b.k} mEq/L, Mg ${b.mg} mg/dL.`,
+                `Projeção em 24 h com essa conduta: pH ${l.pH}, pCO2 ${l.pCO2} mmHg, HCO3 ${l.hco3} mEq/L, ânion gap ${simulation.ag} mEq/L, Na ${l.na} mEq/L, K ${l.k} mEq/L, Mg ${l.mg} mg/dL.`,
+                `Em relação ao início, o pH ${dir(b.pH, l.pH)}, o K ${dir(b.k, l.k)} e o Na ${dir(b.na, l.na)}.`,
+              ];
+              const risks = simulation.sideEffectData.filter((s: any) => s.risco > 0).map((s: any) => `${s.name} ${s.risco}%`);
+              if (risks.length) facts.push(`Risco de efeitos adversos calculado para essa conduta: ${risks.join(", ")}.`);
+              return facts;
+            },
+          }}
           simulatorState={{
             drugs: selectedDrugs.map(d => d.name),
             drugClasses: selectedDrugs.map(d => d.class),

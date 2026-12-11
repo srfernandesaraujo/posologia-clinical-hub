@@ -239,11 +239,11 @@ function AgentsSection({ revisor, onChange, questionador, onChangeQuestionador, 
       </div>
       <div className="flex items-center justify-between gap-3">
         <div>
-          <p className="text-sm font-medium">Paciente reativo <Badge variant="outline" className="ml-1 text-[10px]">piloto</Badge></p>
+          <p className="text-sm font-medium">Paciente reativo</p>
           <p className="text-xs text-muted-foreground">
             {paciente
-              ? "O paciente abre o caso contando a queixa e reage às decisões do grupo; o grupo precisa responder ao paciente (a tela escurece até a resposta) antes de continuar, e às vezes ele faz uma pergunta leiga. Só fala do que está no caso e do que o simulador calculou (números fora disso são barrados por código). Por enquanto funciona só no simulador de Hepatopatia; nos demais não aparece. Cada fala consome uma chamada de IA do seu plano, por grupo."
-              : "Desligado. Por enquanto o paciente existe só no simulador de Hepatopatia (piloto); nos demais a chave não tem efeito."}
+              ? "O paciente abre o caso contando a queixa e reage às decisões do grupo; o grupo precisa responder ao paciente (a tela escurece até a resposta) antes de continuar, e às vezes ele faz uma pergunta leiga. Só fala do que está no caso e do que o simulador calculou (números fora disso são barrados por código). Funciona nos simuladores de Farmacoterapia Laboratorial; nos demais não aparece. Cada fala consome uma chamada de IA do seu plano, por grupo."
+              : "Desligado. O paciente existe nos simuladores de Farmacoterapia Laboratorial; nos demais a chave não tem efeito."}
           </p>
         </div>
         <Switch checked={paciente} onCheckedChange={onChangePaciente} aria-label="Paciente reativo de IA" />

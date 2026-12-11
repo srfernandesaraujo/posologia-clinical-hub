@@ -104,7 +104,7 @@ interface SimulatorChallengeModeProps {
   onResetForChallenge?: (params: Record<string, number>) => void;
   onComplete?: (score: number, total: number, questionResults?: QuestionResult[]) => void;
   hidden?: boolean;
-  /** Dados do caso e do motor para o Paciente reativo (só o simulador piloto entrega isto). */
+  /** Dados do caso e do motor para o Paciente reativo (só os simuladores de Farmacoterapia Laboratorial entregam isto). */
   patient?: PatientContext;
 }
 
@@ -160,7 +160,7 @@ export default function SimulatorChallengeMode({
   const questionerCheckedRef = useRef<number | null>(null);
   const questionerOpenedAtRef = useRef<number | null>(null);
 
-  // Paciente reativo (agente de IA, só em Sala Virtual e só em simulador piloto): abre o caso, reage às decisões
+  // Paciente reativo (agente de IA, só em Sala Virtual e só nos simuladores que entregam `patient`): abre o caso, reage às decisões
   // em um balão leve e, às vezes, pergunta algo que o grupo precisa responder.
   const [patientPanel, setPatientPanel] = useState<{ status: "idle" | "loading" | "open"; kind?: "opening" | "reaction"; speech?: string; question?: string; askedAt?: number; blocking?: boolean }>({ status: "idle" });
   const [patientAnswer, setPatientAnswer] = useState("");

@@ -259,7 +259,29 @@ export default function SimuladorInfeccaoLab() {
           </div>
         </ShellPanel>
       }
-      challenge={<SimulatorChallengeMode challengeSet={getInfeccaoLabChallenges(caseIdx >= 0 ? caseIdx : undefined)} customChallengeSet={aiChallengeSet} simulatorState={{ drug: selectedDrug.name, dose, spectrum: selectedDrug.spectrum, labGauges: simulation.labGauges, sideEffects: simulation.sideEffects, trend: simulation.trend, lastLab: simulation.lastLab, baseLab: activeCase.baseLab, leucogramData: simulation.leucogramData, cobertura: simulation.cobertura, amploDemais: simulation.amploDemais, semAntimicrobiano: simulation.semAntimicrobiano }} onComplete={(score, total) => { setLastScore(total > 0 ? Math.round((score / total) * 100) : 0); setChallengeCompleted(true); }} />}
+      challenge={<SimulatorChallengeMode challengeSet={getInfeccaoLabChallenges(caseIdx >= 0 ? caseIdx : undefined)} customChallengeSet={aiChallengeSet} patient={{
+        name: activeCase.patient.name,
+        age: activeCase.patient.age,
+        sex: activeCase.patient.sex === "F" ? "feminino" : "masculino",
+        scenario: activeCase.scenario,
+        // Só o que o motor calculou para a conduta que está na tela: o paciente não pode citar nada fora disto.
+        buildFacts: () => {
+          const b = activeCase.baseLab; const l = simulation.lastLab;
+          const dir = (a: number, z: number) => (z < a ? "cai" : z > a ? "sobe" : "fica igual");
+          const neut = simulation.leucogramData[0].valor;
+          const facts = [
+            `Conduta montada pelo grupo no simulador: ${selectedDrug.name}${selectedDrug.noDose ? "" : `, ${dose} ${selectedDrug.doseUnit}`}.`,
+            `Marcadores no início: leucócitos ${b.leucocitos}/mm³, PCR ${b.pcr} mg/L, PCT ${b.pct} ng/mL, lactato ${b.lactato} mmol/L, temperatura ${b.temp} °C.`,
+            `Marcadores projetados em 48 h com essa conduta: leucócitos ${l.leucocitos}/mm³, neutrófilos ${neut}/mm³, PCR ${l.pcr} mg/L, PCT ${l.pct} ng/mL, lactato ${l.lactato} mmol/L, temperatura ${l.temp} °C.`,
+            `Em relação ao início, a temperatura ${dir(b.temp, l.temp)}, o PCR ${dir(b.pcr, l.pcr)} e o lactato ${dir(b.lactato, l.lactato)}.`,
+          ];
+          if (simulation.semAntimicrobiano) facts.push("Nenhum antimicrobiano foi iniciado: os marcadores ficam como no início.");
+          else if (simulation.cobertura) facts.push(`Cobertura do fármaco para o provável agente do caso: ${simulation.cobertura}${simulation.amploDemais ? ", com espectro mais amplo que o necessário" : ""}.`);
+          const risks = simulation.sideEffects.filter((s: any) => s.risco > 0).map((s: any) => `${s.name} ${s.risco}%`);
+          if (risks.length) facts.push(`Risco de efeitos adversos calculado para essa conduta: ${risks.join(", ")}.`);
+          return facts;
+        },
+      }} simulatorState={{ drug: selectedDrug.name, dose, spectrum: selectedDrug.spectrum, labGauges: simulation.labGauges, sideEffects: simulation.sideEffects, trend: simulation.trend, lastLab: simulation.lastLab, baseLab: activeCase.baseLab, leucogramData: simulation.leucogramData, cobertura: simulation.cobertura, amploDemais: simulation.amploDemais, semAntimicrobiano: simulation.semAntimicrobiano }} onComplete={(score, total) => { setLastScore(total > 0 ? Math.round((score / total) * 100) : 0); setChallengeCompleted(true); }} />}
       footer={isVirtualRoom && submitted && <div className="space-y-2"><Button onClick={() => setShowFeedback(true)} variant="outline" className="w-full gap-2"><Eye className="h-4 w-4" /> Mostrar resultados</Button></div>}
     />
   );

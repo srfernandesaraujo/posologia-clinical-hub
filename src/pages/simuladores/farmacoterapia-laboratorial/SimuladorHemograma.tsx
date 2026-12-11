@@ -334,6 +334,27 @@ export default function SimuladorHemograma() {
       challenge={
         <SimulatorChallengeMode
           challengeSet={getHemogramaChallenges(activeCaseIndex >= 0 ? activeCaseIndex : undefined)} customChallengeSet={aiChallengeSet}
+          patient={{
+            name: activeCase.patient.name,
+            age: activeCase.patient.age,
+            sex: activeCase.patient.sex === "F" ? "feminino" : "masculino",
+            scenario: activeCase.scenario,
+            // Só o que o motor calculou para a conduta que está na tela: o paciente não pode citar nada fora disto.
+            buildFacts: () => {
+              const b = activeCase.baseLab; const l = simulation.lastLab;
+              const dir = (a: number, z: number) => (z < a ? "cai" : z > a ? "sobe" : "fica igual");
+              const prescricao = selectedDrugs.map((d, i) => `${d.name} ${drugDoses[i]} ${d.doseUnit}`).join(" + ");
+              const facts = [
+                `Conduta montada pelo grupo no simulador: ${prescricao}.`,
+                `Exames no início: Hb ${b.hb} g/dL, VCM ${b.vcm} fL, leucócitos ${b.leucocitos}/mm³, neutrófilos ${b.neutrofilos}/mm³, plaquetas ${b.plaquetas} mil/mm³, reticulócitos ${b.reticulocitos}%, ferritina ${b.ferritina} ng/mL.`,
+                `Exames projetados no dia 56 com essa conduta: Hb ${l.hb} g/dL, VCM ${l.vcm} fL, leucócitos ${l.leucocitos}/mm³, neutrófilos ${l.neutrofilos}/mm³, plaquetas ${l.plaquetas} mil/mm³, reticulócitos ${l.reticulocitos}%, ferritina ${l.ferritina} ng/mL.`,
+                `Em relação ao início, a Hb ${dir(b.hb, l.hb)}, os neutrófilos ${dir(b.neutrofilos, l.neutrofilos)} e as plaquetas ${dir(b.plaquetas, l.plaquetas)}.`,
+              ];
+              const risks = simulation.sideEffectData.filter((s: any) => s.risco > 0).map((s: any) => `${s.name} ${s.risco}%`);
+              if (risks.length) facts.push(`Risco de efeitos adversos calculado para essa conduta: ${risks.join(", ")}.`);
+              return facts;
+            },
+          }}
           simulatorState={{
             drugs: selectedDrugs.map(d => d.name),
             drugClasses: selectedDrugs.map(d => d.class),
