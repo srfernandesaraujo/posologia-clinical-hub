@@ -341,6 +341,13 @@ export function ParticipantDetail({ submission, roomSubmissions, isPremium = fal
                         {q.reference && (
                           <p className="text-muted-foreground mt-0.5">📚 {q.reference}</p>
                         )}
+                        {q.patientOpening?.speech && (
+                          <div className="mt-2 rounded-md border border-border bg-background/60 p-2 space-y-1">
+                            <span className="text-[10px] font-semibold uppercase tracking-wide text-teal-600 dark:text-teal-400">Paciente (IA) · abertura do caso</span>
+                            <p className="text-foreground/80 italic leading-relaxed">“{q.patientOpening.speech}”</p>
+                            {q.patientOpening.answer && <p className="text-foreground leading-relaxed whitespace-pre-line">{q.patientOpening.answer}</p>}
+                          </div>
+                        )}
                         {q.patientExchange?.speech && (
                           <div className="mt-2 rounded-md border border-border bg-background/60 p-2 space-y-1">
                             <div className="flex items-center gap-2 flex-wrap">

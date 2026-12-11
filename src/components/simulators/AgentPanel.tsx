@@ -35,7 +35,7 @@ interface AgentPanelProps {
   loadingLabel?: string;
   onClose?: () => void;
   /** Lado da tela: o Paciente fica à esquerda para não cobrir o painel do Questionador. */
-  side?: "left" | "right";
+  side?: "left" | "right" | "center";
   children?: ReactNode;
 }
 
@@ -45,7 +45,7 @@ export default function AgentPanel({ agent, loading, loadingLabel, onClose, side
     <aside
       role="complementary"
       aria-label={`${a.name} (IA)`}
-      className={cn("fixed bottom-24 z-40 flex max-h-[70vh] w-[min(92vw,400px)] flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-xl", side === "left" ? "left-4" : "right-4")}
+      className={cn("fixed bottom-24 z-40 flex max-h-[70vh] w-[min(92vw,400px)] flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-xl", side === "left" ? "left-4" : side === "center" ? "left-1/2 -translate-x-1/2" : "right-4")}
     >
       <header className={cn("flex items-center gap-3 border-b border-border px-4 py-3", a.header)}>
         <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-full text-sm font-bold", a.avatar)} aria-hidden="true">
