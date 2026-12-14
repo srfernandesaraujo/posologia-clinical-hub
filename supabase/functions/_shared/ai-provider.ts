@@ -7,6 +7,59 @@ interface AiRequestOptions {
   tool_choice?: any;
   temperature?: number;
   model?: string;
+  /** Força o nível de complexidade. Se omitido, deriva do promptType. */
+  tier?: AiTier;
+}
+
+export type AiTier = "simple" | "medium" | "complex";
+
+/** Modelos da Anthropic por nível (sobrescrevíveis por variável de ambiente). */
+const ANTHROPIC_TIER_MODELS: Record<AiTier, string> = {
+  simple: Deno.env.get("ANTHROPIC_MODEL_SIMPLE") || "claude-haiku-5-5",
+  medium: Deno.env.get("ANTHROPIC_MODEL_MEDIUM") || "claude-sonnet-5-5",
+  complex: Deno.env.get("ANTHROPIC_MODEL_COMPLEX") || "claude-opus-5-5",
+};
+
+/**
+ * Nível por tipo de tarefa. simple = diálogo curto/roteamento; medium = análise,
+ * feedback e geração moderada; complex = geração estruturada longa (casos, simuladores).
+ * promptType desconhecido cai em "medium".
+ */
+const TIER_BY_PROMPT_TYPE: Record<string, AiTier> = {
+  "tool-route": "simple",
+  "challenge-patient": "simple",
+  "challenge-questioner": "simple",
+  "voice-patient-turn": "simple",
+  "sales-agent": "simple",
+  "game-plan": "simple",
+  "challenge-reviewer": "medium",
+  "feedback-agent": "medium",
+  "feedback-agent-finalize": "medium",
+  "voice-patient-eval": "medium",
+  "oracle-agent": "medium",
+  "lab-context-generation": "medium",
+  "simulation-scenario": "medium",
+  "modification-analysis": "medium",
+  "admet-prediction": "medium",
+  "docking-comparativo": "medium",
+  "game-generate": "medium",
+  "game-update": "medium",
+  "case-generate": "complex",
+  "tool-generate": "complex",
+  "tool-edit": "complex",
+  "clinical-audit": "complex",
+};
+
+/** Acima deste tamanho de entrada (caracteres) um pedido "simple" sobe para "medium". */
+const SIMPLE_MAX_INPUT_CHARS = 12000;
+
+export function pickTier(options: AiRequestOptions, promptType?: string): AiTier {
+  let tier: AiTier = options.tier ?? TIER_BY_PROMPT_TYPE[promptType ?? ""] ?? "medium";
+  if (!options.tier && tier === "simple") {
+    const size = options.messages.reduce((n, m) => n + (m.content?.length ?? 0), 0);
+    if (size > SIMPLE_MAX_INPUT_CHARS) tier = "medium";
+  }
+  return tier;
 }
 
 const PROVIDER_CONFIGS: Record<string, { baseUrl: string; defaultModel: string; format: "openai" | "anthropic" }> = {
@@ -75,9 +128,11 @@ function normalizeAnthropicResponse(data: any): any {
   // Convert Anthropic response to OpenAI format
   const toolUse = data.content?.find((c: any) => c.type === "tool_use");
   const textBlock = data.content?.find((c: any) => c.type === "text");
+  const usage = { prompt_tokens: data.usage?.input_tokens ?? 0, completion_tokens: data.usage?.output_tokens ?? 0 };
 
   if (toolUse) {
     return {
+      usage,
       choices: [{
         message: {
           role: "assistant",
@@ -96,6 +151,7 @@ function normalizeAnthropicResponse(data: any): any {
   }
 
   return {
+    usage,
     choices: [{
       message: {
         role: "assistant",
@@ -105,11 +161,16 @@ function normalizeAnthropicResponse(data: any): any {
   };
 }
 
-async function tryProvider(provider: AiProvider, options: AiRequestOptions): Promise<any> {
+function resolveModel(provider: AiProvider, tier: AiTier): string {
+  // Anthropic: o modelo vem do nível da tarefa (o campo "modelo" da chave é ignorado).
+  if (provider.provider === "anthropic") return ANTHROPIC_TIER_MODELS[tier];
+  return provider.model || PROVIDER_CONFIGS[provider.provider]?.defaultModel || "unknown";
+}
+
+async function tryProvider(provider: AiProvider, options: AiRequestOptions, model: string): Promise<any> {
   const config = PROVIDER_CONFIGS[provider.provider];
   if (!config) throw new Error(`Unknown provider: ${provider.provider}`);
 
-  const model = provider.model || config.defaultModel;
   const baseUrl = provider.base_url || config.baseUrl;
 
   let req: { url: string; headers: Record<string, string>; body: string };
@@ -136,7 +197,12 @@ async function tryProvider(provider: AiProvider, options: AiRequestOptions): Pro
   const data = await response.json();
 
   if (config.format === "anthropic") {
-    return normalizeAnthropicResponse(data);
+    // Resposta truncada ou vazia = a Anthropic não conseguiu cumprir a tarefa → cai para o próximo provedor.
+    if (data.stop_reason === "max_tokens") throw new Error(`${provider.display_name} truncou a resposta (max_tokens)`);
+    const normalized = normalizeAnthropicResponse(data);
+    const msg = normalized.choices[0].message;
+    if (!msg.content && !msg.tool_calls) throw new Error(`${provider.display_name} retornou resposta vazia`);
+    return normalized;
   }
 
   return data;
@@ -148,6 +214,10 @@ const COST_PER_MILLION: Record<string, { input: number; output: number }> = {
   "gpt-4o": { input: 2.50, output: 10.00 },
   "llama-3.3-70b-versatile": { input: 0.59, output: 0.79 },
   "claude-sonnet-4-20250514": { input: 3.00, output: 15.00 },
+  // Estimativas — ajuste conforme a tabela de preços vigente da Anthropic.
+  "claude-haiku-5-5": { input: 1.00, output: 5.00 },
+  "claude-sonnet-5-5": { input: 3.00, output: 15.00 },
+  "claude-opus-5-5": { input: 15.00, output: 75.00 },
   "gemini-2.5-flash": { input: 0.15, output: 0.60 },
   "google/gemini-2.5-flash": { input: 0.15, output: 0.60 },
 };
@@ -193,13 +263,19 @@ export async function callAI(options: AiRequestOptions & { userId?: string; prom
     throw new Error("Nenhum provedor de IA configurado. Peça a um administrador para cadastrar uma chave de API em Admin > API Keys.");
   }
 
-  // Try external providers in priority order
+  // Anthropic sempre primeiro; os demais (ex.: Google) são fallback, na ordem de prioridade.
+  const ordered = [
+    ...providers.filter((p) => p.provider === "anthropic"),
+    ...providers.filter((p) => p.provider !== "anthropic"),
+  ];
+  const tier = pickTier(options, promptType);
+
   let lastError: string | null = null;
-  for (const provider of providers) {
+  for (const provider of ordered) {
     try {
-      const data = await tryProvider(provider, options);
-      const model = provider.model || PROVIDER_CONFIGS[provider.provider]?.defaultModel || "unknown";
-      console.log(`[AI-PROVIDER] Success with ${provider.display_name}`);
+      const model = resolveModel(provider, tier);
+      const data = await tryProvider(provider, options, model);
+      console.log(`[AI-PROVIDER] Success with ${provider.display_name} (tier=${tier}, model=${model})`);
       logAiUsage(userId, provider.provider, model, promptType, data);
       return { data, provider: provider.display_name };
     } catch (err) {
