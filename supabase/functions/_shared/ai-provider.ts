@@ -80,7 +80,7 @@ function buildAnthropicRequest(options: AiRequestOptions, apiKey: string, model:
     messages: otherMsgs,
   };
   if (systemMsg) body.system = systemMsg.content;
-  if (options.temperature !== undefined) body.temperature = options.temperature;
+  // Não enviamos "temperature": os modelos Claude 5.x a rejeitam (400 "temperature is deprecated").
 
   // Convert OpenAI tool_choice to Anthropic format
   if (options.tools && options.tools.length > 0) {
